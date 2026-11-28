@@ -1,3 +1,11 @@
+adapter:
+  connected: Yhdistetty
+  copy_ip: Kopioi IP-osoite
+  no_internet: Ei Internetiä
+  show_all: Näytä kaikki sovittimet
+  show_less: Näytä vähemmän
+  title: Verkkosovittimet
+  virtual: Virtuaalinen
 available: Käytettävissä olevat verkot
 connect: Yhdistä
 connected: 'Yhdistetty:'

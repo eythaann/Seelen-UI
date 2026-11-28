@@ -148,6 +148,10 @@ general:
   icon_pack:
     available: חבילות אייקונים זמינות
     selected: ערכות אייקונים פעילות
+    system_description: סמלים שחולצו מ-Windows ומהאפליקציות המותקנות שלך.
+    system_name: מַעֲרֶכֶת
+    user_description: סמלים שעשיתם אישית באמצעות עורך הסמלים.
+    user_name: סמלים מותאמים אישית
   language: שפה
   monday: יוֹם שֵׁנִי
   performance_mode:
@@ -402,6 +406,7 @@ weg:
       all: כל
       label: נראות פריטים לא מוצמדים
       on_monitor: על מוניטור
+      on_workspace: על Workspace
   label: שורת המזח/המשימות
   margin: שולים
   mode:

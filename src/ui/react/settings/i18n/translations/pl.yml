@@ -163,6 +163,10 @@ general:
   icon_pack:
     available: Dostępne pakiety ikon
     selected: Aktywne pakiety ikon
+    system_description: Ikony wyodrębnione z systemu Windows i zainstalowanych aplikacji.
+    system_name: System
+    user_description: Ikony dostosowane za pomocą edytora ikon.
+    user_name: Niestandardowe ikony
   language: Język
   monday: Poniedziałek
   performance_mode:
@@ -431,6 +435,7 @@ weg:
       all: Wszystkie ekrany
       label: Widoczność uruchomionych aplikacji
       on_monitor: Jeden ekran
+      on_workspace: W obszarze roboczym
   label: Dock/Pasek zadań
   margin: Margines
   mode:

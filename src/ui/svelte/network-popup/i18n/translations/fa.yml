@@ -1,3 +1,11 @@
+adapter:
+  connected: متصل شد
+  copy_ip: آدرس IP را کپی کنید
+  no_internet: اینترنت نداره
+  show_all: نمایش همه آداپتورها
+  show_less: کمتر نشان دادن
+  title: آداپتورهای شبکه
+  virtual: مجازی
 available: شبکه های موجود
 connect: اتصال
 connected: متصل به

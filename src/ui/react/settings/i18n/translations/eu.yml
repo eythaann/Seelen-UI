@@ -156,6 +156,10 @@ general:
   icon_pack:
     available: Eskuragarri dauden ikono paketeak
     selected: Ikono pakete aktiboak
+    system_description: Windows eta instalatutako aplikazioetatik ateratako ikonoak.
+    system_name: Sistema
+    user_description: Ikonoen editorea erabiliz pertsonalizatu dituzun ikonoak.
+    user_name: Ikono pertsonalizatuak
   language: Mintzaira
   monday: astelehena
   performance_mode:
@@ -421,6 +425,7 @@ weg:
       all: Denak
       label: Ainguratu gabeko elementuen ikusgaitasuna
       on_monitor: Monitorean
+      on_workspace: Laneko eremuan
   label: Dock / ataza barra
   margin: Emandar
   mode:

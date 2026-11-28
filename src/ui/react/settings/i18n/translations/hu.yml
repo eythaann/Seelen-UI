@@ -161,6 +161,10 @@ general:
   icon_pack:
     available: Elérhető ikoncsomagok
     selected: Aktív ikoncsomagok
+    system_description: A Windowsból és a telepített alkalmazásokból kivont ikonok.
+    system_name: Rendszer
+    user_description: Az ikonszerkesztővel testreszabott ikonok.
+    user_name: Egyedi ikonok
   language: Nyelv
   monday: hétfő
   performance_mode:
@@ -426,6 +430,7 @@ weg:
       all: Minden
       label: Rögzített elemek láthatósága
       on_monitor: Monitoron
+      on_workspace: A munkaterületen
   label: Dokk/tálca
   margin: Árrés
   mode:

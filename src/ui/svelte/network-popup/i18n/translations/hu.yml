@@ -1,3 +1,11 @@
+adapter:
+  connected: Csatlakozva
+  copy_ip: IP-cím másolása
+  no_internet: Nincs internet
+  show_all: Az összes adapter megjelenítése
+  show_less: Mutass kevesebbet
+  title: Hálózati adapterek
+  virtual: Virtuális
 available: Elérhető hálózatok
 connect: Csatlakozás
 connected: Csatlakozva a következőhöz

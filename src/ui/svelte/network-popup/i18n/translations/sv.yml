@@ -1,3 +1,11 @@
+adapter:
+  connected: Ansluten
+  copy_ip: Kopiera IP-adress
+  no_internet: Inget internet
+  show_all: Visa alla adaptrar
+  show_less: Visa mindre
+  title: Nätverksadaptrar
+  virtual: Virtuell
 available: Tillgängliga nätverk
 connect: Ansluta
 connected: Ansluten till

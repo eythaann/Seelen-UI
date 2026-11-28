@@ -147,6 +147,10 @@ general:
   icon_pack:
     available: የሚገኙ የአዶ ጥቅሎች
     selected: ንቁ አዶ ጥቅሎች
+    system_description: ከዊንዶውስ እና ከተጫኑ መተግበሪያዎችዎ የወጡት አዶዎች።
+    system_name: ስርዓት
+    user_description: አዶውን አርታዒ በመጠቀም ያበጁዋቸው አዶዎች።
+    user_name: ብጁ አዶዎች
   language: ቋንቋ
   monday: ሰኞ
   performance_mode:
@@ -401,6 +405,7 @@ weg:
       all: ሁሉም
       label: ያልተሰካ እቃዎች ታይነት
       on_monitor: በሞኒተር ላይ
+      on_workspace: በስራ ቦታ ላይ
   label: Dock / Accorbar
   margin: ህዳግ
   mode:

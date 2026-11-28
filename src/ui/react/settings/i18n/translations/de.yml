@@ -163,6 +163,10 @@ general:
   icon_pack:
     available: Verfügbare Icon-Pakete
     selected: Aktive Icon-Pakete
+    system_description: Aus Windows und Ihren installierten Apps extrahierte Symbole.
+    system_name: System
+    user_description: Symbole, die Sie mit dem Symboleditor angepasst haben.
+    user_name: Benutzerdefinierte Symbole
   language: Sprache
   monday: Montag
   performance_mode:
@@ -431,6 +435,7 @@ weg:
       all: Alle
       label: Sichtbarkeit nicht angehefteter Elemente
       on_monitor: Auf dem Monitor
+      on_workspace: Im Arbeitsbereich
   label: Dock/Taskleiste
   margin: Rand
   mode:

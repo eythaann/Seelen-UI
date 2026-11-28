@@ -1,3 +1,11 @@
+adapter:
+  connected: Συνδεδεμένος
+  copy_ip: Αντιγραφή διεύθυνσης IP
+  no_internet: Χωρίς internet
+  show_all: Εμφάνιση όλων των προσαρμογέων
+  show_less: Δείξτε λιγότερα
+  title: Προσαρμογείς δικτύου
+  virtual: Πραγματικός
 available: Διαθέσιμα δίκτυα
 connect: Συνδέω
 connected: Συνδεδεμένο με

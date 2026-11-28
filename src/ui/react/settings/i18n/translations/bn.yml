@@ -157,6 +157,10 @@ general:
   icon_pack:
     available: উপলব্ধ আইকন প্যাক
     selected: সক্রিয় আইকন প্যাক
+    system_description: উইন্ডোজ এবং আপনার ইনস্টল করা অ্যাপ থেকে বের করা আইকন।
+    system_name: সিস্টেম
+    user_description: আইকন সম্পাদক ব্যবহার করে কাস্টমাইজ করা আইকন।
+    user_name: কাস্টম আইকন
   language: ভাষা
   monday: সোমবার
   performance_mode:
@@ -418,6 +422,7 @@ weg:
       all: সব
       label: আনপিন করা আইটেম দৃশ্যমানতা
       on_monitor: মনিটরে
+      on_workspace: কর্মক্ষেত্রে
   label: ডক/টাস্কবার
   margin: মার্জিন
   mode:

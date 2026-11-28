@@ -160,6 +160,10 @@ general:
   icon_pack:
     available: Pakketti ta' Ikoni Disponibbli
     selected: Pakketti tal-Ikoni Attivi
+    system_description: Ikoni estratti mill-Windows u l-apps installati tiegħek.
+    system_name: Sistema
+    user_description: Ikoni li għamilt apposta bl-użu tal-editur tal-ikoni.
+    user_name: Ikoni tad-dwana
   language: Lingwa
   monday: it-Tnejn
   performance_mode:
@@ -424,6 +428,7 @@ weg:
       all: Kollha
       label: Oġġetti Unpinned Viżibilità
       on_monitor: Fuq Monitor
+      on_workspace: Fuq Workspace
   label: Dock / Taskbar
   margin: Marġni
   mode:

@@ -160,6 +160,10 @@ general:
   icon_pack:
     available: Xirmooyinka Icon ee la heli karo
     selected: Xirmooyinka Astaanta Firfircoon
+    system_description: Astaamaha laga soo saaray Windows iyo abka aad rakibtay.
+    system_name: Nidaamka
+    user_description: Astaamaha aad habaysay adoo isticmaalaya tifaftiraha summada
+    user_name: Astaamaha gaarka ah
   language: Af
   monday: Isniin
   performance_mode:
@@ -428,6 +432,7 @@ weg:
       all: Dhammaan
       label: Aragtida Shayada Furan
       on_monitor: On Monitor
+      on_workspace: Goobta shaqada
   label: Dock / Tootshar
   margin: Margin
   mode:

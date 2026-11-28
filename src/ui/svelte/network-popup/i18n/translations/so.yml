@@ -1,3 +1,11 @@
+adapter:
+  connected: Ku xidhan
+  copy_ip: Nuqul cinwaanka IP-ga
+  no_internet: Ma jiro internet
+  show_all: Tus dhammaan adaabiyeyaasha
+  show_less: Muuji wax yar
+  title: Adabiyeyaasha shabakada
+  virtual: Virtual
 available: Shabakado la heli karo
 connect: Ku xidhnow
 connected: Ku xidhan

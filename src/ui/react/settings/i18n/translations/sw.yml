@@ -155,6 +155,10 @@ general:
   icon_pack:
     available: Vifurushi vya ikoni vinavyopatikana
     selected: Vifurushi vya ikoni zinazotumika
+    system_description: Aikoni zilizotolewa kutoka kwa Windows na programu zako zilizosakinishwa.
+    system_name: Mfumo
+    user_description: Aikoni ulizobinafsisha kwa kutumia kihariri ikoni.
+    user_name: Aikoni Maalum
   language: Lugha
   monday: Jumatatu
   performance_mode:
@@ -418,6 +422,7 @@ weg:
       all: Wote
       label: Mwonekano wa Vipengee Vilivyobanduliwa
       on_monitor: Kwenye Monitor
+      on_workspace: Kwenye Nafasi ya Kazi
   label: Dock/Taskbar
   margin: Margin
   mode:

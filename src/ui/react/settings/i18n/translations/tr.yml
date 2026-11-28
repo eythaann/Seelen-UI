@@ -156,6 +156,10 @@ general:
   icon_pack:
     available: Mevcut Simge Paketleri
     selected: Aktif Simge Paketleri
+    system_description: Windows'tan ve yüklü uygulamalarınızdan çıkarılan simgeler.
+    system_name: Sistem
+    user_description: Simge düzenleyiciyi kullanarak özelleştirdiğiniz simgeler.
+    user_name: Özel Simgeler
   language: Dil
   monday: Pazartesi
   performance_mode:
@@ -422,6 +426,7 @@ weg:
       all: Tümü
       label: Sabitlenmemiş Öğelerin Görünürlüğü
       on_monitor: Monitörde
+      on_workspace: Çalışma Alanında
   label: Dock/Görev Çubuğu
   margin: Kenar Boşluğu
   mode:

@@ -161,6 +161,10 @@ general:
   icon_pack:
     available: Amaphekhi esithonjana atholakalayo
     selected: Amaphekhi Wesithonjana Asebenzayo
+    system_description: Izithonjana ezikhishwe ku-Windows nezinhlelo zakho zokusebenza ezifakiwe.
+    system_name: Uhlelo
+    user_description: Izithonjana ozenze ngendlela oyifisayo usebenzisa isihleli sesithonjana.
+    user_name: Izithonjana zangokwezifiso
   language: Ulimi
   monday: UMsombuluko
   performance_mode:
@@ -431,6 +435,7 @@ weg:
       all: Konke
       label: Ukubonakala Kwezinto Ezingaphiniwe
       on_monitor: Ku-Monitor
+      on_workspace: Endaweni Yokusebenzela
   label: Dock / taskbar
   margin: Image
   mode:

@@ -1,3 +1,11 @@
+adapter:
+  connected: Bersambung
+  copy_ip: Salin alamat IP
+  no_internet: Tiada internet
+  show_all: Tunjukkan semua penyesuai
+  show_less: Tunjukkan lebih sedikit
+  title: Penyesuai rangkaian
+  virtual: Maya
 available: Rangkaian yang tersedia
 connect: Sambung
 connected: Disambungkan ke

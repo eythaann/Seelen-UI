@@ -159,6 +159,10 @@ general:
   icon_pack:
     available: Paket Ikon yang Tersedia
     selected: Paket Ikon Aktif
+    system_description: Ikon diekstraksi dari Windows dan aplikasi yang Anda instal.
+    system_name: Sistem
+    user_description: Ikon yang Anda sesuaikan menggunakan editor ikon.
+    user_name: Ikon Kustom
   language: Bahasa
   monday: Senin
   performance_mode:
@@ -424,6 +428,7 @@ weg:
       all: Semua
       label: Visibilitas Item yang Tidak Disematkan
       on_monitor: Di Monitor
+      on_workspace: Di Ruang Kerja
   label: Dock/Taskbar
   margin: Batas
   mode:

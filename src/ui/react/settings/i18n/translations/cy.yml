@@ -155,6 +155,10 @@ general:
   icon_pack:
     available: Pecynnau Eicon Ar Gael
     selected: Pecynnau Eicon Actif
+    system_description: Eiconau wedi'u tynnu o Windows a'ch apiau sydd wedi'u gosod.
+    system_name: System
+    user_description: Eiconau y gwnaethoch chi eu haddasu gan ddefnyddio'r golygydd eicon.
+    user_name: Eiconau Custom
   language: Iaith
   monday: Dydd Llun
   performance_mode:
@@ -419,6 +423,7 @@ weg:
       all: Pawb
       label: Eitemau heb eu Pinio Gwelededd
       on_monitor: Ar Fonitor
+      on_workspace: Ar Weithle
   label: Doc/bar tasgau
   margin: Ngherlong
   mode:

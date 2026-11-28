@@ -156,6 +156,10 @@ general:
   icon_pack:
     available: دستیاب آئیکن پیک
     selected: ایکٹو آئیکن پیک
+    system_description: ونڈوز اور آپ کی انسٹال کردہ ایپس سے نکالے گئے آئیکنز۔
+    system_name: سسٹم
+    user_description: آئیکن ایڈیٹر کا استعمال کرتے ہوئے آپ کی مرضی کے مطابق آئیکنز۔
+    user_name: حسب ضرورت شبیہیں
   language: زبان
   monday: پیر
   performance_mode:
@@ -420,6 +424,7 @@ weg:
       all: تمام
       label: ان پن کردہ آئٹمز کی مرئیت
       on_monitor: مانیٹر پر
+      on_workspace: ورک اسپیس پر
   label: ٹاسک بار
   margin: مارجن
   mode:

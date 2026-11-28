@@ -157,6 +157,10 @@ general:
   icon_pack:
     available: అందుబాటులో ఉన్న ఐకాన్ ప్యాక్‌లు
     selected: సక్రియ ఐకాన్ ప్యాక్‌లు
+    system_description: Windows మరియు మీ ఇన్‌స్టాల్ చేసిన యాప్‌ల నుండి సంగ్రహించబడిన చిహ్నాలు.
+    system_name: వ్యవస్థ
+    user_description: ఐకాన్ ఎడిటర్‌ని ఉపయోగించి మీరు అనుకూలీకరించిన చిహ్నాలు.
+    user_name: అనుకూల చిహ్నాలు
   language: భాష
   monday: సోమవారం
   performance_mode:
@@ -423,6 +427,7 @@ weg:
       all: అన్నీ
       label: అన్‌పిన్ చేయబడిన అంశాల దృశ్యమానత
       on_monitor: మానిటర్‌లో
+      on_workspace: కార్యస్థలంలో
   label: డాక్/టాస్క్‌బార్
   margin: మార్జిన్
   mode:

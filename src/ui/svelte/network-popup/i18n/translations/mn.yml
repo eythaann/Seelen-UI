@@ -1,3 +1,11 @@
+adapter:
+  connected: Холбогдсон
+  copy_ip: IP хаягийг хуулах
+  no_internet: Интернет байхгүй
+  show_all: Бүх адаптеруудыг харуулах
+  show_less: Бага харуулах
+  title: Сүлжээний адаптерууд
+  virtual: Виртуал
 available: Боломжтой сүлжээнүүд
 connect: Холбох
 connected: '-д холбогдсон'

@@ -1,3 +1,11 @@
+adapter:
+  connected: Ugeschloss
+  copy_ip: IP Adress kopéieren
+  no_internet: Keen Internet
+  show_all: Show all adapters
+  show_less: Weisen manner
+  title: Netzwierkadapter
+  virtual: Virtuell
 available: Verfügbar Netzwierker
 connect: Connect
 connected: Verbonne mat

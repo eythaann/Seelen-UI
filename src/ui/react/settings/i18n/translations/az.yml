@@ -155,6 +155,10 @@ general:
   icon_pack:
     available: Mövcud İkon Paketləri
     selected: Aktiv İkon Paketləri
+    system_description: Windows və quraşdırılmış proqramlarınızdan çıxarılan nişanlar.
+    system_name: Sistem
+    user_description: Simge redaktorundan istifadə edərək fərdiləşdirdiyiniz nişanlar.
+    user_name: Xüsusi Nişanlar
   language: Dil
   monday: bazar ertəsi
   performance_mode:
@@ -419,6 +423,7 @@ weg:
       all: Hamısı
       label: Saxlanmamış Elementlərin Görünüşü
       on_monitor: Monitorda
+      on_workspace: İş yerində
   label: Dock / tapşırıq çubuğu
   margin: Kənarə
   mode:

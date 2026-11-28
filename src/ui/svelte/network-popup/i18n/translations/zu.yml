@@ -1,3 +1,11 @@
+adapter:
+  connected: Ixhunyiwe
+  copy_ip: Kopisha ikheli le-IP
+  no_internet: Ayikho i-inthanethi
+  show_all: Bonisa wonke ama-adaptha
+  show_less: Bonisa okuncane
+  title: Ama-adaptha enethiwekhi
+  virtual: Okubonakalayo
 available: Amanethiwekhi atholakalayo
 connect: Xhuma
 connected: Kuxhunywe ku

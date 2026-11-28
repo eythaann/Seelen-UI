@@ -1,3 +1,11 @@
+adapter:
+  connected: Konnessi
+  copy_ip: Ikkopja l-indirizz IP
+  no_internet: L-ebda internet
+  show_all: Uri l-adapters kollha
+  show_less: Uri inqas
+  title: Adapters tan-netwerk
+  virtual: Virtwali
 available: Netwerks disponibbli
 connect: Qabbad
 connected: Konnessi ma'

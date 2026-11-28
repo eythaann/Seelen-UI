@@ -160,6 +160,10 @@ general:
   icon_pack:
     available: Paquets d'icones disponibles
     selected: Paquets d'icones actius
+    system_description: Icones extretes de Windows i de les vostres aplicacions instal·lades.
+    system_name: Sistema
+    user_description: Icones que heu personalitzat amb l'editor d'icones.
+    user_name: Icones personalitzades
   language: Llenguatge
   monday: dilluns
   performance_mode:
@@ -428,6 +432,7 @@ weg:
       all: Tots
       label: Visibilitat dels elements sense fixar
       on_monitor: Al monitor
+      on_workspace: A l'espai de treball
   label: Moll/barra de tasques
   margin: Marge
   mode:

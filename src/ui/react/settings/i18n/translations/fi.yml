@@ -159,6 +159,10 @@ general:
   icon_pack:
     available: Saatavilla kuvakepaketit
     selected: Aktiiviset kuvakepaketit
+    system_description: Windowsista ja asennetuista sovelluksista poimitut kuvakkeet.
+    system_name: Järjestelmä
+    user_description: Kuvakeeditorilla mukautetut kuvakkeet.
+    user_name: Mukautetut kuvakkeet
   language: Kieli
   monday: maanantai
   performance_mode:
@@ -421,6 +425,7 @@ weg:
       all: Kaikki
       label: Irrotettujen kohteiden näkyvyys
       on_monitor: Monitorissa
+      on_workspace: Työtilassa
   label: Telakka/tehtäväpalkki
   margin: Marginaali
   mode:

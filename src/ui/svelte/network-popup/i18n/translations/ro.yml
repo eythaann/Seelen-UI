@@ -1,3 +1,11 @@
+adapter:
+  connected: Conectat
+  copy_ip: Copiați adresa IP
+  no_internet: Fără internet
+  show_all: Afișați toate adaptoarele
+  show_less: Arată mai puțin
+  title: Adaptoare de rețea
+  virtual: Virtual
 available: Rețele disponibile
 connect: Conectați-vă
 connected: Conectat la

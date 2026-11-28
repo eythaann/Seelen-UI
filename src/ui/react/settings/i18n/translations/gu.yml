@@ -155,6 +155,10 @@ general:
   icon_pack:
     available: ઉપલબ્ધ આઇકન પેક
     selected: સક્રિય આઇકન પેક્સ
+    system_description: વિન્ડોઝ અને તમારી ઇન્સ્ટોલ કરેલ એપ્લિકેશનોમાંથી કાઢવામાં આવેલ ચિહ્નો.
+    system_name: સિસ્ટમ
+    user_description: આયકન એડિટરનો ઉપયોગ કરીને તમે કસ્ટમાઇઝ કરેલ ચિહ્નો.
+    user_name: કસ્ટમ ચિહ્નો
   language: ભાષા
   monday: સોમવાર
   performance_mode:
@@ -417,6 +421,7 @@ weg:
       all: બધા
       label: અનપિન કરેલ આઇટમ્સની દૃશ્યતા
       on_monitor: મોનિટર પર
+      on_workspace: વર્કસ્પેસ પર
   label: ડોક/ટાસ્કબાર
   margin: માર્જિન
   mode:

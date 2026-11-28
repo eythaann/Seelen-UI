@@ -1,3 +1,11 @@
+adapter:
+  connected: Bağlı
+  copy_ip: IP adresini kopyala
+  no_internet: İnternet yok
+  show_all: Tüm adaptörleri göster
+  show_less: Daha az göster
+  title: Ağ bağdaştırıcıları
+  virtual: Sanal
 available: Mevcut ağlar
 connect: Bağlamak
 connected: 'Şuraya bağlanıldı:'

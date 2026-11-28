@@ -156,6 +156,10 @@ general:
   icon_pack:
     available: Beskikbare ikoonpakkette
     selected: Aktiewe ikoonpakkette
+    system_description: Ikone wat uit Windows en jou geïnstalleerde programme onttrek is.
+    system_name: Stelsel
+    user_description: Ikone wat jy aangepas het met die ikoonredigeerder.
+    user_name: Pasgemaakte ikone
   language: Taal
   monday: Maandag
   performance_mode:
@@ -420,6 +424,7 @@ weg:
       all: Almal
       label: Sigbaarheid van ontspelde items
       on_monitor: Op Monitor
+      on_workspace: Op Werkspasie
   label: Dock/Taakbalk
   margin: Marge
   mode:

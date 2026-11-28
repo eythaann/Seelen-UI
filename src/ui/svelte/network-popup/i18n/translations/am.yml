@@ -1,3 +1,11 @@
+adapter:
+  connected: ተገናኝቷል።
+  copy_ip: የአይፒ አድራሻን ይቅዱ
+  no_internet: ኢንተርኔት የለም።
+  show_all: ሁሉንም አስማሚዎች አሳይ
+  show_less: ያነሰ አሳይ
+  title: የአውታረ መረብ አስማሚዎች
+  virtual: ምናባዊ
 available: የሚገኙ አውታረ መረቦች
 connect: ተገናኝ
 connected: ጋር ተገናኝቷል።

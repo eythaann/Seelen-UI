@@ -1,3 +1,11 @@
+adapter:
+  connected: Tilkoblet
+  copy_ip: Kopier IP-adressen
+  no_internet: Ikke internett
+  show_all: Vis alle adaptere
+  show_less: Vis mindre
+  title: Nettverkskort
+  virtual: Virtuelt
 available: Tilgjengelige nettverk
 connect: Koble til
 connected: Koblet til

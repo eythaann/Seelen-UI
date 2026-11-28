@@ -157,6 +157,10 @@ general:
   icon_pack:
     available: Pek Ikon Tersedia
     selected: Pek Ikon Aktif
+    system_description: Ikon yang diekstrak daripada Windows dan apl anda yang dipasang.
+    system_name: Sistem
+    user_description: Ikon yang anda suaikan menggunakan editor ikon.
+    user_name: Ikon Tersuai
   language: Bahasa
   monday: Isnin
   performance_mode:
@@ -421,6 +425,7 @@ weg:
       all: Semua
       label: Keterlihatan Item Dinyahsemat
       on_monitor: Pada Monitor
+      on_workspace: Di Ruang Kerja
   label: Dock/Taskbar
   margin: Margin
   mode:

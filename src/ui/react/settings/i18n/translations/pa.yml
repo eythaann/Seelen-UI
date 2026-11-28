@@ -152,6 +152,10 @@ general:
   icon_pack:
     available: ਉਪਲਬਧ ਆਈਕਨ ਪੈਕ
     selected: ਐਕਟਿਵ ਆਈਕਨ ਪੈਕ
+    system_description: ਵਿੰਡੋਜ਼ ਅਤੇ ਤੁਹਾਡੀਆਂ ਸਥਾਪਿਤ ਐਪਾਂ ਤੋਂ ਐਕਸਟਰੈਕਟ ਕੀਤੇ ਆਈਕਾਨ।
+    system_name: ਸਿਸਟਮ
+    user_description: ਆਈਕਨ ਐਡੀਟਰ ਦੀ ਵਰਤੋਂ ਕਰਕੇ ਤੁਹਾਡੇ ਦੁਆਰਾ ਅਨੁਕੂਲਿਤ ਕੀਤੇ ਆਈਕਾਨ।
+    user_name: ਕਸਟਮ ਆਈਕਾਨ
   language: ਭਾਸ਼ਾ
   monday: ਸੋਮਵਾਰ
   performance_mode:
@@ -414,6 +418,7 @@ weg:
       all: ਸਾਰੇ
       label: ਅਨਪਿੰਨ ਕੀਤੀਆਂ ਆਈਟਮਾਂ ਦੀ ਦਿੱਖ
       on_monitor: ਮਾਨੀਟਰ 'ਤੇ
+      on_workspace: ਵਰਕਸਪੇਸ 'ਤੇ
   label: ਡੌਕ/ਟਾਸਕਬਾਰ
   margin: ਹਾਸ਼ੀਏ
   mode:

@@ -1,3 +1,11 @@
+adapter:
+  connected: Pripojené
+  copy_ip: Kopírovať IP adresu
+  no_internet: Bez internetu
+  show_all: Zobraziť všetky adaptéry
+  show_less: Ukážte menej
+  title: Sieťové adaptéry
+  virtual: Virtuálne
 available: Dostupné siete
 connect: Pripojte sa
 connected: Pripojené k
