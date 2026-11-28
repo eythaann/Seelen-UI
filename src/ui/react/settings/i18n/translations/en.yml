@@ -152,6 +152,10 @@ general:
   icon_pack:
     available: Available Icon Packs
     selected: Active Icon Packs
+    system_name: System
+    system_description: Icons extracted from Windows and your installed apps.
+    user_name: Custom Icons
+    user_description: Icons you customized using the icon editor.
   language: Language
   monday: Monday
   performance_mode:

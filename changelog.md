@@ -25,6 +25,9 @@
 
 ### fix
 
+- settings: the active themes and icon packs are now listed from highest to lowest priority, with the base one (default
+  theme / system icon pack) pinned at the bottom, so reordering is intuitive and persists after saving (#1994).
+- icon packs: the user icon pack created by the "Edit Icon" option had no title nor description.
 - system tray: only one icon was shown for apps running several instances (e.g. QQ with several accounts) (#1989).
 - system tray: icon updates replacing the tooltip of the app with its name.
 - system tray: right click sent twice (and as middle click on the toolbar), double click not available on the toolbar,

@@ -112,7 +112,7 @@
     </div>
 
     <span class="system-tray-item-label">
-      {item.tooltip || item.guid || `${item.windowHandle?.split("_")[0]}::${item.uid}`}
+      {item.tooltip || item.guid || `${item.windowHandle}::${item.uid}`}
     </span>
   </button>
 
