@@ -1,9 +1,7 @@
-mod shortcuts;
-
 use std::{ffi::OsStr, sync::Arc, time::Duration};
 
 use seelen_core::system_state::{
-    MediaPlayer, MediaPlayerControls, MediaPlayerOwner, MediaPlayerTimeline, MediaTransportAction,
+    MediaPlayer, MediaPlayerControls, MediaPlayerOwner, MediaPlayerTimeline,
 };
 use windows::{
     Foundation::TypedEventHandler,
@@ -125,7 +123,7 @@ impl MediaPlayersSystem for WindowsMediaPlayers {
                 .Thumbnail()
                 .ok()
                 .and_then(|stream| WindowsApi::extract_thumbnail_from_ref(stream).ok()),
-            playing: session.GetPlaybackInfo()?.PlaybackStatus()? == GsmtcPlaybackStatus::Playing,
+            playing: playback_info.PlaybackStatus()? == GsmtcPlaybackStatus::Playing,
             timeline: timeline_from_native(session.GetTimelineProperties()?)?,
             default: false,
             controls: controls_from_native(playback_info.Controls()?)?,
@@ -175,15 +173,6 @@ impl MediaPlayersSystem for WindowsMediaPlayers {
         Ok(controls_from_native(
             self.session(id)?.GetPlaybackInfo()?.Controls()?,
         )?)
-    }
-
-    fn send_app_shortcut(
-        &self,
-        hwnd: isize,
-        exe: &str,
-        action: MediaTransportAction,
-    ) -> Result<()> {
-        shortcuts::send_app_shortcut(hwnd, exe, action)
     }
 
     fn timeline(&self, id: &str) -> Result<MediaPlayerTimeline> {

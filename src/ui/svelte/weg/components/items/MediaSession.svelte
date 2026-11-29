@@ -71,7 +71,8 @@
     class="media-session-open"
     aria-label={$t("media.open_controls")}
     onclick={() => triggerWidget("@seelen/media-popup" as WidgetId, item.id)}
-  ></button>
+  >
+  </button>
   <div class="media-session">
     {#if thumbnailSrc}
       <div
@@ -105,7 +106,7 @@
 
       {#if session}
         <div class="media-session-actions" style="color: {textColor}">
-          <MediaTransport target={session.umid} playing={session.playing} controls={session.controls} sessionId={session.umid} />
+          <MediaTransport {session} />
         </div>
       {/if}
     </div>
@@ -189,7 +190,6 @@
         text-align: center;
         white-space: normal;
       }
-
       :global(.vertical) & {
         display: none;
       }
@@ -205,7 +205,6 @@
         flex-direction: column;
         gap: 12px;
       }
-
     }
   }
 </style>

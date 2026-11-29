@@ -1,12 +1,6 @@
 import { deepStrictEqual as assertEquals } from "node:assert/strict";
 import { test } from "node:test";
-import {
-  executableName,
-  isMediaShortcut,
-  matchingSessions,
-  mediaShortcutProfile,
-  retainMatchingSession,
-} from "libs/ui/utils/media.ts";
+import { executableName, matchingSessions, retainMatchingSession } from "libs/ui/utils/media.ts";
 
 test("prefer exact app identity, not the system's default session", () => {
   const music = { umid: "NetEaseMusic" };
@@ -45,37 +39,4 @@ test("automatic media source stays fixed when session enumeration order changes"
 test("automatic media source changes only after its matching session disappears", () => {
   assertEquals(retainMatchingSession("closed", [{ umid: "remaining" }]), "remaining");
   assertEquals(retainMatchingSession("remaining", []), null);
-});
-
-test("shortcut profile lookup ignores case and prefers the canonical edited profile", () => {
-  const profiles = { "CloudMusic.EXE": { enabled: false }, "cloudmusic.exe": { enabled: true } };
-  assertEquals(mediaShortcutProfile(profiles, "CLOUDMUSIC.EXE"), { enabled: true });
-  assertEquals(mediaShortcutProfile({ "QQMusic.exe": { enabled: true } }, "qqmusic.exe"), { enabled: true });
-});
-
-test("player shortcut grammar accepts the configured NetEase chords", () => {
-  for (const chord of ["Ctrl+0", "Ctrl+-", "Ctrl+=", " ctrl + alt + F12 ", "Shift+Right"]) {
-    assertEquals(isMediaShortcut(chord), true, chord);
-  }
-});
-
-test("shortcut grammar rejects scripts, media broadcasts and malformed chords", () => {
-  for (
-    const chord of [
-      "",
-      "0",
-      "Ctrl",
-      "Ctrl+Ctrl+P",
-      "Ctrl+Control+P",
-      "Ctrl+P+Q",
-      "Win+P",
-      "Ctrl+F25",
-      "Ctrl+F01",
-      "Ctrl+F001",
-      "Ctrl+MediaPlayPause",
-      "Ctrl+{P}",
-    ]
-  ) {
-    assertEquals(isMediaShortcut(chord), false, chord);
-  }
 });

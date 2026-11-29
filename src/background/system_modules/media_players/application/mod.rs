@@ -6,7 +6,7 @@ use std::{
     time::{Duration, Instant},
 };
 
-use seelen_core::system_state::{MediaPlayer, MediaTransportAction};
+use seelen_core::system_state::MediaPlayer;
 
 use crate::{
     error::{Result, ResultLogExt},
@@ -212,15 +212,6 @@ impl MediaPlayersManager {
                 entry.player.default = entry.player.umid == recommended;
             });
         }
-    }
-
-    pub fn send_app_shortcut(
-        &self,
-        hwnd: isize,
-        exe: &str,
-        action: MediaTransportAction,
-    ) -> Result<()> {
-        self.platform.send_app_shortcut(hwnd, exe, action)
     }
 
     pub fn skip_next(&self, id: &str) -> Result<()> {
