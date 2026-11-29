@@ -40,10 +40,19 @@ impl NativeWindow {
 
     /// Same as [`Self::relaunch_info`] with `prevent_pinning` resolved for any window.
     pub fn relaunch_and_pinning(&self, umid: &Option<AppUserModelId>) -> (Option<Relaunch>, bool) {
+        // consent.exe can't be relaunched, and has no icon: the relaunch only carries the shield
+        // the native taskbar shows
+        if self.is_elevation_prompt() {
+            let relaunch = Relaunch {
+                command: super::CONSENT_PATH.to_string_lossy().into_owned(),
+                args: None,
+                working_dir: None,
+                icon: Some(super::UAC_SHIELD_ICON.clone()),
+            };
+            return (Some(relaunch), true);
+        }
         let (relaunch, prevent_pinning) = self.relaunch_info(umid).unzip();
-        // consent.exe can't be relaunched
-        let prevent_pinning = prevent_pinning.unwrap_or(false) || self.is_elevation_prompt();
-        (relaunch, prevent_pinning)
+        (relaunch, prevent_pinning.unwrap_or(false))
     }
 
     pub fn snapshot(&self) -> UserAppWindow {

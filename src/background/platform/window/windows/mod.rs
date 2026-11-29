@@ -54,6 +54,9 @@ static SYSTEM_DIR: LazyLock<PathBuf> = LazyLock::new(|| {
 static APP_FRAME_HOST_PATH: LazyLock<PathBuf> =
     LazyLock::new(|| SYSTEM_DIR.join("ApplicationFrameHost.exe"));
 static CONSENT_PATH: LazyLock<PathBuf> = LazyLock::new(|| SYSTEM_DIR.join("consent.exe"));
+/// UAC shield, in `path,index` icon notation.
+static UAC_SHIELD_ICON: LazyLock<String> =
+    LazyLock::new(|| format!("{},-78", SYSTEM_DIR.join("imageres.dll").display()));
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub struct NativeWindow(HWND);
