@@ -22,6 +22,7 @@
 - system tray: the pinned state and order of the icons are now stored by Seelen UI instead of the Windows registry, so
   they also work on Windows 10. The current Windows settings are imported once.
 - toolbar plugins: `Image()` accepts `isMask` and `Button()` accepts `onDoubleClick`.
+- bluetooth popup: shows the battery level of connected devices that report it.
 
 ### fix
 

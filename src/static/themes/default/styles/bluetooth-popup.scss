@@ -102,6 +102,14 @@
             text-overflow: ellipsis;
             white-space: nowrap;
           }
+
+          .bt-device-battery {
+            display: flex;
+            align-items: center;
+            gap: var(--spacing-xs);
+            color: var(--slu-std-fg-secondary-color);
+            white-space: nowrap;
+          }
         }
 
         .bt-device-extra-info {
