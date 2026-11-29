@@ -1,3 +1,5 @@
+use std::collections::HashMap;
+
 use windows::{
     Devices::Enumeration::{DeviceInformation, DeviceInformationKind},
     Foundation::{IPropertyValue, PropertyType},
@@ -16,6 +18,7 @@ const BATTERY_KEY: &str = "{104EA319-6EE2-4701-BD47-8DDBF425BBE5} 2";
 
 const AEP_CONTAINER_ID_KEY: &str = "System.Devices.Aep.ContainerId";
 const CONTAINER_ID_KEY: &str = "System.Devices.ContainerId";
+const PRESENT_KEY: &str = "System.Devices.Present";
 
 /// Reads the battery level of a bluetooth device and watches its changes.
 pub struct BatteryReader {
@@ -26,6 +29,12 @@ pub struct BatteryReader {
     container_id: Option<GUID>,
     /// Watches the PnP nodes of the container, `Updated` fires on battery changes
     watcher: Option<DeviceEnumerator>,
+    /// Last level read from each PnP node of the container (by node id). Several nodes can
+    /// expose the battery key (e.g. HFP and GATT services) and Windows keeps the last reported
+    /// value forever, so a node is only preferred once it is seen changing.
+    node_levels: HashMap<String, u8>,
+    /// Node whose level changed most recently: the one the device is actually reporting through
+    freshest_node: Option<String>,
     /// Diagnostics are only logged once per device
     diagnosed: bool,
 }
@@ -42,6 +51,8 @@ impl BatteryReader {
             info_kind,
             container_id,
             watcher: None,
+            node_levels: HashMap::new(),
+            freshest_node: None,
             diagnosed: false,
         }
     }
@@ -101,28 +112,50 @@ impl BatteryReader {
         level
     }
 
-    fn query(&self) -> Result<Option<u8>> {
-        // the association endpoint itself
+    fn query(&mut self) -> Result<Option<u8>> {
+        // the PnP device nodes of the device, these are the ones updated live by the stack
+        if let Some(container_id) = self.container_id {
+            let mut levels: Vec<(String, u8)> = Vec::new();
+            for node in find_container_nodes(&container_id)? {
+                let (Ok(node_id), Some(level)) = (node.Id(), read_battery(&node)) else {
+                    continue;
+                };
+                let node_id = node_id.to_string();
+                let previous = self.node_levels.insert(node_id.clone(), level);
+                if previous.is_some_and(|previous| previous != level) {
+                    log::debug!(
+                        "Bluetooth battery node {node_id} changed {previous:?} -> {level}, using it as source"
+                    );
+                    self.freshest_node = Some(node_id.clone());
+                }
+                levels.push((node_id, level));
+            }
+
+            if levels.iter().any(|(_, level)| *level != levels[0].1) {
+                log::debug!(
+                    "Bluetooth battery nodes of {} disagree: {levels:?}, freshest: {:?}",
+                    self.info_id,
+                    self.freshest_node
+                );
+            }
+
+            let freshest = self
+                .freshest_node
+                .as_ref()
+                .and_then(|id| levels.iter().find(|(node_id, _)| node_id == id));
+            if let Some((_, level)) = freshest.or(levels.first()) {
+                return Ok(Some(*level));
+            }
+        }
+
+        // fallback: the association endpoint itself (cached, it is not watched)
         let info = DeviceInformation::CreateFromIdAsyncWithKindAndAdditionalProperties(
             &self.info_id,
             &properties_list(&[BATTERY_KEY]),
             self.info_kind,
         )?
         .join()?;
-        if let Some(level) = read_battery(&info) {
-            return Ok(Some(level));
-        }
-
-        // the PnP device nodes of the device
-        let Some(container_id) = &self.container_id else {
-            return Ok(None);
-        };
-        for node in find_container_nodes(container_id)? {
-            if let Some(level) = read_battery(&node) {
-                return Ok(Some(level));
-            }
-        }
-        Ok(None)
+        Ok(read_battery(&info))
     }
 
     // TODO: remove once the battery source of all device types is confirmed
@@ -214,8 +247,11 @@ fn read_battery(info: &DeviceInformation) -> Option<u8> {
     None
 }
 
+/// Only present nodes: not present (ghost) nodes keep the level of their last connection.
 fn container_aqs(container_id: &GUID) -> String {
-    format!("{CONTAINER_ID_KEY}:=\"{{{container_id:?}}}\"")
+    format!(
+        "{CONTAINER_ID_KEY}:=\"{{{container_id:?}}}\" AND {PRESENT_KEY}:=System.StructuredQueryType.Boolean#True"
+    )
 }
 
 fn properties_list(keys: &[&str]) -> IIterable<HSTRING> {
