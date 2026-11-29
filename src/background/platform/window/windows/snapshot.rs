@@ -38,9 +38,17 @@ impl NativeWindow {
         Some((relaunch, self.prevent_pinning()))
     }
 
+    /// Same as [`Self::relaunch_info`] with `prevent_pinning` resolved for any window.
+    pub fn relaunch_and_pinning(&self, umid: &Option<AppUserModelId>) -> (Option<Relaunch>, bool) {
+        let (relaunch, prevent_pinning) = self.relaunch_info(umid).unzip();
+        // consent.exe can't be relaunched
+        let prevent_pinning = prevent_pinning.unwrap_or(false) || self.is_elevation_prompt();
+        (relaunch, prevent_pinning)
+    }
+
     pub fn snapshot(&self) -> UserAppWindow {
         let umid = self.app_user_model_id();
-        let (relaunch, prevent_pinning) = self.relaunch_info(&umid).unzip();
+        let (relaunch, prevent_pinning) = self.relaunch_and_pinning(&umid);
         let badge = WindowBadges::instance().get(self.handle());
         let badge_value = umid
             .as_ref()
@@ -59,8 +67,8 @@ impl NativeWindow {
             is_fullscreen: self.is_fullscreen(),
             umid: umid.map(|umid| umid.to_string()),
             process: self.process().snapshot(),
-            // consent.exe can't be relaunched
-            prevent_pinning: prevent_pinning.unwrap_or(false) || self.is_elevation_prompt(),
+            prevent_pinning,
+            is_elevation_prompt: self.is_elevation_prompt(),
             relaunch,
             rect: self.inner_rect().ok(),
             last_foreground_at: 0,

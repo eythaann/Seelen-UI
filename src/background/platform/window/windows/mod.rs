@@ -287,6 +287,7 @@ impl NativeWindow {
     // Windows only, exposed through `WindowsWindowExt`.
 
     /// consent.exe runs as SYSTEM so UIPI denies `ShowWindow`, `SwitchToThisWindow` is allowed.
+    /// It reports nothing, so whether the prompt opened can't be checked.
     /// https://learn.microsoft.com/en-us/previous-versions/dotnet/articles/bb625963(v=msdn.10)
     fn open_uac_prompt(&self) {
         WindowsApi::switch_to_this_window(self.0);
@@ -433,7 +434,7 @@ impl Display for NativeWindow {
 pub trait WindowsWindowExt {
     fn hwnd(&self) -> HWND;
     fn app_user_model_id(&self) -> Option<AppUserModelId>;
-    fn relaunch_info(&self, umid: &Option<AppUserModelId>) -> Option<(Relaunch, bool)>;
+    fn relaunch_and_pinning(&self, umid: &Option<AppUserModelId>) -> (Option<Relaunch>, bool);
     fn is_cloaked_by_seelen(&self) -> bool;
     fn is_taskbar_tab_deleted(&self) -> bool;
     fn is_frame(&self) -> Result<bool>;
@@ -450,8 +451,8 @@ impl WindowsWindowExt for Window {
         self.0.app_user_model_id()
     }
 
-    fn relaunch_info(&self, umid: &Option<AppUserModelId>) -> Option<(Relaunch, bool)> {
-        self.0.relaunch_info(umid)
+    fn relaunch_and_pinning(&self, umid: &Option<AppUserModelId>) -> (Option<Relaunch>, bool) {
+        self.0.relaunch_and_pinning(umid)
     }
 
     fn is_cloaked_by_seelen(&self) -> bool {

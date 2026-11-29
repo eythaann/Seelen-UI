@@ -64,3 +64,12 @@ test("OnWorkspace keeps pinned windows of the dock's monitor only", () => {
   const result = selectDockWindows(windows, WegTemporalItemsVisibility.OnWorkspace, "monitor-a", pinned);
   assert.deepEqual(ids(result), ["1", "2"]);
 });
+
+test("the elevation prompt is shown on the docks of every monitor", () => {
+  const withPrompt = [...windows, { id: "5", monitor: "monitor-b", isElevationPrompt: true }];
+
+  const onMonitor = selectDockWindows(withPrompt, WegTemporalItemsVisibility.OnMonitor, "monitor-a", vd);
+  const onWorkspace = selectDockWindows(withPrompt, WegTemporalItemsVisibility.OnWorkspace, "monitor-a", vd);
+  assert.deepEqual(ids(onMonitor), ["1", "2", "5"]);
+  assert.deepEqual(ids(onWorkspace), ["1", "5"]);
+});

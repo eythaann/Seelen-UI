@@ -28,6 +28,11 @@ impl WindowManagerV2 {
             return false;
         }
 
+        // never bound to a workspace
+        if window.is_elevation_prompt() {
+            return false;
+        }
+
         if let Ok(Some(config)) = window.get_app_config() {
             if config.options.contains(&AppExtraFlag::VdPinned) {
                 return false;

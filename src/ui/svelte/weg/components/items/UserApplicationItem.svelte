@@ -6,7 +6,7 @@
   import type { AppOrFileWegItem } from "../../types.ts";
   import { settingsState } from "../../state/settings.svelte.ts";
   import { focused, windowsState } from "../../state/windows.svelte.ts";
-  import { getUserApplicationContextMenu, launchItem } from "../../appMenu.ts";
+  import { getUserApplicationContextMenu, isElevationPromptItem, launchItem } from "../../appMenu.ts";
   import { hoverPreviewDelay, onHoverPreviewItemLeave, triggerPreviewWidget } from "../../previewWidget.ts";
   import { CssHandled } from "libs/ui/svelte/utils/animations.ts";
   import { getBadge } from "../../state/badge.svelte.ts";
@@ -70,7 +70,7 @@
   }
 
   function onAuxClick(e: MouseEvent) {
-    if (e.button !== 1) return;
+    if (e.button !== 1 || isElevationPromptItem(windows)) return;
     if (settings?.middleClickAction === WegMiddleClickAction.OpenNewInstance) {
       launchItem(item, false);
     } else {

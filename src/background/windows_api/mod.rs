@@ -114,8 +114,8 @@ use windows::{
                 IsZoomed, MSG, PM_REMOVE, PeekMessageW, PostMessageW, SET_WINDOW_POS_FLAGS,
                 SHOW_WINDOW_CMD, SW_SHOWNORMAL, SWP_ASYNCWINDOWPOS, SWP_NOACTIVATE, SWP_NOMOVE,
                 SWP_NOSIZE, SWP_NOZORDER, SendMessageW, SendNotifyMessageW, SetWindowPos,
-                ShowWindow, ShowWindowAsync, SwitchToThisWindow, TranslateMessage, WINDOW_EX_STYLE,
-                WINDOW_STYLE, WM_SETTINGCHANGE, WS_SIZEBOX, WS_THICKFRAME,
+                ShowWindow, ShowWindowAsync, TranslateMessage, WINDOW_EX_STYLE, WINDOW_STYLE,
+                WM_SETTINGCHANGE, WS_SIZEBOX, WS_THICKFRAME,
             },
         },
     },
@@ -360,10 +360,10 @@ impl WindowsApi {
         Ok(())
     }
 
-    /// Activates the window as Alt+Tab does. Returns nothing
+    /// Activates the window as Alt+Tab does, taking foreground rights first. Returns nothing
     /// https://learn.microsoft.com/en-us/windows/win32/api/winuser/nf-winuser-switchtothiswindow
     pub fn switch_to_this_window(hwnd: HWND) {
-        unsafe { SwitchToThisWindow(hwnd, true) };
+        slu_utils::windows::switch_to_window(hwnd.0 as isize);
     }
 
     pub fn get_styles(hwnd: HWND) -> WINDOW_STYLE {

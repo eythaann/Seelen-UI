@@ -69,6 +69,10 @@ pub struct UserAppWindow {
     pub process: ProcessInformation,
     /// this app window can not be pinned
     pub prevent_pinning: bool,
+    /// admin (UAC) prompt waiting to be opened: it belongs to no monitor or workspace and
+    /// can't be closed nor launched.
+    #[serde(default)]
+    pub is_elevation_prompt: bool,
     /// custom method to create start this application
     pub relaunch: Option<Relaunch>,
     /// rect of the window without shadow, in screen coordinates

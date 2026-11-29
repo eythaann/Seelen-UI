@@ -17,13 +17,22 @@ use crate::{
 impl crate::tauri_handlers::Handlers {
     pub fn weg_close_app(webview: tauri::WebviewWindow, id: WindowIdentity) -> Result<()> {
         request_widget_permission(&webview, WidgetPerm::ManageAppWindows)?;
-        Window::try_from(&id)?.close()
+        let window = Window::try_from(&id)?;
+        // owned by SYSTEM, it is dismissed from the prompt itself
+        if window.is_elevation_prompt() {
+            return Ok(());
+        }
+        window.close()
     }
 
     pub fn weg_kill_app(webview: tauri::WebviewWindow, id: WindowIdentity) -> Result<()> {
         request_widget_permission(&webview, WidgetPerm::KillProcesses)?;
         // validated so a reused handle can't make it kill another process
-        Window::try_from(&id)?.process().kill()
+        let window = Window::try_from(&id)?;
+        if window.is_elevation_prompt() {
+            return Ok(());
+        }
+        window.process().kill()
     }
 
     pub fn weg_toggle_window_state(
