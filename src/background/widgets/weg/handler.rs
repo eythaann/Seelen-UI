@@ -35,7 +35,8 @@ impl crate::tauri_handlers::Handlers {
         let window = Window::try_from(&id)?;
         // was_focused is intented to know if the window was focused before click on the dock item
         // on click the items makes the dock being focused.
-        if was_focused {
+        // the elevation prompt is opened on any click
+        if was_focused && !window.is_elevation_prompt() {
             window.set_state_async(WindowState::Minimized)?;
         } else {
             window.unminimize()?;

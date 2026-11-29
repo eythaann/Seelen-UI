@@ -59,7 +59,8 @@ impl NativeWindow {
             is_fullscreen: self.is_fullscreen(),
             umid: umid.map(|umid| umid.to_string()),
             process: self.process().snapshot(),
-            prevent_pinning: prevent_pinning.unwrap_or(false),
+            // consent.exe can't be relaunched
+            prevent_pinning: prevent_pinning.unwrap_or(false) || self.is_elevation_prompt(),
             relaunch,
             rect: self.inner_rect().ok(),
             last_foreground_at: 0,

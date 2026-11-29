@@ -224,17 +224,17 @@ impl Window {
         self.0.is_always_on_top()
     }
 
-    pub fn unminimize(&self) -> Result<()> {
-        if self.is_minimized() {
-            self.set_state(WindowState::Restored)?;
-        }
-        Ok(())
+    /// Elevation prompt (UAC) waiting on the taskbar, focusing it opens the prompt.
+    pub fn is_elevation_prompt(&self) -> bool {
+        self.0.is_elevation_prompt()
     }
 
+    pub fn unminimize(&self) -> Result<()> {
+        self.0.unminimize()
+    }
+
+    /// Minimized windows are skipped, except the elevation prompt.
     pub fn focus(&self) -> Result<()> {
-        if self.is_minimized() {
-            return Ok(());
-        }
         self.0.focus()
     }
 
