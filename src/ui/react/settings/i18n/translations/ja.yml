@@ -138,6 +138,10 @@ general:
   icon_pack:
     available: 利用可能なアイコンパック
     selected: アクティブなアイコンパック
+    system_description: Windows およびインストールされているアプリから抽出されたアイコン。
+    system_name: システム
+    user_description: アイコンエディターを使用してカスタマイズしたアイコン。
+    user_name: カスタムアイコン
   language: 言語
   monday: 月曜日
   performance_mode:
@@ -391,6 +395,7 @@ weg:
       all: 全て
       label: 固定されていないアイテムの表示設定
       on_monitor: モニター上
+      on_workspace: ワークスペース上
   label: ドック（タスクバー）
   margin: ドックの隙間
   mode:

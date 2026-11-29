@@ -1,3 +1,11 @@
+adapter:
+  connected: Nakakonekta
+  copy_ip: Kopyahin ang IP address
+  no_internet: Walang internet
+  show_all: Ipakita ang lahat ng mga adaptor
+  show_less: Magpakita ng mas kaunti
+  title: Mga adaptor ng network
+  virtual: Virtual
 available: Magagamit na mga network
 connect: Kumonekta
 connected: Nakakonekta sa

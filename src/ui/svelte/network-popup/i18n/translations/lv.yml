@@ -1,3 +1,11 @@
+adapter:
+  connected: Savienots
+  copy_ip: Kopējiet IP adresi
+  no_internet: Nav interneta
+  show_all: Rādīt visus adapterus
+  show_less: Rādīt mazāk
+  title: Tīkla adapteri
+  virtual: Virtuāls
 available: Pieejamie tīkli
 connect: Savienot
 connected: Savienots ar

@@ -1,3 +1,11 @@
+adapter:
+  connected: Terhubung
+  copy_ip: Salin alamat IP
+  no_internet: Tidak ada internet
+  show_all: Tampilkan semua adaptor
+  show_less: Tampilkan lebih sedikit
+  title: Adaptor jaringan
+  virtual: Maya
 available: Jaringan yang tersedia
 connect: Menghubungkan
 connected: Terhubung ke

@@ -1,3 +1,11 @@
+adapter:
+  connected: 已連接
+  copy_ip: 複製IP位址
+  no_internet: 沒有網路
+  show_all: 顯示所有適配器
+  show_less: 顯示較少
+  title: 網路介面卡
+  virtual: 虛擬的
 available: 可用網路
 connect: 連接
 connected: 連接到

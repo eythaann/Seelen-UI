@@ -158,6 +158,10 @@ general:
   icon_pack:
     available: Боломжтой Icon багцууд
     selected: Идэвхтэй дүрсний багцууд
+    system_description: Windows болон таны суулгасан програмуудаас гаргаж авсан дүрсүүд.
+    system_name: Систем
+    user_description: Дүрс засварлагч ашиглан өөрийн тохируулсан дүрсүүд.
+    user_name: Захиалгат дүрсүүд
   language: Хэл
   monday: Даваа гараг
   performance_mode:
@@ -420,6 +424,7 @@ weg:
       all: Бүгд
       label: Тодруулаагүй зүйлсийн харагдах байдал
       on_monitor: Монитор дээр
+      on_workspace: Ажлын талбар дээр
   label: Док / Taskbar
   margin: Саруулган өвс
   mode:

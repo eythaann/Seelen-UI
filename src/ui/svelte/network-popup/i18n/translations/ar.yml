@@ -1,3 +1,11 @@
+adapter:
+  connected: متصل
+  copy_ip: انسخ عنوان IP
+  no_internet: لا يوجد إنترنت
+  show_all: إظهار كافة المحولات
+  show_less: عرض أقل
+  title: محولات الشبكة
+  virtual: افتراضي
 available: الشبكات المتاحة
 connect: يتصل
 connected: متصل ب

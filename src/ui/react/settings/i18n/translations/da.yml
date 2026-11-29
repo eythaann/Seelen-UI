@@ -155,6 +155,10 @@ general:
   icon_pack:
     available: Tilgængelige ikonpakker
     selected: Aktive ikonpakker
+    system_description: Ikoner udtrukket fra Windows og dine installerede apps.
+    system_name: System
+    user_description: Ikoner, du har tilpasset ved hjælp af ikoneditoren.
+    user_name: Brugerdefinerede ikoner
   language: Sprog
   monday: mandag
   performance_mode:
@@ -418,6 +422,7 @@ weg:
       all: Alle
       label: Synlighed af frigjorte elementer
       on_monitor: På monitor
+      on_workspace: På Workspace
   label: Dock/proceslinje
   margin: Margin
   mode:

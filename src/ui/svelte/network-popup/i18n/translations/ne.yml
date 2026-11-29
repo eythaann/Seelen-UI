@@ -1,3 +1,11 @@
+adapter:
+  connected: जडान भयो
+  copy_ip: IP ठेगाना प्रतिलिपि गर्नुहोस्
+  no_internet: इन्टरनेट छैन
+  show_all: सबै एडेप्टरहरू देखाउनुहोस्
+  show_less: कम देखाउनुहोस्
+  title: नेटवर्क एडेप्टरहरू
+  virtual: भर्चुअल
 available: उपलब्ध नेटवर्कहरू
 connect: जडान गर्नुहोस्
 connected: मा जोडिएको छ

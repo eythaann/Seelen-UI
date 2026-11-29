@@ -1,3 +1,11 @@
+adapter:
+  connected: සම්බන්ධයි
+  copy_ip: IP ලිපිනය පිටපත් කරන්න
+  no_internet: අන්තර්ජාලය නැත
+  show_all: සියලුම ඇඩප්ටර පෙන්වන්න
+  show_less: අඩුවෙන් පෙන්වන්න
+  title: ජාල ඇඩැප්ටර
+  virtual: අතථ්‍ය
 available: පවතින ජාල
 connect: සම්බන්ධ කරන්න
 connected: වෙත සම්බන්ධ කර ඇත

@@ -1,3 +1,11 @@
+adapter:
+  connected: نښلول شوی
+  copy_ip: د IP پته کاپي کړئ
+  no_internet: انټرنیټ نشته
+  show_all: ټول اډاپټرونه وښایاست
+  show_less: لږ وښایاست
+  title: د شبکې اډاپټرونه
+  virtual: مجازی
 available: شته شبکې
 connect: نښلول
 connected: سره نښلول شوی

@@ -159,6 +159,10 @@ general:
   icon_pack:
     available: ხელმისაწვდომი ხატების პაკეტები
     selected: აქტიური ხატების პაკეტები
+    system_description: Windows-დან და თქვენი დაინსტალირებული აპებიდან ამოღებული ხატები.
+    system_name: სისტემა
+    user_description: თქვენ მიერ მორგებული ხატები ხატულა რედაქტორის გამოყენებით.
+    user_name: მორგებული ხატები
   language: Ენა
   monday: ორშაბათი
   performance_mode:
@@ -422,6 +426,7 @@ weg:
       all: ყველა
       label: ჩამაგრებული ერთეულების ხილვადობა
       on_monitor: მონიტორზე
+      on_workspace: სამუშაო სივრცეზე
   label: დოკ/დავალების ზოლი
   margin: ზღვარი
   mode:

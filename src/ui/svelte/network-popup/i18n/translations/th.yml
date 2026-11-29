@@ -1,3 +1,11 @@
+adapter:
+  connected: เชื่อมต่อแล้ว
+  copy_ip: คัดลอกที่อยู่ IP
+  no_internet: ไม่มีอินเทอร์เน็ต
+  show_all: แสดงอะแดปเตอร์ทั้งหมด
+  show_less: แสดงน้อยลง
+  title: อะแดปเตอร์เครือข่าย
+  virtual: เสมือน
 available: เครือข่ายที่มีอยู่
 connect: เชื่อมต่อ
 connected: เชื่อมต่อกับ

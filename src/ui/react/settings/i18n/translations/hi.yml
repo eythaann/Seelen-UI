@@ -161,6 +161,10 @@ general:
   icon_pack:
     available: उपलब्ध चिह्न पैक
     selected: सक्रिय चिह्न पैक
+    system_description: विंडोज़ और आपके इंस्टॉल किए गए ऐप्स से आइकन निकाले गए।
+    system_name: प्रणाली
+    user_description: आइकन संपादक का उपयोग करके आपके द्वारा कस्टमाइज़ किए गए आइकन।
+    user_name: कस्टम चिह्न
   language: भाषा
   monday: सोमवार
   performance_mode:
@@ -425,6 +429,7 @@ weg:
       all: सभी
       label: अनपिन किए गए आइटम दृश्यता
       on_monitor: मॉनिटर पर
+      on_workspace: कार्यक्षेत्र पर
   label: डॉक/टास्टरबार
   margin: अंतर
   mode:

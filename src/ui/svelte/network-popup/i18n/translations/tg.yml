@@ -1,3 +1,11 @@
+adapter:
+  connected: пайваст
+  copy_ip: Суроғаи IP-ро нусхабардорӣ кунед
+  no_internet: Интернет нест
+  show_all: Ҳама адаптерҳоро нишон диҳед
+  show_less: Камтар нишон диҳед
+  title: Адаптерҳои шабакавӣ
+  virtual: Виртуалӣ
 available: Шабакаҳои дастрас
 connect: Пайваст кунед
 connected: Ба

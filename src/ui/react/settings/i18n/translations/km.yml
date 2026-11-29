@@ -154,6 +154,10 @@ general:
   icon_pack:
     available: កញ្ចប់រូបតំណាងដែលមាន
     selected: កញ្ចប់រូបតំណាងសកម្ម
+    system_description: រូបតំណាងដែលបានស្រង់ចេញពី Windows និងកម្មវិធីដែលបានដំឡើងរបស់អ្នក។
+    system_name: ប្រព័ន្ធ
+    user_description: រូបតំណាងដែលអ្នកបានប្ដូរតាមបំណងដោយប្រើកម្មវិធីនិពន្ធរូបតំណាង។
+    user_name: រូបតំណាងផ្ទាល់ខ្លួន
   language: ភាសា
   monday: ថ្ងៃច័ន្ទ
   performance_mode:
@@ -416,6 +420,7 @@ weg:
       all: ទាំងអស់។
       label: ភាពមើលឃើញធាតុដែលមិនបានខ្ទាស់
       on_monitor: នៅលើម៉ូនីទ័រ
+      on_workspace: នៅលើកន្លែងធ្វើការ
   label: ចត/របារភារកិច្ច
   margin: រឹម
   mode:

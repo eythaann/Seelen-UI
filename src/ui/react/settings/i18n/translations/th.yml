@@ -150,6 +150,10 @@ general:
   icon_pack:
     available: ชุดไอคอนที่มีอยู่
     selected: ชุดไอคอนที่ใช้งานอยู่
+    system_description: ไอคอนที่ดึงมาจาก Windows และแอปที่ติดตั้งของคุณ
+    system_name: ระบบ
+    user_description: ไอคอนที่คุณปรับแต่งโดยใช้โปรแกรมแก้ไขไอคอน
+    user_name: ไอคอนที่กำหนดเอง
   language: ภาษา
   monday: วันจันทร์
   performance_mode:
@@ -405,6 +409,7 @@ weg:
       all: ทั้งหมด
       label: การมองเห็นรายการที่เลิกปักหมุด
       on_monitor: บนจอภาพ
+      on_workspace: บนพื้นที่ทำงาน
   label: แท่นวาง/บาร์
   margin: ระยะขอบ
   mode:

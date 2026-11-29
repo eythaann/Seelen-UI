@@ -164,6 +164,10 @@ general:
   icon_pack:
     available: Magagamit na Mga Icon Pack
     selected: Mga Aktibong Icon Pack
+    system_description: Mga icon na kinuha mula sa Windows at sa iyong mga naka-install na app.
+    system_name: Sistema
+    user_description: Mga icon na na-customize mo gamit ang editor ng icon.
+    user_name: Mga Custom na Icon
   language: Wika
   monday: Lunes
   performance_mode:
@@ -431,6 +435,7 @@ weg:
       all: Lahat
       label: Visibility ng Mga Na-unpin na Item
       on_monitor: Sa Monitor
+      on_workspace: Sa Workspace
   label: Dock/Taskbar
   margin: Margin
   mode:

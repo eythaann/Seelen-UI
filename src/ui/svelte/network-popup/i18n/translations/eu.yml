@@ -1,3 +1,11 @@
+adapter:
+  connected: Konektatuta
+  copy_ip: Kopiatu IP helbidea
+  no_internet: Internetik ez
+  show_all: Erakutsi egokitzaile guztiak
+  show_less: Erakutsi gutxiago
+  title: Sare-egokitzaileak
+  virtual: Birtuala
 available: Eskuragarri dauden sareak
 connect: Konektatu
 connected: Honekin konektatuta

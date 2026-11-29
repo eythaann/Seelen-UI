@@ -150,6 +150,10 @@ general:
   icon_pack:
     available: حزم الأيقونات المتوفرة
     selected: حزم الأيقونات النشطة
+    system_description: الرموز المستخرجة من Windows والتطبيقات المثبتة.
+    system_name: نظام
+    user_description: الرموز التي قمت بتخصيصها باستخدام محرر الرموز.
+    user_name: أيقونات مخصصة
   language: اللغات
   monday: الاثنين
   performance_mode:
@@ -407,6 +411,7 @@ weg:
       all: الجميع
       label: رؤية العناصر غير المثبتة
       on_monitor: على الشاشة
+      on_workspace: على مساحة العمل
   label: قفص الاتهام / شريط المهام
   margin: الهامش
   mode:

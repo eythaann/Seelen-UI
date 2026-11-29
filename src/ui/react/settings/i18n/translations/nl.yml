@@ -158,6 +158,10 @@ general:
   icon_pack:
     available: Beschikbare pictogrampakketten
     selected: Actieve pictogrampakketten
+    system_description: Pictogrammen geëxtraheerd uit Windows en uw geïnstalleerde apps.
+    system_name: Systeem
+    user_description: Pictogrammen die u hebt aangepast met de pictogrameditor.
+    user_name: Aangepaste pictogrammen
   language: Taal
   monday: Maandag
   performance_mode:
@@ -424,6 +428,7 @@ weg:
       all: Alle
       label: Zichtbaarheid van losgemaakte items
       on_monitor: Op monitor
+      on_workspace: Op werkruimte
   label: Dock/taakbalk
   margin: Marge
   mode:

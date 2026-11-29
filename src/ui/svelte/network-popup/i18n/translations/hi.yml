@@ -1,3 +1,11 @@
+adapter:
+  connected: जुड़े हुए
+  copy_ip: आईपी ​​पता कॉपी करें
+  no_internet: कोई इंटरनेट नहीं
+  show_all: सभी एडाप्टर दिखाएँ
+  show_less: कम दिखाओ
+  title: संचार अनुकूलक
+  virtual: आभासी
 available: उपलब्ध नेटवर्क
 connect: जोड़ना
 connected: से जुड़ा

@@ -1,3 +1,11 @@
+adapter:
+  connected: Gekoppel
+  copy_ip: Kopieer IP-adres
+  no_internet: Geen internet nie
+  show_all: Wys alle adapters
+  show_less: Wys minder
+  title: Netwerk adapters
+  virtual: Virtuele
 available: Beskikbare netwerke
 connect: Koppel
 connected: Gekoppel aan

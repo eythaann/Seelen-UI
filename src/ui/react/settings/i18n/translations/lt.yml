@@ -158,6 +158,10 @@ general:
   icon_pack:
     available: Galimi piktogramų paketai
     selected: Aktyvūs piktogramų paketai
+    system_description: Piktogramos, ištrauktos iš „Windows“ ir jūsų įdiegtų programų.
+    system_name: Sistema
+    user_description: Piktogramos, kurias tinkinote naudodami piktogramų rengyklę.
+    user_name: Individualizuotos piktogramos
   language: Kalba
   monday: Pirmadienis
   performance_mode:
@@ -420,6 +424,7 @@ weg:
       all: Visi
       label: Atsegtų elementų matomumas
       on_monitor: Ant monitoriaus
+      on_workspace: Darbo srityje
   label: „Dock“/„Taskbar“
   margin: Paraštė
   mode:

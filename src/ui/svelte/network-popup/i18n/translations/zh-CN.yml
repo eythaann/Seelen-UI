@@ -1,3 +1,11 @@
+adapter:
+  connected: 已连接
+  copy_ip: 复制IP地址
+  no_internet: 没有互联网
+  show_all: 显示所有适配器
+  show_less: 显示较少
+  title: 网络适​​配器
+  virtual: 虚拟的
 available: 可用网络
 connect: 连接
 connected: 已连接的网络

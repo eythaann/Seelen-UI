@@ -1,3 +1,11 @@
+adapter:
+  connected: Forbundet
+  copy_ip: Kopiér IP-adressen
+  no_internet: Intet internet
+  show_all: Vis alle adaptere
+  show_less: Vis mindre
+  title: Netværksadaptere
+  virtual: Virtuelt
 available: Tilgængelige netværk
 connect: Forbinde
 connected: Forbundet til

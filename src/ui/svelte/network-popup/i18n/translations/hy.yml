@@ -1,3 +1,11 @@
+adapter:
+  connected: Միացված է
+  copy_ip: Պատճենել IP հասցեն
+  no_internet: Ինտերնետ չկա
+  show_all: Ցույց տալ բոլոր ադապտերները
+  show_less: Ցույց տալ ավելի քիչ
+  title: Ցանցային ադապտերներ
+  virtual: Վիրտուալ
 available: Հասանելի ցանցեր
 connect: Միացնել
 connected: Միացված է

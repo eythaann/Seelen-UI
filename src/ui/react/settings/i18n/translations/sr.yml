@@ -157,6 +157,10 @@ general:
   icon_pack:
     available: Доступни пакети икона
     selected: Активни пакети икона
+    system_description: Иконе извучене из Виндовс-а и ваших инсталираних апликација.
+    system_name: Систем
+    user_description: Иконе које сте прилагодили помоћу уређивача икона.
+    user_name: Прилагођене иконе
   language: Језик
   monday: понедељак
   performance_mode:
@@ -425,6 +429,7 @@ weg:
       all: Све
       label: Видљивост откачених ставки
       on_monitor: На монитору
+      on_workspace: На радном простору
   label: Доцк / трака задатака
   margin: Маргина
   mode:
