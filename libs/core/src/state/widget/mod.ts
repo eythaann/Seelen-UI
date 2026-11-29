@@ -108,7 +108,8 @@ export class Widget extends WidgetBasics {
       () => this.rect,
       () => this.hide(),
       {
-        subscribe: (onMove) => subscribe(SeelenEvent.GlobalMouseMove, ({ payload: [x, y] }) => onMove(x, y)),
+        subscribe: (onMove): Promise<() => void> =>
+          subscribe(SeelenEvent.GlobalMouseMove, ({ payload: [x, y] }) => onMove(x, y)),
         position: cursorPosition,
       },
     );
