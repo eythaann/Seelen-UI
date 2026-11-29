@@ -23,6 +23,8 @@
   they also work on Windows 10. The current Windows settings are imported once.
 - toolbar plugins: `Image()` accepts `isMask` and `Button()` accepts `onDoubleClick`.
 - bluetooth popup: shows the battery level of connected devices that report it.
+- network popup: public networks that need a web sign-in (captive portals) show a "Sign in" button that opens the portal
+  page in the browser. Network adapters expose it as `captivePortal`.
 
 ### fix
 
