@@ -158,6 +158,10 @@ general:
   icon_pack:
     available: Packs d'icônes disponibles
     selected: Packs d'icônes actifs
+    system_description: Icônes extraites de Windows et de vos applications installées.
+    system_name: Système
+    user_description: Icônes que vous avez personnalisées à l'aide de l'éditeur d'icônes.
+    user_name: Icônes personnalisées
   language: Langue
   monday: Lundi
   performance_mode:
@@ -432,6 +436,7 @@ weg:
       all: Tous
       label: Visibilité des éléments non épinglés
       on_monitor: Sur le moniteur
+      on_workspace: Sur l'espace de travail
   label: Dock/Barre des tâches
   margin: Marge
   mode:

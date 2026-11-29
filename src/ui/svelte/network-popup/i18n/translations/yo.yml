@@ -1,3 +1,11 @@
+adapter:
+  connected: Ti sopọ
+  copy_ip: Daakọ adiresi IP
+  no_internet: Ko si ayelujara
+  show_all: Ṣe afihan gbogbo awọn oluyipada
+  show_less: Ṣe afihan kere si
+  title: Awọn oluyipada nẹtiwọki
+  virtual: Foju
 available: Awọn nẹtiwọki ti o wa
 connect: Sopọ
 connected: Ti sopọ si

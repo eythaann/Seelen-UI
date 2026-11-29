@@ -155,6 +155,12 @@ general:
   icon_pack:
     available: Gói biểu tượng có sẵn
     selected: Gói biểu tượng đang dùng
+    system_description: >-
+      Các biểu tượng được trích xuất từ ​​Windows và các ứng dụng đã cài đặt của
+      bạn.
+    system_name: Hệ thống
+    user_description: Các biểu tượng bạn đã tùy chỉnh bằng trình chỉnh sửa biểu tượng.
+    user_name: Biểu tượng tùy chỉnh
   language: Ngôn ngữ
   monday: Thứ Hai
   performance_mode:
@@ -416,6 +422,7 @@ weg:
       all: Tất cả
       label: Hiển thị ứng dụng chưa ghim (đang chạy)
       on_monitor: Chỉ trên màn hình chứa cửa sổ
+      on_workspace: Trên không gian làm việc
   label: Dock / Thanh tác vụ
   margin: Lề ngoài (Margin)
   mode:

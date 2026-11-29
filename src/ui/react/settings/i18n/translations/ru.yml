@@ -160,6 +160,10 @@ general:
   icon_pack:
     available: Доступные пакеты значков
     selected: Активные пакеты значков
+    system_description: Значки, извлеченные из Windows и установленных приложений.
+    system_name: Система
+    user_description: Значки, которые вы настроили с помощью редактора значков.
+    user_name: Пользовательские значки
   language: Язык
   monday: Понедельник
   performance_mode:
@@ -422,6 +426,7 @@ weg:
       all: Все
       label: Видимость незакрепленных элементов
       on_monitor: На мониторе
+      on_workspace: В рабочей области
   label: Панель задач
   margin: Внешний отступ
   mode:

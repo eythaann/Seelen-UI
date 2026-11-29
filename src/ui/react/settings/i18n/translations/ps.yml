@@ -154,6 +154,10 @@ general:
   icon_pack:
     available: د آیکون کڅوړې شتون لري
     selected: د فعال آیکون بسته
+    system_description: د وینډوز او ستاسو نصب شوي ایپس څخه ایستل شوي عکسونه.
+    system_name: سیسټم
+    user_description: هغه شبیهونه چې تاسو د آیکون مدیر په کارولو سره دودیز کړي.
+    user_name: دودیز عکسونه
   language: ژبه
   monday: دوشنبه
   performance_mode:
@@ -411,6 +415,7 @@ weg:
       all: ټول
       label: د ناپاک شوي توکو لید لید
       on_monitor: په مانیټر کې
+      on_workspace: په کاري ځای کې
   label: ډیک / ټاسک بار
   margin: حاشیه
   mode:

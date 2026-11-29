@@ -1,3 +1,11 @@
+adapter:
+  connected: 接続済み
+  copy_ip: IPアドレスをコピーする
+  no_internet: インターネットなし
+  show_all: すべてのアダプターを表示
+  show_less: 表示を少なくする
+  title: ネットワークアダプター
+  virtual: バーチャル
 available: 利用可能なネットワーク
 connect: 接続
 connected: 接続済み

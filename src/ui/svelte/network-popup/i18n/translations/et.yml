@@ -1,3 +1,11 @@
+adapter:
+  connected: Ühendatud
+  copy_ip: Kopeerige IP-aadress
+  no_internet: Internetti pole
+  show_all: Kuva kõik adapterid
+  show_less: Näita vähem
+  title: Võrguadapterid
+  virtual: Virtuaalne
 available: Saadaolevad võrgud
 connect: Ühendage
 connected: 'Ühendatud:'

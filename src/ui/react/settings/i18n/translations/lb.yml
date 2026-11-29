@@ -157,6 +157,10 @@ general:
   icon_pack:
     available: Verfügbar Ikon Packs
     selected: Aktiv Ikon Packs
+    system_description: Symboler extrahéiert vu Windows an Ären installéierten Apps.
+    system_name: System
+    user_description: Ikonen déi Dir personaliséiert hutt mam Ikon Editor.
+    user_name: Benotzerdefinéiert Symboler
   language: Sprooche
   monday: Méindeg
   performance_mode:
@@ -421,6 +425,7 @@ weg:
       all: All
       label: Unpinned Elementer Visibilitéit
       on_monitor: Op Monitor
+      on_workspace: Op Aarbechtsberäich
   label: Dock / Taskbar
   margin: Den Jean-Margin
   mode:

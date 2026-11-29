@@ -161,6 +161,10 @@ general:
   icon_pack:
     available: Pachete de pictograme disponibile
     selected: Pachete de pictograme active
+    system_description: Pictograme extrase din Windows și din aplicațiile dvs. instalate.
+    system_name: Sistem
+    user_description: Pictogramele pe care le-ați personalizat folosind editorul de pictograme.
+    user_name: Pictograme personalizate
   language: Limba
   monday: luni
   performance_mode:
@@ -425,6 +429,7 @@ weg:
       all: Toate
       label: Vizibilitatea elementelor nefixate
       on_monitor: Pe monitor
+      on_workspace: Pe spațiul de lucru
   label: Dock/Bara de activități
   margin: Marjă
   mode:

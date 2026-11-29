@@ -163,6 +163,10 @@ general:
   icon_pack:
     available: Paquetes de iconos disponibles
     selected: Packs de iconos activos
+    system_description: Íconos extraídos de Windows y sus aplicaciones instaladas.
+    system_name: Sistema
+    user_description: Íconos que personalizó usando el editor de íconos.
+    user_name: Iconos personalizados
   language: Idioma
   monday: Lunes
   performance_mode:
@@ -434,6 +438,7 @@ weg:
       all: Todos
       label: Visibilidad de los elementos no fijados
       on_monitor: En monitor
+      on_workspace: En el espacio de trabajo
   label: Muelle/Barra de Muelle
   margin: Margen
   mode:

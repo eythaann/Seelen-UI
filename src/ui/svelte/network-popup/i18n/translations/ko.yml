@@ -1,3 +1,11 @@
+adapter:
+  connected: 연결됨
+  copy_ip: IP 주소 복사
+  no_internet: 인터넷 없음
+  show_all: 모든 어댑터 표시
+  show_less: 간략히 보기
+  title: 네트워크 어댑터
+  virtual: 가상
 available: 사용 가능한 네트워크
 connect: 연결하다
 connected: 연결됨

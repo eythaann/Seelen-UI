@@ -155,6 +155,10 @@ general:
   icon_pack:
     available: بسته‌های آیکون موجود
     selected: بسته های آیکون فعال
+    system_description: آیکون های استخراج شده از ویندوز و برنامه های نصب شده شما.
+    system_name: سیستم
+    user_description: آیکون هایی که با استفاده از ویرایشگر نماد سفارشی کرده اید.
+    user_name: آیکون های سفارشی
   language: زبان
   monday: دوشنبه
   performance_mode:
@@ -416,6 +420,7 @@ weg:
       all: همه
       label: قابلیت مشاهده موارد پین نشده
       on_monitor: روی مانیتور
+      on_workspace: در فضای کاری
   label: اسکله/نوار وظیفه
   margin: لبه
   mode:

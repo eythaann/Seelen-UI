@@ -162,6 +162,10 @@ general:
   icon_pack:
     available: Достапни пакети со икони
     selected: Пакети со активни икони
+    system_description: Икони извадени од Windows и вашите инсталирани апликации.
+    system_name: Систем
+    user_description: Икони што сте ги приспособиле со помош на уредувачот на икони.
+    user_name: Прилагодени икони
   language: Јазик
   monday: понеделник
   performance_mode:
@@ -424,6 +428,7 @@ weg:
       all: Сите
       label: Видливост на откачени ставки
       on_monitor: На монитор
+      on_workspace: На работен простор
   label: Док/лента со задачи
   margin: Маргина
   mode:

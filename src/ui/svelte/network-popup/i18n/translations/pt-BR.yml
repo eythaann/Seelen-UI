@@ -1,3 +1,11 @@
+adapter:
+  connected: Conectada
+  copy_ip: Copiar endereço IP
+  no_internet: Sem internet
+  show_all: Mostrar todos os adaptadores
+  show_less: Mostrar menos
+  title: Adaptadores de rede
+  virtual: Virtual
 available: Redes disponíveis
 connect: Conectar
 connected: Conectado a

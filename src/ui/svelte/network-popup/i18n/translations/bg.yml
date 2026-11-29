@@ -1,3 +1,11 @@
+adapter:
+  connected: Свързан
+  copy_ip: Копиране на IP адрес
+  no_internet: Няма интернет
+  show_all: Покажи всички адаптери
+  show_less: Покажи по-малко
+  title: Мрежови адаптери
+  virtual: Виртуален
 available: Налични мрежи
 connect: Свържете се
 connected: Свързан с

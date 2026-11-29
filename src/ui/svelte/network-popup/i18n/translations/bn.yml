@@ -1,3 +1,11 @@
+adapter:
+  connected: সংযুক্ত
+  copy_ip: IP ঠিকানা অনুলিপি করুন
+  no_internet: ইন্টারনেট নেই
+  show_all: সমস্ত অ্যাডাপ্টার দেখান
+  show_less: কম দেখান
+  title: নেটওয়ার্ক অ্যাডাপ্টার
+  virtual: ভার্চুয়াল
 available: উপলব্ধ নেটওয়ার্ক
 connect: সংযোগ করুন
 connected: সাথে সংযুক্ত

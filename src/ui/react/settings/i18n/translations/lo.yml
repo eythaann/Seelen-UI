@@ -151,6 +151,10 @@ general:
   icon_pack:
     available: ໄອຄອນຊອງທີ່ມີໃຫ້
     selected: ຊຸດໄອຄອນທີ່ໃຊ້ໄດ້
+    system_description: ໄອຄອນທີ່ສະກັດມາຈາກ Windows ແລະແອັບຯທີ່ຕິດຕັ້ງຂອງທ່ານ.
+    system_name: ລະບົບ
+    user_description: ໄອຄອນທີ່ທ່ານປັບແຕ່ງໂດຍໃຊ້ຕົວແກ້ໄຂໄອຄອນ.
+    user_name: ໄອຄອນແບບກຳນົດເອງ
   language: ພາສາ
   monday: ວັນຈັນ
   performance_mode:
@@ -408,6 +412,7 @@ weg:
       all: ທັງໝົດ
       label: ການເບິ່ງເຫັນລາຍການທີ່ບໍ່ໄດ້ປັກໝຸດ
       on_monitor: ໃນ Monitor
+      on_workspace: ຢູ່ບ່ອນເຮັດວຽກ
   label: Dock/Taskbar
   margin: ຂອບ
   mode:

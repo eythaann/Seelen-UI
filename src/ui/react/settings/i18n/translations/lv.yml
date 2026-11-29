@@ -157,6 +157,10 @@ general:
   icon_pack:
     available: Pieejamie ikonu komplekti
     selected: Aktīvās ikonu pakotnes
+    system_description: Ikonas, kas iegūtas no Windows un jūsu instalētajām programmām.
+    system_name: Sistēma
+    user_description: Ikonas, kuras esat pielāgojis, izmantojot ikonu redaktoru.
+    user_name: Pielāgotas ikonas
   language: Valoda
   monday: pirmdiena
   performance_mode:
@@ -421,6 +425,7 @@ weg:
       all: Visi
       label: Atsprausto vienumu redzamība
       on_monitor: Uz monitora
+      on_workspace: Darbvietā
   label: Doks/uzdevumjosla
   margin: Robeža
   mode:

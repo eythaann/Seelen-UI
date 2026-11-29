@@ -139,6 +139,10 @@ general:
   icon_pack:
     available: 사용 가능한 아이콘 팩
     selected: 현재 아이콘 팩
+    system_description: Windows 및 설치된 앱에서 추출된 아이콘입니다.
+    system_name: 체계
+    user_description: 아이콘 편집기를 사용하여 사용자 정의한 아이콘입니다.
+    user_name: 사용자 정의 아이콘
   language: 언어
   monday: 월요일
   performance_mode:
@@ -390,6 +394,7 @@ weg:
       all: 모두
       label: 고정 해제된 항목 가시성
       on_monitor: 모니터에서
+      on_workspace: 작업공간에서
   label: 독/작업 표시줄
   margin: 바깥 여백
   mode:

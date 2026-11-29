@@ -1,3 +1,11 @@
+adapter:
+  connected: Повезано
+  copy_ip: Копирај ИП адресу
+  no_internet: Нема интернета
+  show_all: Прикажи све адаптере
+  show_less: Прикажи мање
+  title: Мрежни адаптери
+  virtual: Виртуелно
 available: Доступне мреже
 connect: Повежите се
 connected: Повезано са

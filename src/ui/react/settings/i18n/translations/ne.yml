@@ -159,6 +159,10 @@ general:
   icon_pack:
     available: उपलब्ध आइकन प्याकहरू
     selected: सक्रिय आइकन प्याकहरू
+    system_description: विन्डोज र तपाइँका स्थापित एपहरूबाट निकालिएका आइकनहरू।
+    system_name: प्रणाली
+    user_description: तपाईंले आइकन सम्पादक प्रयोग गरेर अनुकूलित गर्नुभएको आइकनहरू।
+    user_name: अनुकूलन आइकनहरू
   language: भाषा
   monday: सोमबार
   performance_mode:
@@ -423,6 +427,7 @@ weg:
       all: सबै
       label: अनपिन गरिएका वस्तुहरूको दृश्यता
       on_monitor: मोनिटरमा
+      on_workspace: कार्यक्षेत्रमा
   label: डक / टास्कबार
   margin: स्पानलिन
   mode:

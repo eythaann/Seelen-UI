@@ -1,3 +1,11 @@
+adapter:
+  connected: કનેક્ટેડ
+  copy_ip: IP સરનામું કૉપિ કરો
+  no_internet: ઇન્ટરનેટ નથી
+  show_all: બધા એડેપ્ટરો બતાવો
+  show_less: ઓછું બતાવો
+  title: નેટવર્ક એડેપ્ટરો
+  virtual: વર્ચ્યુઅલ
 available: ઉપલબ્ધ નેટવર્ક્સ
 connect: કનેક્ટ કરો
 connected: સાથે જોડાયેલ છે

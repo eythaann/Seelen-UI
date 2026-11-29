@@ -1,3 +1,11 @@
+adapter:
+  connected: Prisijungta
+  copy_ip: Nukopijuokite IP adresą
+  no_internet: Nėra interneto
+  show_all: Rodyti visus adapterius
+  show_less: Rodyti mažiau
+  title: Tinklo adapteriai
+  virtual: Virtualus
 available: Galimi tinklai
 connect: Prisijunkite
 connected: Prisijungta prie
