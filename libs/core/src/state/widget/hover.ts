@@ -16,9 +16,7 @@ interface HoverPointer {
  * The listener only exists while armed (a hover-triggered popup is visible), so idle popups cost nothing.
  */
 export class HoverDismissal {
-  private anchor: Rect | null = null;
-  private unlisten: Promise<() => void> | null = null;
-  private session: object | null = null;
+  private stopListening: (() => void) | null = null;
   private readonly hideDelayed: DebouncedFunction<() => void>;
 
   constructor(
@@ -35,27 +33,30 @@ export class HoverDismissal {
   /** Arms (or re-anchors) the dismissal. */
   start(anchor: Rect | null): void {
     this.stop();
-    this.anchor = anchor;
-    const session = this.session = {};
-    let moves = 0;
+    let active = true;
+    let movedSinceSample = false;
     // Already broadcasted by the backend at ~10fps, in physical pixels.
-    this.unlisten = this.pointer.subscribe((x, y) => {
-      if (this.session !== session) return;
-      moves++;
-      this.checkPosition(x, y);
+    const unlisten = this.pointer.subscribe((x, y) => {
+      if (!active) return;
+      movedSinceSample = true;
+      this.checkPosition(x, y, anchor);
     });
+    this.stopListening = (): void => {
+      active = false;
+      unlisten.then((unsubscribe) => unsubscribe()).catch(console.error);
+    };
+
     // Listen first, then sample: the cursor may already be stationary outside a slow-opening popup.
-    this.unlisten.then(async () => {
-      if (this.session !== session) return;
-      const revision = moves;
+    unlisten.then(async () => {
+      if (!active) return;
+      movedSinceSample = false;
       const { x, y } = await this.pointer.position();
-      // A later move or another trigger takes precedence over this asynchronous sample.
-      if (this.session === session && moves === revision) this.checkPosition(x, y);
+      if (active && !movedSinceSample) this.checkPosition(x, y, anchor);
     }).catch(console.error);
   }
 
-  private checkPosition(x: number, y: number): void {
-    if (isInsideHoverBridge(x, y, this.popupRect(), this.anchor)) {
+  private checkPosition(x: number, y: number, anchor: Rect | null): void {
+    if (isInsideHoverBridge(x, y, this.popupRect(), anchor)) {
       this.hideDelayed.cancel();
     } else if (!this.hideDelayed.pending()) {
       this.hideDelayed();
@@ -64,11 +65,9 @@ export class HoverDismissal {
 
   /** Releases the listener. */
   stop(): void {
-    this.session = null;
     this.hideDelayed.cancel();
-    const unlisten = this.unlisten;
-    this.unlisten = null;
-    unlisten?.then((unsubscribe) => unsubscribe()).catch(console.error);
+    this.stopListening?.();
+    this.stopListening = null;
   }
 }
 

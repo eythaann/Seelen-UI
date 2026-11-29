@@ -72,7 +72,7 @@ impl LivePreviewManager {
 
         let mut live = Vec::new();
         for target in targets {
-            if !valid_rect(&target.rect) || target.id.handle == owner {
+            if target.id.handle == owner {
                 continue;
             }
             let layout = ThumbnailLayout {
