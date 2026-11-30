@@ -58,8 +58,9 @@ const _currentMonitorMaximizedColors = $derived.by((): UserAppWindowColors | nul
 
 const _isDockOverlapped = $derived.by(() => {
   // If foreground is not in interactable windows, return false directly, this handled start menu or desktop focus cases.
+  // Unless the user asked to ignore the focus.
   const foreground = focused.value;
-  if (!interactables.value.some((w) => w.id === foreground.id)) {
+  if (!settingsState.value.overlapIgnoresFocus && !interactables.value.some((w) => w.id === foreground.id)) {
     return false;
   }
 

@@ -119,6 +119,14 @@ export const SeelenWegSettings = () => {
             />
           </SettingsOption>
           <SettingsOption>
+            <span>{t("weg.overlap_ignores_focus")}</span>
+            <Switch
+              checked={settings.overlapIgnoresFocus}
+              disabled={settings.hideMode !== HideMode.OnOverlap || isTouchPrimary}
+              onChange={(value) => patchWegConfig({ overlapIgnoresFocus: value })}
+            />
+          </SettingsOption>
+          <SettingsOption>
             <span>{t("weg.reveal_on_attention.label")}</span>
             <Select
               style={{ width: "160px" }}
