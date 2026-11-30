@@ -136,6 +136,18 @@ pub enum HideMode {
 #[derive(Debug, Copy, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[cfg_attr(all(feature = "gen-binds", not(feature = "salvo")), derive(ts_rs::TS))]
 #[cfg_attr(all(feature = "gen-binds", not(feature = "salvo")), ts(repr(enum = name)))]
+pub enum WegOverlapCheck {
+    /// Any window overlapping the dock hides it, as long as an app window has the focus (default)
+    AnyWindow,
+    /// Any window overlapping the dock hides it, even if the desktop, the start menu or the dock has the focus
+    AnyWindowIgnoringFocus,
+    /// Only the focused window can hide the dock
+    FocusedWindow,
+}
+
+#[derive(Debug, Copy, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[cfg_attr(all(feature = "gen-binds", not(feature = "salvo")), derive(ts_rs::TS))]
+#[cfg_attr(all(feature = "gen-binds", not(feature = "salvo")), ts(repr(enum = name)))]
 pub enum WegMiddleClickAction {
     /// Close the focused window of the app (default)
     CloseApp,
@@ -179,9 +191,8 @@ pub struct SeelenWegSettings {
     pub mode: SeelenWegMode,
     /// When to hide the dock
     pub hide_mode: HideMode,
-    /// With `OnOverlap`, hide the dock whenever a window overlaps it, even if the focus is on
-    /// the desktop, the start menu or the dock itself.
-    pub overlap_ignores_focus: bool,
+    /// Which windows hide the dock when `hide_mode` is `OnOverlap`
+    pub overlap_check: WegOverlapCheck,
     /// Split windows into separated items instead of grouped.
     pub split_windows: bool,
     /// Which temporal items to show on the dock instance (this can be overridden per monitor)
@@ -221,7 +232,7 @@ impl Default for SeelenWegSettings {
             shortcuts: None,
             mode: SeelenWegMode::MinContent,
             hide_mode: HideMode::OnOverlap,
-            overlap_ignores_focus: false,
+            overlap_check: WegOverlapCheck::AnyWindow,
             position: SeelenWegSide::Bottom,
             show_instance_counter: true,
             show_window_title: false,

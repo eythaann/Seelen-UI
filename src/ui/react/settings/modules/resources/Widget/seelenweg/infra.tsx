@@ -1,4 +1,11 @@
-import { HideMode, SeelenWegMode, SeelenWegSide, WegAttentionReveal, WegMiddleClickAction } from "@seelen-ui/lib/types";
+import {
+  HideMode,
+  SeelenWegMode,
+  SeelenWegSide,
+  WegAttentionReveal,
+  WegMiddleClickAction,
+  WegOverlapCheck,
+} from "@seelen-ui/lib/types";
 import { Icon } from "libs/ui/react/components/Icon/index.tsx";
 import { $is_touch_primary } from "libs/ui/react/utils/signals";
 import { Button, InputNumber, message, Select, Switch, Tooltip } from "antd";
@@ -119,11 +126,13 @@ export const SeelenWegSettings = () => {
             />
           </SettingsOption>
           <SettingsOption>
-            <span>{t("weg.overlap_ignores_focus")}</span>
-            <Switch
-              checked={settings.overlapIgnoresFocus}
+            <span>{t("weg.overlap_check.label")}</span>
+            <Select
+              style={{ width: "160px" }}
+              value={settings.overlapCheck}
+              options={OptionsFromEnum(t, WegOverlapCheck, "weg.overlap_check")}
               disabled={settings.hideMode !== HideMode.OnOverlap || isTouchPrimary}
-              onChange={(value) => patchWegConfig({ overlapIgnoresFocus: value })}
+              onChange={(value) => patchWegConfig({ overlapCheck: value })}
             />
           </SettingsOption>
           <SettingsOption>

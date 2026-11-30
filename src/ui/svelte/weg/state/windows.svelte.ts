@@ -13,6 +13,7 @@ import {
   windowsColors,
 } from "./getters.svelte.ts";
 import { selectDockWindows } from "./dockWindows.ts";
+import { isDockOverlapped } from "./dockOverlap.ts";
 
 export { focused, interactables, previews, widgetStatuses, windowsColors };
 
@@ -56,27 +57,15 @@ const _currentMonitorMaximizedColors = $derived.by((): UserAppWindowColors | nul
   return windowsColors.value[maximized.id] ?? null;
 });
 
-const _isDockOverlapped = $derived.by(() => {
-  // If foreground is not in interactable windows, return false directly, this handled start menu or desktop focus cases.
-  // Unless the user asked to ignore the focus.
-  const foreground = focused.value;
-  if (!settingsState.value.overlapIgnoresFocus && !interactables.value.some((w) => w.id === foreground.id)) {
-    return false;
-  }
-
-  // Check if any interactable window overlaps with the hitbox
-  const a = settingsState.widgetRect.hitboxRect;
-  for (const app of interactables.value) {
-    if (app.monitor !== widget.decoded.monitorId || app.isIconic || !app.rect) continue;
-    const b = app.rect;
-
-    if (!(a.right <= b.left || a.left >= b.right || a.bottom <= b.top || a.top >= b.bottom)) {
-      return true;
-    }
-  }
-
-  return false;
-});
+const _isDockOverlapped = $derived(
+  isDockOverlapped(
+    settingsState.value.overlapCheck,
+    settingsState.widgetRect.hitboxRect,
+    widget.decoded.monitorId,
+    interactables.value,
+    focused.value.id,
+  ),
+);
 
 class WindowsState {
   get dockWindows() {
