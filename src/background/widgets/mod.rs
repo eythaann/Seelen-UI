@@ -1,4 +1,5 @@
 pub mod cli;
+mod creation_queue;
 pub mod loader;
 pub mod manager;
 pub mod permissions;
@@ -97,17 +98,31 @@ fn trigger_widget_inner(
         Some(_) => {}
     }
 
-    if !WIDGET_MANAGER.is_ready(&label) {
+    // Serialize the readiness check and insertion with delivery. A frontend
+    // may report Ready while its native window is still being published.
+    let immediate = PENDING_TRIGGERS.with_lock(|pending| {
+        if WIDGET_MANAGER.is_ready(&label) {
+            Some(payload)
+        } else {
+            pending.insert(label.clone(), payload);
+            None
+        }
+    });
+    if let Some(payload) = immediate {
+        get_app_handle().emit_to(label.raw, SeelenEvent::WidgetTriggered, &payload)?;
+    } else {
         log::trace!("Trigger postponed, because widget instance is not ready: {label}");
-        PENDING_TRIGGERS.upsert(label.clone(), payload);
-
         WIDGET_MANAGER.deployments.get(&label.widget_id, |c| {
             c.start_webview(&label);
         });
-        return Ok(());
     }
+    Ok(())
+}
 
-    get_app_handle().emit_to(label.raw, SeelenEvent::WidgetTriggered, &payload)?;
+fn emit_pending_trigger(label: &WidgetWebviewLabel) -> Result<()> {
+    if let Some(pending) = PENDING_TRIGGERS.remove(label) {
+        get_app_handle().emit_to(label.raw.clone(), SeelenEvent::WidgetTriggered, &pending)?;
+    }
     Ok(())
 }
 
@@ -200,11 +215,9 @@ impl crate::tauri_handlers::Handlers {
         status: WidgetStatus,
     ) -> Result<()> {
         let label = WidgetWebviewLabel::try_from_raw(webview.label())?;
-        WIDGET_MANAGER.set_status(&label, status);
-
-        if let Some(pending) = PENDING_TRIGGERS.remove(&label) {
-            log::info!("Emitting pending trigger for {label}");
-            get_app_handle().emit_to(label.raw, SeelenEvent::WidgetTriggered, &pending)?;
+        let hwnd = webview::native_window(&webview)?.handle();
+        if WIDGET_MANAGER.set_status(&label, hwnd, status) {
+            emit_pending_trigger(&label)?;
         }
         Ok(())
     }

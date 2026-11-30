@@ -332,6 +332,8 @@ export class Widget extends WidgetBasics {
     }
 
     globalThis.document.documentElement.dataset.widgetReady = "";
+    // The backend can deliver a queued hover as soon as it receives Ready.
+    await this.triggerListenerReady;
     // this will mark the widget as ready, and send pending trigger event if exists
     await invoke(SeelenCommand.SetCurrentWidgetStatus, { status: WidgetStatus.Ready });
 

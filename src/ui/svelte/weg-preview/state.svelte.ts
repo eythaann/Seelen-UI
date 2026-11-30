@@ -34,6 +34,7 @@ let triggerCount = $state(0);
 Widget.self.onTrigger(({ customArgs }) => {
   hwnds = (customArgs?.hwnds as string[]) ?? [];
   triggerCount++;
+  if (settings.value?.devTools) console.debug(`Dock preview trigger ${triggerCount}: ${hwnds.length} requested window(s)`);
 });
 
 await Promise.all([interactables.init(), settings.init(), performanceMode.init()]);
@@ -55,6 +56,10 @@ class PreviewState {
     invoke(SeelenCommand.GetUserAppWindowsPreviews).then((value) => {
       if (revision === snapshotRevision) previews.value = value;
     }).catch(console.error);
+  }
+
+  get diagnosticsEnabled(): boolean {
+    return settings.value?.devTools === true;
   }
 
   get liveEnabled(): boolean {

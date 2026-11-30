@@ -7,10 +7,11 @@ import { Widget_1 } from "./1_rect.ts";
 type unsubscriber = () => void;
 
 let _triggerSubs: Set<(args: WidgetTriggerPayload) => void>;
+let listenerReady: Promise<unsubscriber> | undefined;
 function registerTrigger(cb: (args: WidgetTriggerPayload) => void): unsubscriber {
   if (!_triggerSubs) {
     _triggerSubs = new Set();
-    getCurrentWebview().listen<WidgetTriggerPayload>(SeelenEvent.WidgetTriggered, ({ payload }) => {
+    listenerReady = getCurrentWebview().listen<WidgetTriggerPayload>(SeelenEvent.WidgetTriggered, ({ payload }) => {
       _triggerSubs.forEach((cb) => cb(payload));
     });
   }
@@ -21,6 +22,10 @@ function registerTrigger(cb: (args: WidgetTriggerPayload) => void): unsubscriber
 }
 
 export abstract class Widget_2 extends Widget_1 {
+  protected get triggerListenerReady(): Promise<unsubscriber> | undefined {
+    return listenerReady;
+  }
+
   public onTrigger(cb: (args: WidgetTriggerPayload) => void): unsubscriber {
     return registerTrigger(cb);
   }

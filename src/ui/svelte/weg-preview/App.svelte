@@ -35,11 +35,18 @@
     clear: (session) => invoke(SeelenCommand.ClearWindowPreviews, { session }),
   }, onLiveStatus);
 
+  let lastDiagnostic = "";
+
   function onLiveStatus(status: LivePreviewStatus, sent: LivePreviewFrame): void {
     if (!status.visible) {
       // Shown by the lib but the native window is not visible yet: retry on the next frame.
       if (widget.visible) schedule();
       return;
+    }
+    if (previewState.diagnosticsEnabled && sent.targets.length && sent.opacity > 0) {
+      const result = `trigger ${previewState.triggerCount}: ${status.live.length}/${sent.targets.length} live thumbnail(s)`;
+      if (result !== lastDiagnostic) console.debug(`Dock preview visible, ${result}`);
+      lastDiagnostic = result;
     }
     previewChecked = true;
     if (status.live.join() !== liveWindows.join()) liveWindows = status.live;
@@ -163,7 +170,7 @@
 
   // Cards were added, removed or replaced: their rectangles moved.
   $effect(() => {
-    if (previewState.currentInteractables.length === 0) {
+    if (previewState.triggerCount && previewState.currentInteractables.length === 0) {
       widget.hide();
       return;
     }
