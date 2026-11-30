@@ -71,8 +71,7 @@ pub fn setup() -> Result<()> {
 
     let app_just_launched = if !AppIpc::can_stablish_connection() {
         platform::wait_for_native_shell();
-        log_error!(AppManager::instance().launch_app());
-        true
+        AppManager::instance().request_app_launch()
     } else {
         false
     };
