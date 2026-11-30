@@ -23,7 +23,7 @@ use crate::{
     widgets::{
         WidgetWebviewLabel,
         creation_queue::CREATIONS,
-        emit_pending_trigger,
+        dispatch_trigger,
         manager::{GAME_MODE_ACTIVE, WIDGET_MANAGER},
         notify_widget_statuses_change,
         webview::{self, WidgetWebview},
@@ -283,7 +283,7 @@ impl WidgetPod {
                 pod.is_ready()
             });
             if ready == Some(true) {
-                emit_pending_trigger(&label).log_error();
+                dispatch_trigger(&label, None).log_error();
             }
         });
     }

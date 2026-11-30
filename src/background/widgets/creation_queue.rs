@@ -6,8 +6,6 @@ use std::{
 use crate::utils::{lock_free::SyncHashMap, spawn_named_thread};
 use seelen_core::resource::WidgetId;
 
-type Job = Box<dyn FnOnce() + Send>;
-
 // Eager desktop widgets share the startup order chosen by WidgetManager.
 // Each lazy popup type gets its own worker, so a stalled preview cannot
 // hold up the tray. Workers exit when their queue is empty.
@@ -63,6 +61,8 @@ impl CreationQueue {
         }
     }
 }
+
+type Job = Box<dyn FnOnce() + Send>;
 
 #[cfg(test)]
 mod tests {
