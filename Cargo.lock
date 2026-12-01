@@ -5557,6 +5557,7 @@ dependencies = [
  "tauri-build",
  "tauri-plugin-dialog",
  "tauri-plugin-updater",
+ "tempfile",
  "time",
  "tokio",
  "url",
