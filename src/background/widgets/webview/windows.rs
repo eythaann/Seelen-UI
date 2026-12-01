@@ -34,20 +34,36 @@ struct BarReservation {
     hwnd: isize,
     rect: RECT,
     edge: NativeEdge,
+    confirmed_shell: Option<isize>,
 }
 
 impl BarReservation {
-    fn app_bar(&self) -> AppBarData {
-        AppBarData::from_handle(HWND(self.hwnd as _))
+    fn apply(&mut self) -> Result<()> {
+        let shell = WindowsApi::find_window(None, None, None, Some("Shell_TrayWnd"))
+            .inspect_err(|_| self.confirmed_shell = None)?;
+        let app_bar = AppBarData::from_handle(HWND(self.hwnd as _))
             .with_rect(self.rect)
-            .with_edge(self.edge)
+            .with_edge(self.edge);
+        self.confirm_registration(shell.0 as isize, app_bar.register())?;
+        app_bar.set_pos();
+        Ok(())
+    }
+
+    fn confirm_registration(&mut self, shell: isize, registered: bool) -> Result<()> {
+        // ABM_NEW also returns false for a duplicate. Only a prior success for
+        // this window on this shell lets us interpret it as already registered.
+        if !registered && self.confirmed_shell != Some(shell) {
+            self.confirmed_shell = None;
+            return Err("Failed to register App Bar".into());
+        }
+        self.confirmed_shell = Some(shell);
+        Ok(())
     }
 }
 
 pub fn listen_for_shell_restart() {
-    use crate::windows_api::event_window::subscribe_to_background_window;
-    use windows::Win32::UI::WindowsAndMessaging::RegisterWindowMessageW;
-    let taskbar_created = unsafe { RegisterWindowMessageW(windows_core::w!("TaskbarCreated")) };
+    use crate::windows_api::event_window::{TASKBAR_CREATED, subscribe_to_background_window};
+    let taskbar_created = *TASKBAR_CREATED;
     if taskbar_created == 0 {
         log::error!("Could not register TaskbarCreated for app bar recovery");
         return;
@@ -74,7 +90,7 @@ fn restore_app_bars() {
             .and_then(|window| hwnd(&window).ok())
             .map(|h| h.0 as isize);
         let mut bars = REGISTERED_BARS.lock();
-        let Some(bar) = bars.get(&label) else {
+        let Some(bar) = bars.get_mut(&label) else {
             continue;
         };
         if bar.hwnd != original {
@@ -84,12 +100,10 @@ fn restore_app_bars() {
             bars.remove(&label);
             continue;
         }
-        let app_bar = bar.app_bar();
-        // A duplicate TaskbarCreated is also possible during tray refresh. In
-        // that case ABM_NEW declines the duplicate and ABM_SETPOS is still valid.
-        app_bar.register();
-        app_bar.set_pos();
-        log::debug!("Reapplied app bar reservation after TaskbarCreated: {label}");
+        match bar.apply() {
+            Ok(()) => log::debug!("Reapplied app bar reservation after TaskbarCreated: {label}"),
+            Err(error) => log::warn!("Failed to restore app bar {label}: {error}"),
+        }
     }
 }
 
@@ -196,19 +210,20 @@ pub fn register_app_bar(
     rect: &Rect,
     edge: AppBarEdge,
 ) -> Result<()> {
-    let reservation = BarReservation {
-        hwnd: hwnd(webview)?.0 as isize,
+    let addr = hwnd(webview)?.0 as isize;
+    let mut registered = REGISTERED_BARS.lock();
+    let mut reservation = BarReservation {
+        hwnd: addr,
         rect: to_win32_rect(rect),
         edge: to_native_edge(edge),
+        confirmed_shell: registered
+            .get(webview.label())
+            .filter(|old| old.hwnd == addr)
+            .and_then(|old| old.confirmed_shell),
     };
-    let app_bar = reservation.app_bar();
-    let mut registered = REGISTERED_BARS.lock();
-    let existing = registered.insert(webview.label().to_owned(), reservation);
-    if !app_bar.register() && existing.is_none_or(|old| old.hwnd != app_bar.hwnd().0 as isize) {
-        return Err("Failed to register App Bar".into());
-    }
-    app_bar.set_pos();
-    Ok(())
+    let result = reservation.apply();
+    registered.insert(webview.label().to_owned(), reservation);
+    result
 }
 
 pub fn unregister_app_bar(webview: &tauri::WebviewWindow) -> Result<()> {
@@ -324,5 +339,28 @@ fn to_win32_rect(rect: &Rect) -> RECT {
         top: rect.top,
         right: rect.right,
         bottom: rect.bottom,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn only_a_confirmed_registration_on_the_current_shell_is_a_duplicate() {
+        let mut bar = BarReservation {
+            hwnd: 1,
+            rect: RECT::default(),
+            edge: NativeEdge::Top,
+            confirmed_shell: None,
+        };
+        assert!(bar.confirm_registration(10, false).is_err());
+        assert!(bar.confirm_registration(10, false).is_err());
+        assert!(bar.confirm_registration(10, true).is_ok());
+        assert!(bar.confirm_registration(10, false).is_ok());
+        assert!(bar.confirm_registration(20, false).is_err());
+        assert!(bar.confirm_registration(20, false).is_err());
+        assert!(bar.confirm_registration(20, true).is_ok());
+        assert!(bar.confirm_registration(20, false).is_ok());
     }
 }
