@@ -1,10 +1,10 @@
-use std::sync::LazyLock;
+use std::{collections::HashMap, sync::LazyLock};
 
 use seelen_core::{
     Rect,
     system_state::{AppBarEdge, ZOrder},
 };
-use slu_utils::windows::AppBarData;
+use slu_utils::windows::{AppBarData, AppBarEdge as NativeEdge};
 use tauri::Manager;
 use windows::Win32::{
     Foundation::{HWND, RECT},
@@ -27,9 +27,71 @@ use crate::{
 
 const WINUI_WINDOW_CLASS: &str = "WinUIDesktopWin32WindowClass";
 
-/// Windows already registered as app bars (`ABM_NEW`), to avoid registering them twice.
-static REGISTERED_BARS: LazyLock<TracedMutex<Vec<isize>>> =
-    LazyLock::new(|| TracedMutex::new(Vec::new()));
+static REGISTERED_BARS: LazyLock<TracedMutex<HashMap<String, BarReservation>>> =
+    LazyLock::new(|| TracedMutex::new(HashMap::new()));
+
+struct BarReservation {
+    hwnd: isize,
+    rect: RECT,
+    edge: NativeEdge,
+}
+
+impl BarReservation {
+    fn app_bar(&self) -> AppBarData {
+        AppBarData::from_handle(HWND(self.hwnd as _))
+            .with_rect(self.rect)
+            .with_edge(self.edge)
+    }
+}
+
+pub fn listen_for_shell_restart() {
+    use crate::windows_api::event_window::subscribe_to_background_window;
+    use windows::Win32::UI::WindowsAndMessaging::RegisterWindowMessageW;
+    let taskbar_created = unsafe { RegisterWindowMessageW(windows_core::w!("TaskbarCreated")) };
+    if taskbar_created == 0 {
+        log::error!("Could not register TaskbarCreated for app bar recovery");
+        return;
+    }
+    subscribe_to_background_window(move |msg, _, _| {
+        if msg == taskbar_created {
+            restore_app_bars();
+        }
+        Ok(())
+    });
+}
+
+fn restore_app_bars() {
+    let bars: Vec<_> = REGISTERED_BARS
+        .lock()
+        .iter()
+        .map(|(label, bar)| (label.clone(), bar.hwnd))
+        .collect();
+    for (label, original) in bars {
+        // Resolve the live Tauri window outside the lock. A monitor disconnect or
+        // widget reload may have destroyed it since it requested its reservation.
+        let current = get_app_handle()
+            .get_webview_window(&label)
+            .and_then(|window| hwnd(&window).ok())
+            .map(|h| h.0 as isize);
+        let mut bars = REGISTERED_BARS.lock();
+        let Some(bar) = bars.get(&label) else {
+            continue;
+        };
+        if bar.hwnd != original {
+            continue;
+        }
+        if current != Some(original) {
+            bars.remove(&label);
+            continue;
+        }
+        let app_bar = bar.app_bar();
+        // A duplicate TaskbarCreated is also possible during tray refresh. In
+        // that case ABM_NEW declines the duplicate and ABM_SETPOS is still valid.
+        app_bar.register();
+        app_bar.set_pos();
+        log::debug!("Reapplied app bar reservation after TaskbarCreated: {label}");
+    }
+}
 
 /// Workaround for microsoft/microsoft-ui-xaml#9990 (Seelen UI #2020).
 ///
@@ -134,17 +196,16 @@ pub fn register_app_bar(
     rect: &Rect,
     edge: AppBarEdge,
 ) -> Result<()> {
-    let app_bar = AppBarData::from_handle(hwnd(webview)?)
-        .with_rect(to_win32_rect(rect))
-        .with_edge(to_native_edge(edge));
-
-    let addr = app_bar.hwnd().0 as isize;
+    let reservation = BarReservation {
+        hwnd: hwnd(webview)?.0 as isize,
+        rect: to_win32_rect(rect),
+        edge: to_native_edge(edge),
+    };
+    let app_bar = reservation.app_bar();
     let mut registered = REGISTERED_BARS.lock();
-    if !registered.contains(&addr) {
-        if !app_bar.register() {
-            return Err("Failed to register App Bar".into());
-        }
-        registered.push(addr);
+    let existing = registered.insert(webview.label().to_owned(), reservation);
+    if !app_bar.register() && existing.is_none_or(|old| old.hwnd != app_bar.hwnd().0 as isize) {
+        return Err("Failed to register App Bar".into());
     }
     app_bar.set_pos();
     Ok(())
@@ -155,7 +216,12 @@ pub fn unregister_app_bar(webview: &tauri::WebviewWindow) -> Result<()> {
     let addr = app_bar.hwnd().0 as isize;
     let mut registered = REGISTERED_BARS.lock();
     app_bar.remove();
-    registered.retain(|x| *x != addr);
+    if registered
+        .get(webview.label())
+        .is_some_and(|bar| bar.hwnd == addr)
+    {
+        registered.remove(webview.label());
+    }
     Ok(())
 }
 
