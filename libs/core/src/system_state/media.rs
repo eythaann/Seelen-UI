@@ -36,16 +36,42 @@ pub struct MediaPlayer {
     pub timeline: MediaPlayerTimeline,
     pub playing: bool,
     pub default: bool,
-    pub controls: MediaPlayerControls,
+    pub available_controls: MediaPlayerAvailableControls,
 }
 
 #[derive(Debug, Default, Clone, Serialize)]
 #[cfg_attr(all(feature = "gen-binds", not(feature = "salvo")), derive(ts_rs::TS))]
 #[serde(rename_all = "camelCase")]
-pub struct MediaPlayerControls {
+pub struct MediaPlayerAvailableControls {
+    /// Playback can be started or resumed (explicit play, not a toggle).
+    pub play: bool,
+    /// Playback can be paused (explicit pause, not a toggle).
+    pub pause: bool,
+    /// Playback can be stopped, usually resetting the position to the start.
+    pub stop: bool,
+    /// The player can start recording (e.g. a DVR or a recording app).
+    pub record: bool,
+    /// The player can fast forward (scan forward faster than normal speed).
+    pub fast_forward: bool,
+    /// The player can rewind (scan backwards).
+    pub rewind: bool,
+    /// The player can skip to the previous track/item.
     pub previous: bool,
-    pub toggle_play_pause: bool,
+    /// The player can skip to the next track/item.
     pub next: bool,
+    /// The player can switch to the next channel (TV, radio or live stream apps).
+    pub channel_up: bool,
+    /// The player can switch to the previous channel (TV, radio or live stream apps).
+    pub channel_down: bool,
+    /// A single command can switch between playing and paused.
+    pub toggle_play_pause: bool,
+    /// Shuffle (random order) can be turned on or off.
+    pub shuffle: bool,
+    /// The repeat mode (none / track / list) can be changed.
+    pub repeat: bool,
+    /// The playback speed can be changed (e.g. 0.5x, 1.5x, 2x).
+    pub playback_rate: bool,
+    /// The playback position can be changed (jump to a point in the timeline).
     pub seek: bool,
 }
 

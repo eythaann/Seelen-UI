@@ -12,13 +12,11 @@
   } as const;
 
   let { session }: { session: MediaPlayer } = $props();
-  const controls = $derived(session.controls);
+  const controls = $derived(session.availableControls);
   const playPauseLabel = $derived($t(session.playing ? "media.pause" : "media.play"));
   let pending = $state(false);
-  let failed = $state(false);
   const command = new MediaCommand((state) => {
     pending = state.pending;
-    failed = state.failed;
   });
 
   $effect(() => {
@@ -37,7 +35,7 @@
       data-skin="transparent"
       disabled={pending || !controls.previous}
       aria-label={$t("media.previous")}
-      title={$t(controls.previous ? "media.previous" : "media.unsupported")}
+      title={$t("media.previous")}
       onclick={() => send("previous")}
     >
       <Icon iconName="IoPlaySkipBack" />
@@ -46,7 +44,7 @@
       data-skin="transparent"
       disabled={pending || !controls.togglePlayPause}
       aria-label={playPauseLabel}
-      title={controls.togglePlayPause ? playPauseLabel : $t("media.unsupported")}
+      title={playPauseLabel}
       onclick={() => send("togglePlayPause")}
     >
       <Icon iconName={session.playing ? "IoPause" : "IoPlay"} />
@@ -55,13 +53,26 @@
       data-skin="transparent"
       disabled={pending || !controls.next}
       aria-label={$t("media.next")}
-      title={$t(controls.next ? "media.next" : "media.unsupported")}
+      title={$t("media.next")}
       onclick={() => send("next")}
     >
       <Icon iconName="IoPlaySkipForward" />
     </button>
   </div>
-  {#if failed}
-    <span class="media-transport-error" role="status">{$t("media.command_failed")}</span>
-  {/if}
 </div>
+
+<style>
+  .media-transport {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: var(--spacing-2xs);
+
+    .media-session-actions {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: var(--spacing-2xs);
+    }
+  }
+</style>

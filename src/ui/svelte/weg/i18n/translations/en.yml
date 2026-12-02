@@ -1,5 +1,4 @@
 app_menu:
-  preview: Window preview and media controls
   close: Close
   close_multiple: Close All
   copy_handles: Copy Handles
@@ -25,8 +24,6 @@ media:
   play: Play
   pause: Pause
   next: Next track
-  unsupported: This player does not support this action
-  command_failed: Could not confirm the media command. Check the player.
   label: Media Player
   not_playing: Nothing is playing
 show_desktop:

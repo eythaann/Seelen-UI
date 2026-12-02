@@ -16,5 +16,3 @@ media:
   play: Play
   pause: Pause
   next: Next track
-  unsupported: This player does not support this action
-  command_failed: Could not confirm the media command. Check the player.

@@ -1,6 +1,6 @@
 use std::path::PathBuf;
 
-use seelen_core::system_state::{MediaPlayer, MediaPlayerControls, MediaPlayerTimeline};
+use seelen_core::system_state::{MediaPlayer, MediaPlayerAvailableControls, MediaPlayerTimeline};
 
 use crate::error::Result;
 
@@ -30,7 +30,7 @@ pub trait MediaPlayersSystem: Sized + Send + Sync {
     fn properties(&self, id: &str) -> Result<PlayerProperties>;
 
     fn is_playing(&self, id: &str) -> Result<bool>;
-    fn controls(&self, id: &str) -> Result<MediaPlayerControls>;
+    fn available_controls(&self, id: &str) -> Result<MediaPlayerAvailableControls>;
 
     fn timeline(&self, id: &str) -> Result<MediaPlayerTimeline>;
 

@@ -1,7 +1,7 @@
 use std::{ffi::OsStr, sync::Arc, time::Duration};
 
 use seelen_core::system_state::{
-    MediaPlayer, MediaPlayerControls, MediaPlayerOwner, MediaPlayerTimeline,
+    MediaPlayer, MediaPlayerAvailableControls, MediaPlayerOwner, MediaPlayerTimeline,
 };
 use windows::{
     Foundation::TypedEventHandler,
@@ -126,7 +126,7 @@ impl MediaPlayersSystem for WindowsMediaPlayers {
             playing: playback_info.PlaybackStatus()? == GsmtcPlaybackStatus::Playing,
             timeline: timeline_from_native(session.GetTimelineProperties()?)?,
             default: false,
-            controls: controls_from_native(playback_info.Controls()?)?,
+            available_controls: available_controls_from_native(playback_info.Controls()?)?,
         };
 
         let on_event = self
@@ -169,8 +169,8 @@ impl MediaPlayersSystem for WindowsMediaPlayers {
         Ok(status == GsmtcPlaybackStatus::Playing)
     }
 
-    fn controls(&self, id: &str) -> Result<MediaPlayerControls> {
-        Ok(controls_from_native(
+    fn available_controls(&self, id: &str) -> Result<MediaPlayerAvailableControls> {
+        Ok(available_controls_from_native(
             self.session(id)?.GetPlaybackInfo()?.Controls()?,
         )?)
     }
@@ -182,28 +182,28 @@ impl MediaPlayersSystem for WindowsMediaPlayers {
     }
 
     fn skip_next(&self, id: &str) -> Result<()> {
-        if !self.controls(id)?.next {
+        if !self.available_controls(id)?.next {
             return Err("This player does not support next track".into());
         }
         self.control(id, "skip next", |s| s.TrySkipNextAsync()?.join())
     }
 
     fn skip_previous(&self, id: &str) -> Result<()> {
-        if !self.controls(id)?.previous {
+        if !self.available_controls(id)?.previous {
             return Err("This player does not support previous track".into());
         }
         self.control(id, "skip previous", |s| s.TrySkipPreviousAsync()?.join())
     }
 
     fn toggle_play_pause(&self, id: &str) -> Result<()> {
-        if !self.controls(id)?.toggle_play_pause {
+        if !self.available_controls(id)?.toggle_play_pause {
             return Err("This player does not support play/pause".into());
         }
         self.control(id, "toggle play", |s| s.TryTogglePlayPauseAsync()?.join())
     }
 
     fn seek(&self, id: &str, position: i64) -> Result<()> {
-        if !self.controls(id)?.seek {
+        if !self.available_controls(id)?.seek {
             return Err("This player does not support seeking".into());
         }
         // Windows expects the position in 100ns ticks
@@ -362,13 +362,24 @@ fn timeline_from_native(raw: GsmtcTimeline) -> windows_core::Result<MediaPlayerT
     })
 }
 
-fn controls_from_native(
+fn available_controls_from_native(
     controls: GlobalSystemMediaTransportControlsSessionPlaybackControls,
-) -> windows_core::Result<MediaPlayerControls> {
-    Ok(MediaPlayerControls {
+) -> windows_core::Result<MediaPlayerAvailableControls> {
+    Ok(MediaPlayerAvailableControls {
+        play: controls.IsPlayEnabled()?,
+        pause: controls.IsPauseEnabled()?,
+        stop: controls.IsStopEnabled()?,
+        record: controls.IsRecordEnabled()?,
+        fast_forward: controls.IsFastForwardEnabled()?,
+        rewind: controls.IsRewindEnabled()?,
         previous: controls.IsPreviousEnabled()?,
-        toggle_play_pause: controls.IsPlayPauseToggleEnabled()?,
         next: controls.IsNextEnabled()?,
+        channel_up: controls.IsChannelUpEnabled()?,
+        channel_down: controls.IsChannelDownEnabled()?,
+        toggle_play_pause: controls.IsPlayPauseToggleEnabled()?,
+        shuffle: controls.IsShuffleEnabled()?,
+        repeat: controls.IsRepeatEnabled()?,
+        playback_rate: controls.IsPlaybackRateEnabled()?,
         seek: controls.IsPlaybackPositionEnabled()?,
     })
 }
