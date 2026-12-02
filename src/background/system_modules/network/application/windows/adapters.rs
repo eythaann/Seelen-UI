@@ -24,6 +24,7 @@ const IF_FLAG_CONNECTOR_PRESENT: u8 = 1 << 2;
 pub fn adapter_to_slu_net_adapter(
     adapter: &IP_ADAPTER_ADDRESSES_LH,
     is_default: bool,
+    captive_portal: bool,
 ) -> Result<NetworkAdapter> {
     unsafe {
         let mac_address = adapter
@@ -50,6 +51,7 @@ pub fn adapter_to_slu_net_adapter(
             ipv6: get_ipv6(adapter).map(|ip| ip.to_string()),
             is_default,
             is_physical: is_physical(adapter),
+            captive_portal,
             interface_type: InterfaceType::from(adapter.IfType)
                 .to_string()
                 .replace("IF_TYPE_", ""),

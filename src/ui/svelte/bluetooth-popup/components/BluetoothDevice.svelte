@@ -3,7 +3,7 @@
   import { invoke, SeelenCommand } from "@seelen-ui/lib";
   import Icon from "libs/ui/svelte/components/Icon/Icon.svelte";
   import { t } from "../i18n";
-  import { getIconNameForBTDevice } from "libs/ui/svelte/utils/bluetoothIcons";
+  import { getBatteryIconName, getIconNameForBTDevice } from "libs/ui/svelte/utils/bluetoothIcons";
   import { BluetoothOperation, globalState } from "../state.svelte";
 
   interface Props {
@@ -197,9 +197,17 @@
   <div class="bt-device-info">
     <Icon iconName={device.connected ? "TbBluetoothConnected" : "TbBluetooth"} />
     <span class="bt-device-name">{device.name}</span>
-    <Icon iconName={getIconNameForBTDevice(device) as any} title={getDeviceTooltip()} />
+
     {#if device.isLowEnergy}
       <Icon iconName="MdOutlineEnergySavingsLeaf" title={$t("lowenergy")} />
+    {/if}
+
+    <Icon iconName={getIconNameForBTDevice(device) as any} title={getDeviceTooltip()} />
+
+    {#if device.batteryLevel != null}
+      <span class="bt-device-battery" title={`${device.batteryLevel}%`}>
+        <Icon iconName={getBatteryIconName(device.batteryLevel) as any} />
+      </span>
     {/if}
   </div>
 

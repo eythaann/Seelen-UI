@@ -2,12 +2,15 @@ use slu_utils::windows::Com;
 mod adapters;
 mod interface_type;
 
-use std::{ffi::c_void, sync::Arc};
+use std::{collections::HashSet, ffi::c_void, sync::Arc};
 
 use seelen_core::system_state::{Hotspot, HotspotState, NetworkAdapter};
+use uuid::Uuid;
 use windows::{
     Networking::{
-        Connectivity::{NetworkInformation, NetworkStatusChangedEventHandler},
+        Connectivity::{
+            NetworkConnectivityLevel, NetworkInformation, NetworkStatusChangedEventHandler,
+        },
         NetworkOperators::{
             NetworkOperatorTetheringAccessPointConfiguration, NetworkOperatorTetheringManager,
             TetheringCapability, TetheringOperationStatus, TetheringOperationalState,
@@ -243,6 +246,7 @@ fn hotspot_state_from_native(state: TetheringOperationalState) -> HotspotState {
 unsafe fn adapters_from_raw(raw: *const IP_ADAPTER_ADDRESSES_LH) -> Result<Vec<NetworkAdapter>> {
     unsafe {
         let default_interface = default_interface();
+        let captive_portal_ids = captive_portal_adapter_ids();
         let mut adapters = Vec::new();
         let mut ptr = raw;
         while !ptr.is_null() {
@@ -254,11 +258,48 @@ unsafe fn adapters_from_raw(raw: *const IP_ADAPTER_ADDRESSES_LH) -> Result<Vec<N
                     adapter.Anonymous1.Anonymous.IfIndex == d.index
                 }
             });
-            adapters.push(adapter_to_slu_net_adapter(adapter, is_default)?);
+            let captive_portal =
+                adapter_id(adapter).is_some_and(|id| captive_portal_ids.contains(&id));
+            adapters.push(adapter_to_slu_net_adapter(
+                adapter,
+                is_default,
+                captive_portal,
+            )?);
             ptr = adapter.Next;
         }
         Ok(adapters)
     }
+}
+
+/// Adapter GUID as `u128`, comparable with `GUID::to_u128`. Win32 gives it braced
+/// (`{4D36E972-...}`), which `Uuid::parse_str` accepts as well as the plain form.
+fn adapter_id(adapter: &IP_ADAPTER_ADDRESSES_LH) -> Option<u128> {
+    let name = unsafe { adapter.AdapterName.to_string() }.ok()?;
+    Uuid::parse_str(&name).ok().map(|id| id.as_u128())
+}
+
+/// Adapters whose connection profile is behind a captive portal. Windows (NCSI) reports a
+/// detected portal as constrained internet access; connectivity lives on the connection
+/// profiles, not on the adapter info, so they are matched by the adapter GUID.
+fn captive_portal_adapter_ids() -> HashSet<u128> {
+    let Some(profiles) = NetworkInformation::GetConnectionProfiles().ok_logged() else {
+        return HashSet::new();
+    };
+    let ids: HashSet<u128> = profiles
+        .into_iter()
+        .filter(|profile| {
+            profile
+                .GetNetworkConnectivityLevel()
+                .is_ok_and(|level| level == NetworkConnectivityLevel::ConstrainedInternetAccess)
+        })
+        // profiles without adapter (e.g. disconnected ones) can not be matched
+        .filter_map(|profile| profile.NetworkAdapter().ok()?.NetworkAdapterId().ok())
+        .map(|id| id.to_u128())
+        .collect();
+    if !ids.is_empty() {
+        log::trace!(target: "network", "Adapters behind a captive portal: {ids:x?}");
+    }
+    ids
 }
 
 struct DefaultInterface {
@@ -295,4 +336,26 @@ fn default_interface() -> Option<DefaultInterface> {
         return Some(DefaultInterface { index, ipv6: true });
     }
     None
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use windows::core::GUID;
+
+    /// `AdapterName` (braced string) and `NetworkAdapterId` (`GUID`) must map to the same id.
+    #[test]
+    fn adapter_name_matches_winrt_guid() {
+        let guid = GUID::from_u128(0x4D36E972_E325_11CE_BFC1_08002BE10318);
+        let parse = |s: &str| Uuid::parse_str(s).ok().map(|id| id.as_u128());
+        assert_eq!(
+            parse("{4D36E972-E325-11CE-BFC1-08002BE10318}"),
+            Some(guid.to_u128())
+        );
+        assert_eq!(
+            parse("{4d36e972-e325-11ce-bfc1-08002be10318}"),
+            Some(guid.to_u128())
+        );
+        assert_eq!(parse("{not-a-guid}"), None);
+    }
 }

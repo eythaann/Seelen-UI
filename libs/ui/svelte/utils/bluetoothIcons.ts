@@ -289,3 +289,11 @@ export function dedupeBluetoothDevices(devices: BluetoothDevice[]): BluetoothDev
 
   return filtered;
 }
+
+export function getBatteryIconName(level: number): string {
+  if (level > 90) return "PiBatteryFullFill";
+  if (level > 66) return "PiBatteryHighFill";
+  if (level > 33) return "PiBatteryMediumFill";
+  if (level > 5) return "PiBatteryLowFill";
+  return "PiBatteryWarning";
+}

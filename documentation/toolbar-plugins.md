@@ -125,6 +125,8 @@ type NetworkAdapter = {
   ipv4: string[];
   gateway: string | null;
   mac: string | null;
+  /** the connection is behind a captive portal (public Wi-Fi...): it needs a web sign-in */
+  captivePortal: boolean;
 };
 type TrashBinInfo = { itemCount: number; sizeInBytes: number };
 ```
