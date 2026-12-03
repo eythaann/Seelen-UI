@@ -2,6 +2,11 @@
 
 ## [2.8.13-dev]
 
+### features
+
+- dock: new "Windows that hide the dock" option for Auto Hide on overlap: any window (default), any window even when the
+  desktop or the Start menu has focus, or only the focused window.
+
 ## [2.8.12]
 
 ### breaking changes

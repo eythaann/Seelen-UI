@@ -423,6 +423,11 @@ weg:
   mode:
     full_width: Full screen width
     min_content: Small as can be
+  overlap_check:
+    any_window: Any window
+    any_window_ignoring_focus: Any window, even when the desktop or Start menu has focus
+    focused_window: Only the focused window
+    label: Windows that hide the dock
   padding: Padding
   reveal_on_attention:
     label: Show when an app requests attention
