@@ -2,6 +2,11 @@
 
 ## [2.8.13-dev]
 
+### features
+
+- dock: new "Windows that hide the dock" option for Auto Hide on overlap: any window (default), any window even when the
+  desktop or the Start menu has focus, or only the focused window.
+
 ## [2.8.12]
 
 ### breaking changes
@@ -15,8 +20,6 @@
 
 - dock: new "On Workspace" unpinned items visibility, showing only the windows of the active workspace of the dock's
   monitor.
-- dock: new "Windows that hide the dock" option for Auto Hide on overlap: any window (default), any window even when the
-  desktop or the Start menu has focus, or only the focused window.
 - task switcher: option to show only the apps of the active workspace.
 - window manager: the tiling layout is kept across app restarts within the same user session.
 - wallpaper manager: the native Windows wallpaper mirrors the wallpaper shown on the primary monitor (the image itself,
