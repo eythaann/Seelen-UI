@@ -39,7 +39,7 @@ function updateAllCargoVersions(version: string): void {
 function updateJsonVersion(filePath: string, version: string): void {
   const json = JSON.parse(fs.readFileSync(filePath, "utf-8"));
   json.version = version;
-  fs.writeFileSync(filePath, JSON.stringify(json, null, 2));
+  fs.writeFileSync(filePath, JSON.stringify(json, null, 2) + "\n");
 }
 
 function updateChangelog(version: string, forceUpdate = false): void {
