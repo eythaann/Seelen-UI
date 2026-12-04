@@ -220,6 +220,10 @@ impl VdManager {
         if !window.is_window() {
             return; // already destroyed
         }
+        // shown on every workspace, restoring it would open the prompt
+        if window.is_elevation_prompt() {
+            return;
+        }
         let identity = window.id();
         let monitor_id = window.monitor().stable_id();
 

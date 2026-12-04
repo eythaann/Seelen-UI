@@ -83,28 +83,35 @@ export function getUserApplicationContextMenu(
   const foundIcon = iconPackManager.value.getIcon({ path: item.path, umid: item.umid });
   const iconSrc = (prefersDarkColorScheme.value ? foundIcon?.dark : foundIcon?.light) || foundIcon?.base;
 
-  items.push(
-    {
+  // consent.exe can't be launched, closed nor killed
+  const isElevationPrompt = isElevationPromptItem(windows);
+
+  if (!isElevationPrompt) {
+    items.push({
       type: "Item",
       key: "run",
       icon: iconSrc ?? "IoOpenOutline",
       label: item.displayName,
       callbackEvent: onAppMenuClick,
-    },
-    {
-      type: "Item",
-      key: "open_location",
-      icon: "MdOutlineMyLocation",
-      label: t("app_menu.open_file_location"),
-      callbackEvent: onAppMenuClick,
-    },
-    {
+    });
+  }
+  items.push({
+    type: "Item",
+    key: "open_location",
+    icon: "MdOutlineMyLocation",
+    label: t("app_menu.open_file_location"),
+    callbackEvent: onAppMenuClick,
+  });
+  if (!isElevationPrompt) {
+    items.push({
       type: "Item",
       key: "run_as",
       icon: "MdOutlineAdminPanelSettings",
       label: t("app_menu.run_as"),
       callbackEvent: onAppMenuClick,
-    },
+    });
+  }
+  items.push(
     {
       type: "Item",
       key: "edit_app_icon",
@@ -114,17 +121,20 @@ export function getUserApplicationContextMenu(
     },
   );
 
-  if (windows.length) {
+  if (windows.length && fullSettings.value.devTools) {
     items.push({ type: "Separator" });
+    items.push({
+      type: "Item",
+      key: "copy_hwnd",
+      icon: "AiOutlineCopy",
+      label: t("app_menu.copy_handles"),
+      callbackEvent: onAppMenuClick,
+    });
+  }
 
-    if (fullSettings.value.devTools) {
-      items.push({
-        type: "Item",
-        key: "copy_hwnd",
-        icon: "AiOutlineCopy",
-        label: t("app_menu.copy_handles"),
-        callbackEvent: onAppMenuClick,
-      });
+  if (windows.length && !isElevationPrompt) {
+    if (!fullSettings.value.devTools) {
+      items.push({ type: "Separator" });
     }
 
     items.push({
@@ -150,6 +160,10 @@ export function getUserApplicationContextMenu(
   }
 
   return { identifier, items };
+}
+
+export function isElevationPromptItem(windows: UserAppWindow[]): boolean {
+  return windows.some((w) => w.isElevationPrompt);
 }
 
 export function launchItem(item: AppOrFileWegItem, elevated: boolean) {

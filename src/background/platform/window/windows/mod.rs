@@ -44,11 +44,19 @@ use crate::{
 
 use super::{Window, WindowState};
 
-static APP_FRAME_HOST_PATH: LazyLock<PathBuf> = LazyLock::new(|| {
-    WindowsApi::known_folder(FOLDERID_System)
-        .expect("Failed to get system folder")
-        .join("ApplicationFrameHost.exe")
+/// Taskbar stand-in UAC creates instead of the prompt when the requesting app is in the
+/// background, the prompt is shown once it is activated (#1980). Not documented by Microsoft.
+const UAC_PROMPT_CLASS: &str = "$$$Secure UAP Dummy Window Class For Interim Dialog";
+
+static SYSTEM_DIR: LazyLock<PathBuf> = LazyLock::new(|| {
+    WindowsApi::known_folder(FOLDERID_System).expect("Failed to get system folder")
 });
+static APP_FRAME_HOST_PATH: LazyLock<PathBuf> =
+    LazyLock::new(|| SYSTEM_DIR.join("ApplicationFrameHost.exe"));
+static CONSENT_PATH: LazyLock<PathBuf> = LazyLock::new(|| SYSTEM_DIR.join("consent.exe"));
+/// UAC shield, in `path,index` icon notation.
+static UAC_SHIELD_ICON: LazyLock<String> =
+    LazyLock::new(|| format!("{},-78", SYSTEM_DIR.join("imageres.dll").display()));
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub struct NativeWindow(HWND);
@@ -241,8 +249,23 @@ impl NativeWindow {
         WindowsApi::get_ex_styles(self.0).contains(WS_EX_TOPMOST)
     }
 
-    /// The caller already skips minimized windows.
+    /// The UAC prompt can't be restored, it is opened on focus instead.
+    pub fn unminimize(&self) -> Result<()> {
+        if self.is_minimized() && !self.is_elevation_prompt() {
+            self.set_state(WindowState::Restored)?;
+        }
+        Ok(())
+    }
+
+    /// Minimized windows are skipped, except the UAC prompt.
     pub fn focus(&self) -> Result<()> {
+        if self.is_elevation_prompt() {
+            self.open_uac_prompt();
+            return Ok(());
+        }
+        if self.is_minimized() {
+            return Ok(());
+        }
         if Self::get_foregrounded().is_manageable_from_unelevated() {
             return WindowsApi::set_foreground(self.0);
         }
@@ -255,7 +278,23 @@ impl NativeWindow {
         }
     }
 
+    /// The exe is checked too, any app can register the class.
+    pub fn is_elevation_prompt(&self) -> bool {
+        self.class() == UAC_PROMPT_CLASS
+            && self
+                .process()
+                .exe_path()
+                .is_ok_and(|path| path.as_os_str().eq_ignore_ascii_case(&*CONSENT_PATH))
+    }
+
     // Windows only, exposed through `WindowsWindowExt`.
+
+    /// consent.exe runs as SYSTEM so UIPI denies `ShowWindow`, `SwitchToThisWindow` is allowed.
+    /// It reports nothing, so whether the prompt opened can't be checked.
+    /// https://learn.microsoft.com/en-us/previous-versions/dotnet/articles/bb625963(v=msdn.10)
+    fn open_uac_prompt(&self) {
+        WindowsApi::switch_to_this_window(self.0);
+    }
 
     /// Application user model id asigned to the window via property-store or inherited from the process
     ///
@@ -398,7 +437,7 @@ impl Display for NativeWindow {
 pub trait WindowsWindowExt {
     fn hwnd(&self) -> HWND;
     fn app_user_model_id(&self) -> Option<AppUserModelId>;
-    fn relaunch_info(&self, umid: &Option<AppUserModelId>) -> Option<(Relaunch, bool)>;
+    fn relaunch_and_pinning(&self, umid: &Option<AppUserModelId>) -> (Option<Relaunch>, bool);
     fn is_cloaked_by_seelen(&self) -> bool;
     fn is_taskbar_tab_deleted(&self) -> bool;
     fn is_frame(&self) -> Result<bool>;
@@ -415,8 +454,8 @@ impl WindowsWindowExt for Window {
         self.0.app_user_model_id()
     }
 
-    fn relaunch_info(&self, umid: &Option<AppUserModelId>) -> Option<(Relaunch, bool)> {
-        self.0.relaunch_info(umid)
+    fn relaunch_and_pinning(&self, umid: &Option<AppUserModelId>) -> (Option<Relaunch>, bool) {
+        self.0.relaunch_and_pinning(umid)
     }
 
     fn is_cloaked_by_seelen(&self) -> bool {

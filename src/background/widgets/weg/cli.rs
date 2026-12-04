@@ -95,9 +95,11 @@ pub fn process(cmd: WegCli) -> Result<()> {
                 .and_then(|r| r.working_dir.clone());
             shell::execute(&command, args.as_deref(), working_dir.as_deref(), false)?;
         } else {
-            let focused = windows
-                .iter()
-                .find(|w| Window::from(w.id.handle).is_focused());
+            // the elevation prompt is opened on any click
+            let focused = windows.iter().find(|w| {
+                let window = Window::from(w.id.handle);
+                window.is_focused() && !window.is_elevation_prompt()
+            });
             if let Some(w) = focused {
                 Window::from(w.id.handle).set_state_async(WindowState::Minimized)?;
             } else if let Some(w) = windows.first() {

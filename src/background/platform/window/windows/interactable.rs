@@ -55,6 +55,11 @@ pub(in crate::platform::window) fn is_interactable_window(window: &Window) -> bo
         }
     }
 
+    // consent.exe runs as SYSTEM so it fails the check below (#1980)
+    if window.is_elevation_prompt() {
+        return true;
+    }
+
     let process = window.process();
     // unmanageable window, these probably are system processes
     if process.open_limited_handle().is_err() {

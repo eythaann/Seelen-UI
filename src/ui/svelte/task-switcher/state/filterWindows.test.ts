@@ -112,3 +112,14 @@ test("focus order is preserved", () => {
   });
   assert.deepEqual(ids(result), ["4", "1", "3"]);
 });
+
+test("only on active monitor keeps the elevation prompt of another monitor", () => {
+  const withPrompt = [...windows, { id: "5", monitor: "monitor-b", isElevationPrompt: true }];
+  const result = filterSwitcherWindows(withPrompt, {
+    onlyOnActiveMonitor: true,
+    onlyOnActiveWorkspace: true,
+    activeMonitorId: "monitor-a",
+    virtualDesktops,
+  });
+  assert.deepEqual(ids(result), ["1", "5"]);
+});

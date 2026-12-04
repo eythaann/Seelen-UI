@@ -10,6 +10,7 @@ use windows::Win32::{
         },
         WindowsAndMessaging::{
             BringWindowToTop, GetForegroundWindow, GetWindowThreadProcessId, SetForegroundWindow,
+            SwitchToThisWindow,
         },
     },
 };
@@ -162,4 +163,35 @@ pub fn set_foreground(hwnd: isize) -> Result<(), String> {
     }
 
     Err("Failed to set foreground window".to_string())
+}
+
+/// Activates the window `hwnd` as Alt+Tab does, for windows [`set_foreground`] can't handle
+/// (e.g. the UAC prompt stand-in, owned by SYSTEM).
+///
+/// [`SwitchToThisWindow`] is subject to the same foreground lock as [`SetForegroundWindow`]: without
+/// foreground rights the window only flashes. So the rights are taken first, by attaching to
+/// the foreground thread, or with [`simulate_alt_tap`] when that thread can't be attached
+/// (elevated foreground window). It returns nothing, so success can't be reported.
+///
+/// [`SwitchToThisWindow`]: https://learn.microsoft.com/en-us/windows/win32/api/winuser/nf-winuser-switchtothiswindow
+/// [`SetForegroundWindow`]: https://learn.microsoft.com/en-us/windows/win32/api/winuser/nf-winuser-setforegroundwindow
+pub fn switch_to_window(hwnd: isize) {
+    let target_hwnd = HWND(hwnd as _);
+    let current_thread = unsafe { GetCurrentThreadId() };
+    let foreground = unsafe { GetForegroundWindow() };
+    let foreground_thread = unsafe { GetWindowThreadProcessId(foreground, None) };
+
+    let has_rights = foreground_thread == current_thread;
+    let attached = !has_rights
+        && foreground_thread != 0
+        && unsafe { AttachThreadInput(current_thread, foreground_thread, true) }.as_bool();
+    if !has_rights && !attached {
+        let _ = simulate_alt_tap();
+    }
+
+    unsafe { SwitchToThisWindow(target_hwnd, true) };
+
+    if attached {
+        let _ = unsafe { AttachThreadInput(current_thread, foreground_thread, false) };
+    }
 }

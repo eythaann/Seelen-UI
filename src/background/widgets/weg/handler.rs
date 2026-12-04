@@ -17,13 +17,22 @@ use crate::{
 impl crate::tauri_handlers::Handlers {
     pub fn weg_close_app(webview: tauri::WebviewWindow, id: WindowIdentity) -> Result<()> {
         request_widget_permission(&webview, WidgetPerm::ManageAppWindows)?;
-        Window::try_from(&id)?.close()
+        let window = Window::try_from(&id)?;
+        // owned by SYSTEM, it is dismissed from the prompt itself
+        if window.is_elevation_prompt() {
+            return Ok(());
+        }
+        window.close()
     }
 
     pub fn weg_kill_app(webview: tauri::WebviewWindow, id: WindowIdentity) -> Result<()> {
         request_widget_permission(&webview, WidgetPerm::KillProcesses)?;
         // validated so a reused handle can't make it kill another process
-        Window::try_from(&id)?.process().kill()
+        let window = Window::try_from(&id)?;
+        if window.is_elevation_prompt() {
+            return Ok(());
+        }
+        window.process().kill()
     }
 
     pub fn weg_toggle_window_state(
@@ -35,7 +44,8 @@ impl crate::tauri_handlers::Handlers {
         let window = Window::try_from(&id)?;
         // was_focused is intented to know if the window was focused before click on the dock item
         // on click the items makes the dock being focused.
-        if was_focused {
+        // the elevation prompt is opened on any click
+        if was_focused && !window.is_elevation_prompt() {
             window.set_state_async(WindowState::Minimized)?;
         } else {
             window.unminimize()?;

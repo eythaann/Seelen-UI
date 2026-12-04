@@ -30,6 +30,8 @@
 
 ### fix
 
+- dock: admin (UAC) prompts asked from the background (installers, updaters) are shown as a dock item that opens the
+  prompt, instead of waiting unseen behind the hidden native taskbar (#1980).
 - settings: the active themes and icon packs are now listed from highest to lowest priority, with the base one (default
   theme / system icon pack) pinned at the bottom, so reordering is intuitive and persists after saving (#1994).
 - icon packs: the user icon pack created by the "Edit Icon" option had no title nor description.

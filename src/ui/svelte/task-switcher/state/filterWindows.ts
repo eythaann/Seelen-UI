@@ -10,7 +10,7 @@ export interface SwitcherFilter {
 }
 
 /** Windows shown in the task switcher, optionally restricted to the active monitor and/or workspace. */
-export function filterSwitcherWindows<W extends { id: WindowIdentity; monitor: string }>(
+export function filterSwitcherWindows<W extends { id: WindowIdentity; monitor: string; isElevationPrompt?: boolean }>(
   windows: W[],
   filter: SwitcherFilter,
 ): W[] {
@@ -19,7 +19,8 @@ export function filterSwitcherWindows<W extends { id: WindowIdentity; monitor: s
     result = windowsOnActiveWorkspaces(result, filter.virtualDesktops);
   }
   if (filter.onlyOnActiveMonitor && filter.activeMonitorId) {
-    result = result.filter((w) => w.monitor === filter.activeMonitorId);
+    // the elevation prompt must be reachable from every monitor
+    result = result.filter((w) => w.monitor === filter.activeMonitorId || !!w.isElevationPrompt);
   }
   return result;
 }

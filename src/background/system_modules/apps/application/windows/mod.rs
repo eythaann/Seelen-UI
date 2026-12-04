@@ -246,13 +246,13 @@ fn window_change(event: WindowEvent, window: &Window) -> Option<WindowChange> {
             // name change event to re-check the umid. Some apps (e.g. Firefox PWAs) only
             // get their AppUserModelId assigned after the window is already created.
             let umid = window.app_user_model_id();
-            let (relaunch, prevent_pinning) = window.relaunch_info(&umid).unzip();
+            let (relaunch, prevent_pinning) = window.relaunch_and_pinning(&umid);
             Some(WindowChange::Title {
                 title: window.title(),
                 app_name: window.app_display_name().unwrap_or_default(),
                 umid: umid.map(|umid| umid.to_string()),
                 relaunch,
-                prevent_pinning: prevent_pinning.unwrap_or(false),
+                prevent_pinning,
             })
         }
         WindowEvent::RectChanged => Some(WindowChange::Placement {

@@ -360,6 +360,12 @@ impl WindowsApi {
         Ok(())
     }
 
+    /// Activates the window as Alt+Tab does, taking foreground rights first. Returns nothing
+    /// https://learn.microsoft.com/en-us/windows/win32/api/winuser/nf-winuser-switchtothiswindow
+    pub fn switch_to_this_window(hwnd: HWND) {
+        slu_utils::windows::switch_to_window(hwnd.0 as isize);
+    }
+
     pub fn get_styles(hwnd: HWND) -> WINDOW_STYLE {
         WINDOW_STYLE(unsafe { GetWindowLongW(hwnd, GWL_STYLE) } as u32)
     }
