@@ -1,11 +1,11 @@
+mod power;
 #[cfg(windows)]
 mod windows;
 
+use self::power::PowerState;
+
 use std::{
-    sync::{
-        LazyLock,
-        atomic::{AtomicU64, Ordering},
-    },
+    sync::{LazyLock, atomic::Ordering},
     time::{Duration, Instant},
 };
 
@@ -58,12 +58,12 @@ impl AppManager {
     }
 
     pub fn on_system_suspend(&self) {
-        log::info!("System suspending — pausing app health checks.");
+        log::info!("System suspending â€” pausing app health checks.");
         self.power.suspend();
     }
 
     pub fn on_system_resume(&self) {
-        log::info!("System resuming — will restore app health checks after grace window.");
+        log::info!("System resuming â€” will restore app health checks after grace window.");
         self.power.resume();
     }
 
@@ -91,7 +91,7 @@ impl AppManager {
                 return;
             }
 
-            // ── Suspend / resume handling ─────────────────────────────────────────────
+            // â”€â”€ Suspend / resume handling â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
             let Some(awake) = self.power.awake_generation() else {
                 continue;
@@ -105,18 +105,15 @@ impl AppManager {
                 app_was_connected = true;
                 grace_until = Some(Instant::now() + RESUME_GRACE);
                 log::info!(
-                    "Resumed from sleep — crash counter reset, granting {}s grace window.",
+                    "Resumed from sleep â€” crash counter reset, granting {}s grace window.",
                     RESUME_GRACE.as_secs()
                 );
                 continue;
             }
 
-            // ── Normal health check ───────────────────────────────────────────────────
+            // â”€â”€ Normal health check â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
-            let Some(connected) = self.power.probe(awake, AppIpc::can_stablish_connection) else {
-                continue;
-            };
-            if connected {
+            if AppIpc::can_stablish_connection() {
                 if !app_was_connected {
                     log::info!("Seelen UI reconnected successfully, resetting crash counter.");
                     crash_count = 0;
@@ -126,7 +123,7 @@ impl AppManager {
                 continue;
             }
 
-            // ── App is not reachable via IPC ──────────────────────────────────────────
+            // â”€â”€ App is not reachable via IPC â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
             // If we are still within a grace window (post-launch or post-resume), do not
             // count the absence as a failure yet.
@@ -137,6 +134,10 @@ impl AppManager {
             // Failure: either the app was connected and just disappeared (runtime crash),
             // or a grace window expired without the app establishing IPC.
             app_was_connected = false;
+            // IPC can time out after the suspend callback has already run.
+            if self.power.awake_generation() != Some(awake) {
+                continue;
+            }
             crash_count += 1;
             log::warn!("Seelen UI is not running (failure #{crash_count}/{MAX_CRASHES}).");
 
@@ -147,9 +148,9 @@ impl AppManager {
 
             log_error!(self.kill_app_instances());
 
-            // Linear back-off: 500 ms, 1000 ms, 1500 ms, …
+            // Linear back-off: 500 ms, 1000 ms, 1500 ms, â€¦
             let backoff = Duration::from_millis(500 * crash_count as u64);
-            log::info!("Restarting Seelen UI in {}ms…", backoff.as_millis());
+            log::info!("Restarting Seelen UI in {}msâ€¦", backoff.as_millis());
             std::thread::sleep(backoff);
             if self.power.awake_generation() != Some(awake) {
                 continue;
@@ -160,71 +161,5 @@ impl AppManager {
 
         log::error!("Seelen UI monitoring stopped after repeated failures.");
         exit(1);
-    }
-}
-
-/// Even generations are awake. A resume advances the generation even if the
-/// monitoring thread slept through the entire suspend/resume sequence.
-#[derive(Default)]
-struct PowerState(AtomicU64);
-
-impl PowerState {
-    fn suspend(&self) {
-        self.0.fetch_or(1, Ordering::SeqCst);
-    }
-
-    fn resume(&self) {
-        self.0
-            .fetch_update(Ordering::SeqCst, Ordering::SeqCst, |n| {
-                Some((n | 1).wrapping_add(1))
-            })
-            .expect("resume always supplies a new generation");
-    }
-
-    fn awake_generation(&self) -> Option<u64> {
-        let n = self.0.load(Ordering::SeqCst);
-        (n % 2 == 0).then_some(n)
-    }
-
-    fn probe(&self, generation: u64, check: impl FnOnce() -> bool) -> Option<bool> {
-        let connected = check();
-        (self.awake_generation() == Some(generation)).then_some(connected)
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn suspend_during_failed_probe_discards_result() {
-        let power = PowerState::default();
-        let initial = power.awake_generation().unwrap();
-        assert_eq!(
-            power.probe(initial, || {
-                power.suspend();
-                false
-            }),
-            None
-        );
-        assert_eq!(power.awake_generation(), None);
-    }
-
-    #[test]
-    fn complete_sleep_cycle_during_probe_starts_new_awake_generation() {
-        let power = PowerState::default();
-        let initial = power.awake_generation().unwrap();
-        assert_eq!(
-            power.probe(initial, || {
-                power.suspend();
-                power.resume();
-                false
-            }),
-            None
-        );
-        let resumed = power.awake_generation().unwrap();
-        assert_ne!(initial, resumed);
-        assert_eq!(power.probe(resumed, || false), Some(false));
-        assert_eq!(power.probe(resumed, || true), Some(true));
     }
 }
