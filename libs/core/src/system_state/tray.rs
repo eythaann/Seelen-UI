@@ -77,6 +77,11 @@ pub struct SysTrayIcon {
     /// Whether the icon is shown directly on the toolbar, otherwise it is only shown in
     /// the tray popup. Stored by Seelen per `key`, always `false` for icons without key.
     pub is_promoted: bool,
+
+    /// Whether the app is currently blinking/flashing this tray icon to request attention
+    /// (for example alternating `hIcon` with `0` on Win32 apps like WeChat or WeCom).
+    #[serde(default)]
+    pub is_blinking: bool,
 }
 
 /// Actions that can be performed on a `SystrayIcon`.

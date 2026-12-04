@@ -194,6 +194,7 @@ mod tests {
             version: None,
             is_visible: true,
             is_promoted: false,
+            is_blinking: false,
         }
     }
 

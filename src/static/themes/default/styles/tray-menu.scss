@@ -40,6 +40,12 @@
         font-weight: 600;
         font-size: 0.8rem;
       }
+
+      &[data-blinking="true"] {
+        outline: 2px solid var(--system-accent-color);
+        outline-offset: -2px;
+        background-color: var(--slu-std-ui-selected-overlay);
+      }
     }
 
     .system-tray-item-pin {

@@ -40,6 +40,7 @@ const EvaluatedButtonPropsSchema = z.object({
   style: z.record(z.string(), z.any()).default({}),
   content: z.unknown().nullish(),
   tooltip: z.string().nullish(),
+  blinking: z.boolean().nullish(),
   onClick: z.string().nullish(),
   onDoubleClick: z.string().nullish(),
   onAuxClick: z.string().nullish(),

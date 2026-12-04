@@ -78,3 +78,19 @@
     background-color: var(--slu-std-ui-pressed-overlay);
   }
 }
+
+@keyframes ft-tray-blink {
+  from {
+    background-color: transparent;
+  }
+  to {
+    background-color: var(--slu-std-ui-hover-overlay);
+  }
+}
+
+.ft-bar-item button[data-blinking="true"] {
+  border-radius: calc(var(--config-item-size) * 0.3);
+  outline: 2px solid var(--system-accent-color);
+  outline-offset: -2px;
+  animation: ft-tray-blink 0.55s ease-in-out infinite alternate;
+}

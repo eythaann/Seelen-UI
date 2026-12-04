@@ -1,6 +1,6 @@
 <script lang="ts">
   import { invoke, SeelenCommand } from "@seelen-ui/lib";
-  import { type UserAppWindow, WegMiddleClickAction, WindowAttention } from "@seelen-ui/lib/types";
+  import { SystrayIconAction, type UserAppWindow, WegMiddleClickAction, WindowAttention } from "@seelen-ui/lib/types";
   import { FileIcon } from "libs/ui/svelte/components/Icon/index.ts";
   import { t } from "../../i18n/index.ts";
   import type { AppOrFileWegItem } from "../../types.ts";
@@ -9,7 +9,7 @@
   import { getUserApplicationContextMenu, launchItem } from "../../appMenu.ts";
   import { hoverPreviewDelay, onHoverPreviewItemLeave, triggerPreviewWidget } from "../../previewWidget.ts";
   import { CssHandled } from "libs/ui/svelte/utils/animations.ts";
-  import { getBadge } from "../../state/badge.svelte.ts";
+  import { findBlinkingTrayIcon, getBadge, isTrayBlinkingForItem } from "../../state/badge.svelte.ts";
   import Icon from "libs/ui/svelte/components/Icon/Icon.svelte";
   import { onDestroy } from "svelte";
 
@@ -28,7 +28,10 @@
     settings?.showWindowTitle && windows.length ? windows[0]!.title : null,
   );
   const isFocused = $derived(windows.some((w) => w.id === focused.value?.id));
-  const isFlashing = $derived(windows.some((w) => w.attention === WindowAttention.Flashing));
+  const isTrayBlinking = $derived(isTrayBlinkingForItem(item, windows));
+  const isFlashing = $derived(
+    isTrayBlinking || windows.some((w) => w.attention === WindowAttention.Flashing),
+  );
   const needsAttention = $derived(
     isFlashing || windows.some((w) => w.attention === WindowAttention.Highlighted),
   );
@@ -60,7 +63,15 @@
 
     const win = windows[0];
     if (!win) {
-      launchItem(item, false);
+      const blinkingTray = findBlinkingTrayIcon(item, windows);
+      if (blinkingTray) {
+        invoke(SeelenCommand.SendSystemTrayIconAction, {
+          id: blinkingTray.sessionId,
+          action: SystrayIconAction.LeftClick,
+        }).catch(console.error);
+      } else {
+        launchItem(item, false);
+      }
     } else {
       invoke(SeelenCommand.WegToggleWindowState, {
         id: win.id,

@@ -21,7 +21,7 @@ use windows::Win32::{
 use crate::{
     error::ResultLogExt,
     platform::window::Window,
-    system_modules::system_tray::application::windows::{TrayState, util::Util},
+    system_modules::system_tray::application::windows::{TrayState, blink::BlinkMsg, util::Util},
     utils::constants::SEELEN_COMMON,
     windows_api::{WindowsApi, icon::convert_hicon_to_rgba_image},
 };
@@ -78,6 +78,7 @@ impl TrayState {
         });
         for id in &removed {
             self.owners.remove(id);
+            self.notify_blink(BlinkMsg::Stop(id.clone()));
         }
         if removed.is_empty() {
             return false;
@@ -189,6 +190,7 @@ impl TrayState {
         self.icons.remove(&session_id);
         self.owners.remove(&session_id);
         self.release_unused_images();
+        self.notify_blink(BlinkMsg::Stop(session_id.clone()));
         Some(SystrayEvent::IconRemove(session_id))
     }
 
@@ -199,6 +201,12 @@ impl TrayState {
         mut icon: SysTrayIcon,
         patch: &TrayIconPatch,
     ) -> Option<SystrayEvent> {
+        if patch.icon_cleared {
+            self.notify_blink(BlinkMsg::Cleared(icon.session_id.clone()));
+        } else if let Some(handle) = patch.icon_handle {
+            self.notify_blink(BlinkMsg::Handle(icon.session_id.clone(), handle));
+        }
+
         let mut icon_data = patch.clone();
         // a cleared tooltip falls back to the app name, as on creation
         if icon_data.tooltip.as_ref().is_some_and(|t| t.is_empty()) {
@@ -258,7 +266,12 @@ impl TrayState {
             icon.is_visible = is_visible;
         }
 
-        self.icons.upsert(icon.session_id.clone(), icon.clone());
+        self.icons.with_lock(|icons| {
+            if let Some(current) = icons.get(&icon.session_id) {
+                icon.is_blinking = current.is_blinking;
+            }
+            icons.insert(icon.session_id.clone(), icon.clone());
+        });
         Some(SystrayEvent::IconUpdate(icon))
     }
 
@@ -298,12 +311,16 @@ impl TrayState {
             // an icon added without state is visible
             is_visible: icon_data.is_visible.unwrap_or(true),
             is_promoted: false,
+            is_blinking: false,
         };
 
         if let Some(window_handle) = icon.window_handle {
             self.track_owner(&icon.session_id, window_handle.handle);
         }
         self.icons.upsert(icon.session_id.clone(), icon.clone());
+        if let Some(handle) = icon.icon_handle {
+            self.notify_blink(BlinkMsg::Handle(icon.session_id.clone(), handle));
+        }
         Some(SystrayEvent::IconAdd(icon))
     }
 
@@ -367,6 +384,13 @@ impl TrayState {
 
         for wm_message in wm_messages {
             Self::notify_icon(window_handle, callback, uid, icon.version, wm_message)?;
+        }
+
+        if matches!(
+            action,
+            SystrayIconAction::LeftClick | SystrayIconAction::LeftDoubleClick
+        ) {
+            self.notify_blink(BlinkMsg::Stop(session_id.to_owned()));
         }
 
         // Additional messages are sent for version 4 and above. Explorer sends

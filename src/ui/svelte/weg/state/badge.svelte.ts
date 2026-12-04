@@ -1,8 +1,9 @@
 import type { AppOrFileWegItem } from "../types";
 import { convertFileSrc } from "@tauri-apps/api/core";
-import { notifications } from "./getters.svelte";
-import { BadgeGlyph, type UserAppWindow } from "@seelen-ui/lib/types";
+import { notifications, trayIcons } from "./getters.svelte.ts";
+import { BadgeGlyph, type SysTrayIcon, type UserAppWindow } from "@seelen-ui/lib/types";
 import type { IconName } from "libs/ui/icons";
+import { matchBlinkingTrayIcon } from "./trayBlink.ts";
 
 function getGlyphIconName(glyph: BadgeGlyph) {
   switch (glyph) {
@@ -40,6 +41,14 @@ type Badge =
   | { type: "color"; color: string }
   | { type: "icon"; name: IconName }
   | { type: "image"; src: string };
+
+export function findBlinkingTrayIcon(item: AppOrFileWegItem, windows: UserAppWindow[]): SysTrayIcon | null {
+  return matchBlinkingTrayIcon(item, windows, trayIcons.value);
+}
+
+export function isTrayBlinkingForItem(item: AppOrFileWegItem, windows: UserAppWindow[]): boolean {
+  return findBlinkingTrayIcon(item, windows) !== null;
+}
 
 export function getBadge(item: AppOrFileWegItem, windows: UserAppWindow[]): Badge | null {
   const badgeValue = windows.find((w) => w.badgeValue)?.badgeValue;

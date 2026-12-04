@@ -63,6 +63,7 @@
   <button
     class="system-tray-item"
     data-skin="transparent"
+    data-blinking={item.isBlinking || undefined}
     onclick={(e) => onClick(e, item.sessionId)}
     ondblclick={(e) => onDoubleClick(e, item.sessionId)}
     onauxclick={(e) => {
