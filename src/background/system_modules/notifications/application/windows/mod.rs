@@ -32,6 +32,7 @@ use crate::{
             QUIET_HOURS_PROFILE_ALARMS_ONLY, QUIET_HOURS_PROFILE_PRIORITY_ONLY,
             QUIET_HOURS_PROFILE_UNRESTRICTED,
         },
+        wpn_service::WpnService,
     },
 };
 
@@ -47,6 +48,7 @@ pub struct WindowsNotifications {
     mode_changed_token: Option<i64>,
     /// Stops the polling thread, if any.
     polling: Option<Arc<AtomicBool>>,
+    wpn_subscription: Option<String>,
 }
 
 // SAFETY: the WinRT objects are only used to call their methods and remove the event handlers
@@ -62,6 +64,7 @@ impl NotificationsSystem for WindowsNotifications {
             changed_token: None,
             mode_changed_token: None,
             polling: None,
+            wpn_subscription: None,
         }
     }
 
@@ -101,7 +104,9 @@ impl NotificationsSystem for WindowsNotifications {
             Err(error) => {
                 log::warn!("Failed to register winrt notification change handler: {error}");
                 // instead we poll the notifications
-                self.polling = Some(spawn_polling(on_event.clone())?);
+                let (polling, wpn_subscription) = spawn_polling(on_event.clone())?;
+                self.polling = Some(polling);
+                self.wpn_subscription = Some(wpn_subscription);
             }
         }
 
@@ -149,13 +154,11 @@ impl NotificationsSystem for WindowsNotifications {
         let display_info = app_info.DisplayInfo()?;
         let app_umid = app_info.AppUserModelId()?.to_string();
 
-        let manager = self
+        let toast_notifications = self
             .manager
             .as_ref()
-            .ok_or("Notifications not initialized")?;
-        let toast_notifications = manager
-            .History()?
-            .GetHistoryWithId(&app_umid.clone().into())?;
+            .and_then(|manager| manager.History().ok())
+            .and_then(|history| history.GetHistoryWithId(&app_umid.as_str().into()).ok());
 
         log::trace!("Loading notification, ID: {id}, AppID: {app_umid}");
         let content = content::toast_content(&notification, toast_notifications, &app_umid)?;
@@ -248,21 +251,38 @@ impl Drop for WindowsNotifications {
         if let Some(running) = self.polling.take() {
             running.store(false, Ordering::Release);
         }
+        if let Some(id) = self.wpn_subscription.take() {
+            WpnService::unsubscribe(&id);
+        }
     }
 }
 
 /// Polls the notifications list, reporting the added/removed ones.
-/// Returns the flag that keeps the thread running.
-fn spawn_polling(on_event: EventCallback) -> Result<Arc<AtomicBool>> {
+/// Returns the stop flag and `WpnService` subscription id.
+fn spawn_polling(on_event: EventCallback) -> Result<(Arc<AtomicBool>, String)> {
     let running = Arc::new(AtomicBool::new(true));
     let mut known: HashSet<u32> = toast_ids(&UserNotificationListener::Current()?)?
         .into_iter()
         .collect();
 
+    let (wake_tx, wake_rx) = crossbeam_channel::bounded::<()>(1);
+    let wpn_subscription = WpnService::subscribe(move |_| {
+        let _ = wake_tx.try_send(());
+    });
+    if let Err(err) = WpnService::instance() {
+        log::debug!("WPN event wake-up unavailable, using fallback polling: {err:?}");
+    }
+
     let flag = running.clone();
     spawn_named_thread("Notification Manager", move || -> Result<()> {
         while flag.load(Ordering::Acquire) {
-            std::thread::sleep(POLL_INTERVAL);
+            if matches!(
+                wake_rx.recv_timeout(POLL_INTERVAL),
+                Err(crossbeam_channel::RecvTimeoutError::Disconnected)
+            ) || !flag.load(Ordering::Acquire)
+            {
+                break;
+            }
             // Pause when session is not interactive to reduce CPU usage
             if !crate::platform::session::is_interactive() {
                 continue;
@@ -289,7 +309,7 @@ fn spawn_polling(on_event: EventCallback) -> Result<Arc<AtomicBool>> {
         }
         Ok(())
     });
-    Ok(running)
+    Ok((running, wpn_subscription))
 }
 
 fn toast_ids(listener: &UserNotificationListener) -> Result<Vec<u32>> {
