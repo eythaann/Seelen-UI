@@ -3,6 +3,7 @@ import type { ContextMenu } from "@seelen-ui/lib/types";
 import { emitTo } from "@tauri-apps/api/event";
 
 const CLOSE_CONTEXT_MENU_CHAIN_EVENT = "close-context-menu-chain";
+const UPDATE_CONTEXT_MENU_EVENT = "context-menu::update";
 
 let data = $state<ContextMenu | null>(null);
 let owner = $state<string | null>(null);
@@ -13,6 +14,22 @@ Widget.self.onTrigger(({ customArgs }) => {
   owner = (customArgs?.owner as any) || null;
   forwardTo = (customArgs?.forwardTo as any) || null;
 });
+
+Widget.self.webview.listen<ContextMenu>(UPDATE_CONTEXT_MENU_EVENT, ({ payload }) => {
+  if (data?.identifier && data.identifier === payload?.identifier) {
+    data = payload;
+  }
+});
+
+/** Returns whether `icon` is an image URL or data URI rather than a named SVG icon. */
+export function isAssetIcon(icon?: string | null): boolean {
+  return (
+    !!icon &&
+    (icon.startsWith("http://asset.localhost") ||
+      icon.startsWith("https://asset.localhost") ||
+      icon.startsWith("data:"))
+  );
+}
 
 /** Closes this menu and, if this menu was opened as a submenu, cascades the close up to its parents. */
 export function closeContextMenuChain(): void {

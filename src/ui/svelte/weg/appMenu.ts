@@ -1,19 +1,34 @@
 import { invoke, SeelenCommand, Widget } from "@seelen-ui/lib";
-import type { ContextMenu, ContextMenuItem, UserAppWindow, WidgetId } from "@seelen-ui/lib/types";
+import {
+  type Alignment,
+  type AppJumpList,
+  type ContextMenu,
+  type ContextMenuItem,
+  type JumpListCategory,
+  JumpListCategoryKind,
+  type JumpListEntry,
+  type UserAppWindow,
+  type WidgetId,
+} from "@seelen-ui/lib/types";
+import { convertFileSrc } from "@tauri-apps/api/core";
+import { emit } from "@tauri-apps/api/event";
 import type { AppOrFileWegItem } from "./types.ts";
 import { dockStateActions } from "./state/items.svelte.ts";
 import { fullSettings } from "./state/settings.svelte.ts";
 import { iconPackManager } from "libs/ui/svelte/components/Icon/index.ts";
 import { prefersDarkColorScheme } from "libs/ui/svelte/runes/DarkMode.svelte.ts";
 
-const identifier = crypto.randomUUID();
 const onAppMenuClick = "weg::app_menu_click";
+const UPDATE_CONTEXT_MENU_EVENT = "context-menu::update";
 
+let pendingMenuId: string | null = null;
 let pendingAppItem: AppOrFileWegItem | null = null;
 let pendingAppWindows: UserAppWindow[] = [];
+let pendingTranslator: ((key: string) => string) | null = null;
+let pendingAlign: { alignX?: Alignment; alignY?: Alignment } = {};
 
-Widget.self.webview.listen(onAppMenuClick, ({ payload }) => {
-  const { key } = payload as { key: string };
+Widget.self.webview.listen(onAppMenuClick, async ({ payload }) => {
+  const { key, value } = payload as { key: string; value?: unknown };
   const item = pendingAppItem;
   const windows = pendingAppWindows;
   if (!item) return;
@@ -29,7 +44,9 @@ Widget.self.webview.listen(onAppMenuClick, ({ payload }) => {
   } else if (key === "run") {
     launchItem(item, false);
   } else if (key === "open_location") {
-    invoke(SeelenCommand.SelectFileOnExplorer, { path: item.path });
+    if (item.path) {
+      invoke(SeelenCommand.SelectFileOnExplorer, { path: item.path });
+    }
   } else if (key === "run_as") {
     launchItem(item, true);
   } else if (key === "copy_hwnd") {
@@ -46,18 +63,115 @@ Widget.self.webview.listen(onAppMenuClick, ({ payload }) => {
         customArgs: { entry },
       },
     });
+  } else if (key === "jump_list_launch") {
+    const entry = value as JumpListEntry | undefined;
+    if (entry) {
+      invoke(SeelenCommand.LaunchJumpListEntry, { entry });
+    }
+  } else if (key === "jump_list_remove") {
+    const menuId = pendingMenuId;
+    const entry = value as JumpListEntry | undefined;
+    if (!entry || !menuId) return;
+    const removed = await invoke(SeelenCommand.RemoveJumpListEntry, { entry }).catch(() => false);
+    if (removed && pendingMenuId === menuId && pendingAppItem === item && pendingTranslator) {
+      const refreshed = await invoke(SeelenCommand.GetAppJumpList, {
+        path: item.relaunch?.command || item.path || null,
+        umid: item.umid,
+      }).catch(() => null);
+      if (pendingMenuId !== menuId || pendingAppItem !== item || !pendingTranslator) return;
+      const updated = buildUserApplicationContextMenu(
+        pendingTranslator,
+        item,
+        pendingAppWindows,
+        refreshed,
+        pendingAlign.alignX,
+        pendingAlign.alignY,
+        menuId,
+      );
+      await emit(UPDATE_CONTEXT_MENU_EVENT, updated);
+    }
   }
 });
+
+export function updateAppContextMenuJumpList(menuId: string, jumpList: AppJumpList): void {
+  if (pendingMenuId !== menuId || !pendingAppItem || !pendingTranslator) {
+    return;
+  }
+  const updated = buildUserApplicationContextMenu(
+    pendingTranslator,
+    pendingAppItem,
+    pendingAppWindows,
+    jumpList,
+    pendingAlign.alignX,
+    pendingAlign.alignY,
+    menuId,
+  );
+  emit(UPDATE_CONTEXT_MENU_EVENT, updated);
+}
 
 export function getUserApplicationContextMenu(
   t: (key: string) => string,
   item: AppOrFileWegItem,
   windows: UserAppWindow[],
+  jumpList: AppJumpList | null = null,
+  alignX?: Alignment,
+  alignY?: Alignment,
 ): ContextMenu {
+  const menuId = crypto.randomUUID();
+  pendingMenuId = menuId;
   pendingAppItem = item;
   pendingAppWindows = windows;
+  pendingTranslator = t;
+  pendingAlign = { alignX, alignY };
 
+  return buildUserApplicationContextMenu(t, item, windows, jumpList, alignX, alignY, menuId);
+}
+
+function buildUserApplicationContextMenu(
+  t: (key: string) => string,
+  item: AppOrFileWegItem,
+  windows: UserAppWindow[],
+  jumpList: AppJumpList | null,
+  alignX: Alignment | undefined,
+  alignY: Alignment | undefined,
+  identifier: string,
+): ContextMenu {
   const items: ContextMenuItem[] = [];
+
+  if (jumpList?.categories.length) {
+    for (const category of jumpList.categories) {
+      if (!category.items.length) continue;
+      items.push({
+        type: "Header",
+        label: categoryLabel(t, category),
+      });
+
+      const defaultIcon = categoryFallbackIcon(category.kind);
+      for (const entry of category.items) {
+        items.push({
+          type: "Item",
+          key: "jump_list_launch",
+          value: entry,
+          icon: entry.iconPath ? convertFileSrc(entry.iconPath) : defaultIcon,
+          label: entry.title,
+          tooltip: entry.description || entry.targetPath || entry.title,
+          callbackEvent: onAppMenuClick,
+          secondaryAction: entry.removable
+            ? {
+              key: "jump_list_remove",
+              value: entry,
+              icon: "IoClose",
+              tooltip: t("app_menu.jump_list_remove"),
+              callbackEvent: onAppMenuClick,
+            }
+            : null,
+        });
+      }
+    }
+    if (items.length) {
+      items.push({ type: "Separator" });
+    }
+  }
 
   if (!item.preventPinning) {
     if (item.pinned) {
@@ -149,7 +263,36 @@ export function getUserApplicationContextMenu(
     }
   }
 
-  return { identifier, items };
+  return { identifier, items, alignX, alignY };
+}
+
+function categoryLabel(t: (key: string) => string, category: JumpListCategory): string {
+  switch (category.kind) {
+    case JumpListCategoryKind.Pinned:
+      return t("app_menu.jump_list_pinned");
+    case JumpListCategoryKind.Recent:
+      return t("app_menu.jump_list_recent");
+    case JumpListCategoryKind.Frequent:
+      return t("app_menu.jump_list_frequent");
+    case JumpListCategoryKind.Tasks:
+      return t("app_menu.jump_list_tasks");
+    case JumpListCategoryKind.Custom:
+      return category.title || t("app_menu.jump_list_tasks");
+  }
+}
+
+function categoryFallbackIcon(kind: JumpListCategoryKind): string {
+  switch (kind) {
+    case JumpListCategoryKind.Pinned:
+      return "RiPushpinLine";
+    case JumpListCategoryKind.Recent:
+    case JumpListCategoryKind.Frequent:
+      return "IoTimeOutline";
+    case JumpListCategoryKind.Tasks:
+      return "IoFlashOutline";
+    case JumpListCategoryKind.Custom:
+      return "IoDocumentOutline";
+  }
 }
 
 export function launchItem(item: AppOrFileWegItem, elevated: boolean) {
