@@ -32,8 +32,13 @@ impl JumpListsManager {
         self.platform.get_jump_list(path, umid)
     }
 
-    pub fn launch_entry(&self, entry: &JumpListEntry) -> Result<()> {
-        self.platform.launch_entry(entry)
+    pub fn launch_entry(
+        &self,
+        entry: &JumpListEntry,
+        app_path: Option<&Path>,
+        app_umid: Option<&str>,
+    ) -> Result<()> {
+        self.platform.launch_entry(entry, app_path, app_umid)
     }
 
     pub fn remove_entry(&self, entry: &JumpListEntry) -> Result<bool> {

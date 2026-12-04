@@ -10,7 +10,12 @@ pub trait JumpListsSystem: Sized + Send + Sync {
 
     fn get_jump_list(&self, path: Option<&Path>, umid: Option<&str>) -> Result<AppJumpList>;
 
-    fn launch_entry(&self, entry: &JumpListEntry) -> Result<()>;
+    fn launch_entry(
+        &self,
+        entry: &JumpListEntry,
+        app_path: Option<&Path>,
+        app_umid: Option<&str>,
+    ) -> Result<()>;
 
     fn remove_entry(&self, entry: &JumpListEntry) -> Result<bool>;
 }

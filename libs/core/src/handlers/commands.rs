@@ -577,7 +577,13 @@ slu_commands_declaration! {
     LaunchJumpListEntry =
         @webview()
         @fallible()
-        launch_jump_list_entry(entry: JumpListEntry),
+        launch_jump_list_entry(
+            entry: JumpListEntry,
+            #[cfg_attr(feature = "gen-binds", ts(optional = nullable))]
+            app_path: Option<std::path::PathBuf>,
+            #[cfg_attr(feature = "gen-binds", ts(optional = nullable))]
+            app_umid: Option<String>
+        ),
     RemoveJumpListEntry =
         @fallible()
         remove_jump_list_entry(entry: JumpListEntry) -> bool,

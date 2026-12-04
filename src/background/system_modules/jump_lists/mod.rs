@@ -20,9 +20,11 @@ impl crate::tauri_handlers::Handlers {
     pub fn launch_jump_list_entry(
         webview: tauri::WebviewWindow,
         entry: JumpListEntry,
+        app_path: Option<PathBuf>,
+        app_umid: Option<String>,
     ) -> Result<()> {
         request_widget_permission(&webview, WidgetPerm::Run)?;
-        JumpListsManager::instance().launch_entry(&entry)
+        JumpListsManager::instance().launch_entry(&entry, app_path.as_deref(), app_umid.as_deref())
     }
 
     pub fn remove_jump_list_entry(entry: JumpListEntry) -> Result<bool> {

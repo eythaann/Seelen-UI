@@ -4,20 +4,23 @@
   import MenuItem from "./MenuItem.svelte";
   import Submenu from "./Submenu.svelte";
 
+  const widget = Widget.getCurrent();
+  let container: HTMLDivElement | undefined = $state();
+
   $effect(() => {
-    Widget.getCurrent().ready();
+    widget.ready();
   });
 
   function handleKeyDown(e: KeyboardEvent) {
+    if (!widget.visible || !container) return;
     if (e.key === "Escape") {
-      Widget.self.hide();
+      widget.hide();
       return;
     }
     if (e.key !== "ArrowDown" && e.key !== "ArrowUp") {
       return;
     }
 
-    const container = e.currentTarget as HTMLElement;
     const buttons = Array.from(
       container.querySelectorAll<HTMLButtonElement>("button.menu-item:not(:disabled)"),
     );
@@ -37,8 +40,9 @@
   }
 </script>
 
-<!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
-<div class="slu-std-popover context-menu" role="menu" tabindex="-1" onkeydown={handleKeyDown}>
+<svelte:window onkeydown={handleKeyDown} />
+
+<div bind:this={container} class="slu-std-popover context-menu" role="menu">
   {#each menuState.data?.items || [] as item}
     {#if item.type === "Separator"}
       <hr />

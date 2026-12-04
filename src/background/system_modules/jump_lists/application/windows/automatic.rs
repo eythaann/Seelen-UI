@@ -28,9 +28,13 @@ pub struct AutomaticJumpList {
     pub recent: Option<JumpListCategory>,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq)]
 pub(crate) struct DestListEntry {
     pub entry_id: u64,
+    /// Decayed usage score stored at offset 96 (`f32`) across DestList versions.
+    pub access_score: f32,
+    /// Interaction count stored at offset 116 (`u32`) in DestList v3+.
+    pub access_count: u32,
     pub last_access_ft: u64,
     pub pin_status: i32,
     pub path: String,
@@ -42,13 +46,22 @@ impl DestListEntry {
     }
 }
 
-pub fn read_automatic_destinations(app_id: &str, path: &Path) -> Result<AutomaticJumpList> {
+pub fn read_automatic_destinations(
+    app_id: &str,
+    path: &Path,
+    known_kind: JumpListCategoryKind,
+) -> Result<AutomaticJumpList> {
     if !path.is_file() {
         return Ok(AutomaticJumpList {
             pinned: None,
             recent: None,
         });
     }
+
+    let auto_kind = match known_kind {
+        JumpListCategoryKind::Frequent => JumpListCategoryKind::Frequent,
+        _ => JumpListCategoryKind::Recent,
+    };
 
     Com::run_with_context(|| {
         let storage = open_auto_storage(path)?;
@@ -67,9 +80,7 @@ pub fn read_automatic_destinations(app_id: &str, path: &Path) -> Result<Automati
             entries.iter().filter(|e| e.is_pinned()).cloned().collect();
         pinned_raw.sort_by_key(|e| e.pin_status);
 
-        let mut recent_raw: Vec<DestListEntry> =
-            entries.iter().filter(|e| !e.is_pinned()).cloned().collect();
-        recent_raw.sort_by_key(|b| std::cmp::Reverse(b.last_access_ft));
+        let unpinned_raw = order_unpinned_entries(&entries, auto_kind);
 
         let mut pinned_items = Vec::new();
         for raw in pinned_raw {
@@ -81,13 +92,13 @@ pub fn read_automatic_destinations(app_id: &str, path: &Path) -> Result<Automati
             }
         }
 
-        let mut recent_items = Vec::new();
-        for raw in recent_raw {
-            if recent_items.len() >= MAX_RECENT_ITEMS {
+        let mut unpinned_items = Vec::new();
+        for raw in unpinned_raw {
+            if unpinned_items.len() >= MAX_RECENT_ITEMS {
                 break;
             }
             if let Some(entry) = load_auto_entry(&storage, app_id, &raw) {
-                recent_items.push(entry);
+                unpinned_items.push(entry);
             }
         }
 
@@ -97,10 +108,10 @@ pub fn read_automatic_destinations(app_id: &str, path: &Path) -> Result<Automati
                 title: None,
                 items: pinned_items,
             }),
-            recent: (!recent_items.is_empty()).then_some(JumpListCategory {
-                kind: JumpListCategoryKind::Recent,
+            recent: (!unpinned_items.is_empty()).then_some(JumpListCategory {
+                kind: auto_kind,
                 title: None,
-                items: recent_items,
+                items: unpinned_items,
             }),
         })
     })
@@ -181,8 +192,19 @@ pub(crate) fn parse_dest_list(bytes: &[u8]) -> Result<Vec<DestListEntry>> {
         }
 
         let entry_id = read_u64_le(bytes, offset + 88)?;
+        let raw_score = read_f32_le(bytes, offset + 96)?;
+        let access_score = if raw_score.is_finite() {
+            raw_score
+        } else {
+            0.0
+        };
         let last_access_ft = read_u64_le(bytes, offset + 100)?;
         let pin_status = read_i32_le(bytes, offset + 108)?;
+        let access_count = if version >= 3 {
+            read_u32_le(bytes, offset + 116)?
+        } else {
+            0
+        };
         let path_chars = read_u16_le(bytes, path_len_offset)? as usize;
 
         let Some(path_byte_len) = path_chars.checked_mul(2) else {
@@ -201,6 +223,8 @@ pub(crate) fn parse_dest_list(bytes: &[u8]) -> Result<Vec<DestListEntry>> {
         let path = decode_utf16_le(&bytes[path_start..path_end]);
         entries.push(DestListEntry {
             entry_id,
+            access_score,
+            access_count,
             last_access_ft,
             pin_status,
             path,
@@ -209,6 +233,29 @@ pub(crate) fn parse_dest_list(bytes: &[u8]) -> Result<Vec<DestListEntry>> {
     }
 
     Ok(entries)
+}
+
+/// Filters unpinned `DestList` entries and orders them for either `Frequent` or `Recent`.
+pub(crate) fn order_unpinned_entries(
+    entries: &[DestListEntry],
+    kind: JumpListCategoryKind,
+) -> Vec<DestListEntry> {
+    let mut unpinned: Vec<DestListEntry> =
+        entries.iter().filter(|e| !e.is_pinned()).cloned().collect();
+    match kind {
+        JumpListCategoryKind::Frequent => {
+            unpinned.sort_by(|a, b| {
+                b.access_count
+                    .cmp(&a.access_count)
+                    .then_with(|| b.access_score.total_cmp(&a.access_score))
+                    .then_with(|| b.last_access_ft.cmp(&a.last_access_ft))
+            });
+        }
+        _ => {
+            unpinned.sort_by_key(|entry| std::cmp::Reverse(entry.last_access_ft));
+        }
+    }
+    unpinned
 }
 
 fn open_auto_storage(path: &Path) -> Result<IStorage> {
@@ -287,6 +334,13 @@ fn read_i32_le(bytes: &[u8], offset: usize) -> Result<i32> {
     Ok(i32::from_le_bytes(slice.try_into().unwrap()))
 }
 
+fn read_f32_le(bytes: &[u8], offset: usize) -> Result<f32> {
+    let slice = bytes
+        .get(offset..offset + 4)
+        .ok_or("DestList read out of bounds (f32)")?;
+    Ok(f32::from_le_bytes(slice.try_into().unwrap()))
+}
+
 fn read_u64_le(bytes: &[u8], offset: usize) -> Result<u64> {
     let slice = bytes
         .get(offset..offset + 8)
@@ -308,22 +362,18 @@ fn decode_utf16_le(bytes: &[u8]) -> String {
 mod tests {
     use super::*;
 
-    fn push_entry(
-        buf: &mut Vec<u8>,
-        fixed_len: usize,
-        entry_id: u64,
-        last_access_ft: u64,
-        pin_status: i32,
-        path: &str,
-        trailer_len: usize,
-    ) {
+    fn push_entry(buf: &mut Vec<u8>, fixed_len: usize, trailer_len: usize, entry: &DestListEntry) {
         let start = buf.len();
         buf.resize(start + fixed_len, 0);
-        buf[start + 88..start + 96].copy_from_slice(&entry_id.to_le_bytes());
-        buf[start + 100..start + 108].copy_from_slice(&last_access_ft.to_le_bytes());
-        buf[start + 108..start + 112].copy_from_slice(&pin_status.to_le_bytes());
+        buf[start + 88..start + 96].copy_from_slice(&entry.entry_id.to_le_bytes());
+        buf[start + 96..start + 100].copy_from_slice(&entry.access_score.to_le_bytes());
+        buf[start + 100..start + 108].copy_from_slice(&entry.last_access_ft.to_le_bytes());
+        buf[start + 108..start + 112].copy_from_slice(&entry.pin_status.to_le_bytes());
+        if fixed_len >= 120 {
+            buf[start + 116..start + 120].copy_from_slice(&entry.access_count.to_le_bytes());
+        }
 
-        let units: Vec<u16> = path.encode_utf16().collect();
+        let units: Vec<u16> = entry.path.encode_utf16().collect();
         buf.extend_from_slice(&(units.len() as u16).to_le_bytes());
         for u in units {
             buf.extend_from_slice(&u.to_le_bytes());
@@ -338,16 +388,44 @@ mod tests {
         buf[4..8].copy_from_slice(&2u32.to_le_bytes());
         buf[8..12].copy_from_slice(&1u32.to_le_bytes());
 
-        push_entry(&mut buf, 128, 0x1a, 500, 0, r"C:\Work\Spec.docx", 4);
-        push_entry(&mut buf, 128, 0x2b, 900, -1, r"C:\Code\main.rs", 4);
+        push_entry(
+            &mut buf,
+            128,
+            4,
+            &DestListEntry {
+                entry_id: 0x1a,
+                access_score: 3.5,
+                access_count: 12,
+                last_access_ft: 500,
+                pin_status: 0,
+                path: r"C:\Work\Spec.docx".to_owned(),
+            },
+        );
+        push_entry(
+            &mut buf,
+            128,
+            4,
+            &DestListEntry {
+                entry_id: 0x2b,
+                access_score: 1.0,
+                access_count: 2,
+                last_access_ft: 900,
+                pin_status: -1,
+                path: r"C:\Code\main.rs".to_owned(),
+            },
+        );
 
         let entries = parse_dest_list(&buf).unwrap();
         assert_eq!(entries.len(), 2);
         assert!(entries[0].is_pinned());
         assert_eq!(entries[0].entry_id, 0x1a);
+        assert_eq!(entries[0].access_score, 3.5);
+        assert_eq!(entries[0].access_count, 12);
         assert_eq!(entries[0].path, r"C:\Work\Spec.docx");
         assert!(!entries[1].is_pinned());
         assert_eq!(entries[1].entry_id, 0x2b);
+        assert_eq!(entries[1].access_score, 1.0);
+        assert_eq!(entries[1].access_count, 2);
         assert_eq!(entries[1].path, r"C:\Code\main.rs");
     }
 
@@ -357,12 +435,68 @@ mod tests {
         buf[0..4].copy_from_slice(&1u32.to_le_bytes());
         buf[4..8].copy_from_slice(&1u32.to_le_bytes());
 
-        push_entry(&mut buf, 112, 7, 42, -1, r"D:\Notes.txt", 0);
+        push_entry(
+            &mut buf,
+            112,
+            0,
+            &DestListEntry {
+                entry_id: 7,
+                access_score: 4.25,
+                access_count: 0,
+                last_access_ft: 42,
+                pin_status: -1,
+                path: r"D:\Notes.txt".to_owned(),
+            },
+        );
 
         let entries = parse_dest_list(&buf).unwrap();
         assert_eq!(entries.len(), 1);
         assert_eq!(entries[0].entry_id, 7);
+        assert_eq!(entries[0].access_score, 4.25);
+        assert_eq!(entries[0].access_count, 0);
         assert_eq!(entries[0].path, r"D:\Notes.txt");
+    }
+
+    #[test]
+    fn frequent_orders_by_frequency_before_recent_cutoff() {
+        let mut entries = Vec::new();
+        // 12 one-off recent entries with newer timestamps (1000..1011).
+        for i in 0..12u64 {
+            entries.push(DestListEntry {
+                entry_id: i,
+                access_score: 1.0,
+                access_count: 1,
+                last_access_ft: 1000 + i,
+                pin_status: -1,
+                path: format!(r"C:\Recent\file_{i}.txt"),
+            });
+        }
+        // Older entry with much higher usage frequency.
+        entries.push(DestListEntry {
+            entry_id: 99,
+            access_score: 15.0,
+            access_count: 20,
+            last_access_ft: 100,
+            pin_status: -1,
+            path: r"C:\Work\daily.txt".to_owned(),
+        });
+        // Pinned entry must be excluded from unpinned lists.
+        entries.push(DestListEntry {
+            entry_id: 100,
+            access_score: 99.0,
+            access_count: 99,
+            last_access_ft: 2000,
+            pin_status: 0,
+            path: r"C:\Work\pinned.txt".to_owned(),
+        });
+
+        let frequent = order_unpinned_entries(&entries, JumpListCategoryKind::Frequent);
+        assert_eq!(frequent[0].entry_id, 99);
+        assert!(frequent.iter().all(|e| e.entry_id != 100));
+
+        let recent = order_unpinned_entries(&entries, JumpListCategoryKind::Recent);
+        assert_eq!(recent[0].entry_id, 11);
+        assert_eq!(recent.last().unwrap().entry_id, 99);
     }
 
     #[test]
