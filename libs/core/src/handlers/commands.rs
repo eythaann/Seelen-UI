@@ -566,6 +566,29 @@ slu_commands_declaration! {
         @webview()
         @fallible()
         weg_import_pinned_taskbar_items() -> usize,
+    GetAppJumpList =
+        @fallible()
+        get_app_jump_list(
+        #[cfg_attr(feature = "gen-binds", ts(optional = nullable))]
+        path: Option<std::path::PathBuf>,
+        #[cfg_attr(feature = "gen-binds", ts(optional = nullable))]
+        umid: Option<String>
+    ) -> AppJumpList,
+    LaunchJumpListEntry =
+        @webview()
+        @fallible()
+        launch_jump_list_entry(
+            entry: JumpListEntry,
+            #[cfg_attr(feature = "gen-binds", ts(optional = nullable))]
+            app_path: Option<std::path::PathBuf>,
+            #[cfg_attr(feature = "gen-binds", ts(optional = nullable))]
+            app_args: Option<RelaunchArguments>,
+            #[cfg_attr(feature = "gen-binds", ts(optional = nullable))]
+            app_umid: Option<String>
+        ),
+    RemoveJumpListEntry =
+        @fallible()
+        remove_jump_list_entry(entry: JumpListEntry) -> bool,
 
     // Windows Manager
     WmGetRenderTree = wm_get_render_tree() -> TwmGlobalRuntimeTree,
