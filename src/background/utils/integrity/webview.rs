@@ -62,36 +62,46 @@ fn open_webview2_download() -> Result<()> {
     crate::platform::shell::open(url)
 }
 
-/// Try creating a webview window, tauri for some reason could panic stopping the setup hook and for some reason
-/// the panic hook is not catching this so this implementation is a workaround for that.
+/// Creating the first WebView2 environment can take longer on a cold profile.
 pub async fn check_for_webview_optimal_state() -> bool {
+    const STARTUP_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(60);
     log::info!("Testing webview optimal state...");
 
     let (tx, rx) = tokio::sync::oneshot::channel();
-
-    std::thread::spawn(|| {
-        let label = base64::engine::general_purpose::URL_SAFE_NO_PAD.encode("@seelen/integrity");
-        let window = tauri::WebviewWindowBuilder::new(
-            get_app_handle(),
-            &label,
-            tauri::WebviewUrl::App("vanilla/integrity/index.html".into()),
-        )
-        .visible(false)
-        .build()?;
-        crate::widgets::webview::native_window(&window)?; // build could not fail so we check for the handle.
-        window.destroy()?; // close the fake window
-        let _ = tx.send(());
-        Result::Ok(())
+    std::thread::spawn(move || {
+        let _ = tx.send(create_probe_window().map_err(|error| error.to_string()));
     });
 
-    tokio::select! {
-        _ = rx => {
+    match tokio::time::timeout(STARTUP_TIMEOUT, rx).await {
+        Ok(Ok(Ok(()))) => {
             log::info!("Webview optimal state confirmed.");
             true
         }
-        _ = tokio::time::sleep(std::time::Duration::from_secs(3)) => {
-            log::error!("Webview optimal state check timed out.");
+        Ok(Ok(Err(error))) => {
+            log::error!("Webview startup probe failed: {error}");
+            false
+        }
+        Ok(Err(_)) => {
+            log::error!("Webview startup probe exited before reporting its result.");
+            false
+        }
+        Err(_) => {
+            log::error!("Webview startup probe timed out after {STARTUP_TIMEOUT:?}.");
             false
         }
     }
+}
+
+fn create_probe_window() -> Result<()> {
+    let label = base64::engine::general_purpose::URL_SAFE_NO_PAD.encode("@seelen/integrity");
+    let window = tauri::WebviewWindowBuilder::new(
+        get_app_handle(),
+        &label,
+        tauri::WebviewUrl::App("vanilla/integrity/index.html".into()),
+    )
+    .visible(false)
+    .build()?;
+    crate::widgets::webview::native_window(&window)?;
+    window.destroy()?;
+    Ok(())
 }

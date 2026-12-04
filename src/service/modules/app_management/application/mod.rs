@@ -18,8 +18,9 @@ use super::domain::AppManagementSystem;
 #[cfg(windows)]
 type Platform = windows::WindowsAppManagement;
 
-/// How long to wait for the app to establish its IPC connection after each launch attempt.
-const STARTUP_TIMEOUT: Duration = Duration::from_secs(2);
+/// Explorer launches the GUI asynchronously. On a cold start, Tauri setup (which opens
+/// the IPC listener) can take several seconds even when the launch succeeded.
+const STARTUP_TIMEOUT: Duration = Duration::from_secs(30);
 
 /// How long to wait for the app to restore its IPC pipe after a system resume.
 /// Tauri's async runtime can take several seconds to fully re-initialize.
@@ -49,9 +50,12 @@ impl AppManager {
         }
     }
 
-    /// will start the app on the interactive session
-    pub fn launch_app(&self) -> Result<()> {
-        self.platform.launch_app()
+    /// Returns whether the shell accepted the launch request.
+    pub fn request_app_launch(&self) -> bool {
+        self.platform
+            .launch_app()
+            .inspect_err(|err| log::error!("Failed to request Seelen UI launch: {err:?}"))
+            .is_ok()
     }
 
     pub fn kill_app_instances(&self) -> Result<()> {
@@ -80,7 +84,6 @@ impl AppManager {
 
     fn monitoring_loop(&self, app_just_launched: bool) {
         let mut crash_count = 0u32;
-        let mut app_was_connected = true;
         // Absolute deadline until which IPC failures are ignored (startup / resume grace).
         let mut grace_until: Option<Instant> =
             app_just_launched.then(|| Instant::now() + STARTUP_TIMEOUT);
@@ -105,7 +108,6 @@ impl AppManager {
                 // grace window so the app has time to restore its IPC pipe.
                 was_suspended = false;
                 crash_count = 0;
-                app_was_connected = true;
                 grace_until = Some(Instant::now() + RESUME_GRACE);
                 log::info!(
                     "Resumed from sleep — crash counter reset, granting {}s grace window.",
@@ -116,27 +118,22 @@ impl AppManager {
 
             // ── Normal health check ───────────────────────────────────────────────────
 
-            if AppIpc::can_stablish_connection() {
-                if !app_was_connected {
-                    log::info!("Seelen UI reconnected successfully, resetting crash counter.");
+            let connected = AppIpc::can_stablish_connection();
+            let was_waiting = grace_until.is_some();
+            match ConnectionStatus::observe(connected, &mut grace_until, Instant::now()) {
+                ConnectionStatus::Connected => {
+                    if was_waiting || crash_count > 0 {
+                        log::info!("Seelen UI IPC connected.");
+                    }
                     crash_count = 0;
-                    grace_until = None;
+                    continue;
                 }
-                app_was_connected = true;
-                continue;
-            }
-
-            // ── App is not reachable via IPC ──────────────────────────────────────────
-
-            // If we are still within a grace window (post-launch or post-resume), do not
-            // count the absence as a failure yet.
-            if matches!(grace_until, Some(deadline) if Instant::now() < deadline) {
-                continue;
+                ConnectionStatus::Waiting => continue,
+                ConnectionStatus::Missing => {}
             }
 
             // Failure: either the app was connected and just disappeared (runtime crash),
             // or a grace window expired without the app establishing IPC.
-            app_was_connected = false;
             crash_count += 1;
             log::warn!("Seelen UI is not running (failure #{crash_count}/{MAX_CRASHES}).");
 
@@ -151,11 +148,70 @@ impl AppManager {
             let backoff = Duration::from_millis(500 * crash_count as u64);
             log::info!("Restarting Seelen UI in {}ms…", backoff.as_millis());
             std::thread::sleep(backoff);
-            log_error!(self.launch_app());
-            grace_until = Some(Instant::now() + STARTUP_TIMEOUT);
+            grace_until = self
+                .request_app_launch()
+                .then(|| Instant::now() + STARTUP_TIMEOUT);
         }
 
         log::error!("Seelen UI monitoring stopped after repeated failures.");
         exit(1);
+    }
+}
+
+#[derive(Debug, PartialEq, Eq)]
+enum ConnectionStatus {
+    Connected,
+    Waiting,
+    Missing,
+}
+
+impl ConnectionStatus {
+    fn observe(connected: bool, grace_until: &mut Option<Instant>, now: Instant) -> Self {
+        if connected {
+            *grace_until = None;
+            Self::Connected
+        } else if grace_until.is_some_and(|deadline| now < deadline) {
+            Self::Waiting
+        } else {
+            Self::Missing
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn slow_cold_start_connects_and_subsequent_disconnect_is_immediate() {
+        let start = Instant::now();
+        let ready = start + Duration::from_secs(10);
+        let mut deadline = Some(start + STARTUP_TIMEOUT);
+        assert_eq!(
+            ConnectionStatus::observe(false, &mut deadline, ready),
+            ConnectionStatus::Waiting
+        );
+        assert_eq!(
+            ConnectionStatus::observe(true, &mut deadline, ready),
+            ConnectionStatus::Connected
+        );
+        assert_eq!(
+            ConnectionStatus::observe(false, &mut deadline, ready + Duration::from_secs(1)),
+            ConnectionStatus::Missing
+        );
+    }
+
+    #[test]
+    fn missing_ipc_is_reported_at_deadline_or_without_a_launch_request() {
+        let now = Instant::now();
+        let mut deadline = Some(now);
+        assert_eq!(
+            ConnectionStatus::observe(false, &mut deadline, now),
+            ConnectionStatus::Missing
+        );
+        assert_eq!(
+            ConnectionStatus::observe(false, &mut None, now),
+            ConnectionStatus::Missing
+        );
     }
 }
