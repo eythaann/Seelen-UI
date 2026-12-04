@@ -20,7 +20,11 @@ impl PowerState {
 
     pub(super) fn awake_generation(&self) -> Option<u64> {
         let n = self.0.load(Ordering::SeqCst);
-        (n % 2 == 0).then_some(n)
+        (n & 1 == 0).then_some(n)
+    }
+
+    pub(super) fn still_awake(&self, before_probe: u64) -> bool {
+        self.awake_generation() == Some(before_probe)
     }
 }
 
@@ -33,9 +37,8 @@ mod tests {
         let power = PowerState::default();
         let initial = power.awake_generation().unwrap();
         power.suspend();
+        assert!(!power.still_awake(initial));
         assert_eq!(power.awake_generation(), None);
-        power.resume();
-        assert_ne!(power.awake_generation(), Some(initial));
     }
 
     #[test]
@@ -45,7 +48,7 @@ mod tests {
         power.suspend();
         power.resume();
         let after_probe = power.awake_generation().unwrap();
-        assert_ne!(before_probe, after_probe);
-        assert_eq!(power.awake_generation(), Some(after_probe));
+        assert!(!power.still_awake(before_probe));
+        assert!(power.still_awake(after_probe));
     }
 }

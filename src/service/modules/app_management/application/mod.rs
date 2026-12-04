@@ -58,12 +58,12 @@ impl AppManager {
     }
 
     pub fn on_system_suspend(&self) {
-        log::info!("System suspending â€” pausing app health checks.");
+        log::info!("System suspending — pausing app health checks.");
         self.power.suspend();
     }
 
     pub fn on_system_resume(&self) {
-        log::info!("System resuming â€” will restore app health checks after grace window.");
+        log::info!("System resuming — will restore app health checks after grace window.");
         self.power.resume();
     }
 
@@ -91,7 +91,7 @@ impl AppManager {
                 return;
             }
 
-            // â”€â”€ Suspend / resume handling â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+            // ── Suspend / resume handling ─────────────────────────────────────────────
 
             let Some(awake) = self.power.awake_generation() else {
                 continue;
@@ -105,13 +105,13 @@ impl AppManager {
                 app_was_connected = true;
                 grace_until = Some(Instant::now() + RESUME_GRACE);
                 log::info!(
-                    "Resumed from sleep â€” crash counter reset, granting {}s grace window.",
+                    "Resumed from sleep — crash counter reset, granting {}s grace window.",
                     RESUME_GRACE.as_secs()
                 );
                 continue;
             }
 
-            // â”€â”€ Normal health check â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+            // ── Normal health check ───────────────────────────────────────────────────
 
             if AppIpc::can_stablish_connection() {
                 if !app_was_connected {
@@ -123,7 +123,7 @@ impl AppManager {
                 continue;
             }
 
-            // â”€â”€ App is not reachable via IPC â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+            // ── App is not reachable via IPC ──────────────────────────────────────────
 
             // If we are still within a grace window (post-launch or post-resume), do not
             // count the absence as a failure yet.
@@ -133,11 +133,11 @@ impl AppManager {
 
             // Failure: either the app was connected and just disappeared (runtime crash),
             // or a grace window expired without the app establishing IPC.
-            app_was_connected = false;
             // IPC can time out after the suspend callback has already run.
-            if self.power.awake_generation() != Some(awake) {
+            if !self.power.still_awake(awake) {
                 continue;
             }
+            app_was_connected = false;
             crash_count += 1;
             log::warn!("Seelen UI is not running (failure #{crash_count}/{MAX_CRASHES}).");
 
@@ -148,11 +148,11 @@ impl AppManager {
 
             log_error!(self.kill_app_instances());
 
-            // Linear back-off: 500 ms, 1000 ms, 1500 ms, â€¦
+            // Linear back-off: 500 ms, 1000 ms, 1500 ms, …
             let backoff = Duration::from_millis(500 * crash_count as u64);
-            log::info!("Restarting Seelen UI in {}msâ€¦", backoff.as_millis());
+            log::info!("Restarting Seelen UI in {}ms…", backoff.as_millis());
             std::thread::sleep(backoff);
-            if self.power.awake_generation() != Some(awake) {
+            if !self.power.still_awake(awake) {
                 continue;
             }
             log_error!(self.launch_app());
