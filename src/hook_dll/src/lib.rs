@@ -7,8 +7,8 @@ use windows::Win32::{
     System::DataExchange::COPYDATASTRUCT,
     UI::{
         Shell::{
-            NIF_GUID, NIF_ICON, NIF_MESSAGE, NIF_STATE, NIF_TIP, NIM_ADD, NIM_DELETE, NIM_MODIFY,
-            NIM_SETVERSION, NIS_HIDDEN, NIS_SHAREDICON, NOTIFY_ICON_DATA_FLAGS,
+            NIF_GUID, NIF_ICON, NIF_INFO, NIF_MESSAGE, NIF_STATE, NIF_TIP, NIM_ADD, NIM_DELETE,
+            NIM_MODIFY, NIM_SETVERSION, NIS_HIDDEN, NIS_SHAREDICON, NOTIFY_ICON_DATA_FLAGS,
             NOTIFY_ICON_INFOTIP_FLAGS, NOTIFY_ICON_MESSAGE, NOTIFY_ICON_STATE, NOTIFYICONDATAW_0,
             SHLockShared, SHUnlockShared,
         },
@@ -117,6 +117,16 @@ impl NotifyIconData {
         (version > 0 && version <= 4).then_some(version)
     }
 
+    /// `uVersion` carried on `NIM_MODIFY`: valid only when `NIF_INFO` is unset (otherwise the
+    /// union holds `uTimeout`) and set to a known shell protocol version (3 or 4).
+    fn protocol_version(&self) -> Option<u32> {
+        if self.flags.contains(NIF_INFO) {
+            return None;
+        }
+        let version = unsafe { self.anonymous.uVersion };
+        matches!(version, 3 | 4).then_some(version)
+    }
+
     /// Only the state bits included in the mask are applied.
     fn state_bit(&self, bit: NOTIFY_ICON_STATE) -> Option<bool> {
         (self.flags.contains(NIF_STATE) && self.state_mask.contains(bit))
@@ -133,7 +143,7 @@ impl NotifyIconData {
             tooltip: self.tooltip(),
             icon_handle: self.icon_handle(),
             callback_message: self.callback_message(),
-            version: None,
+            version: self.protocol_version(),
             is_visible: self.state_bit(NIS_HIDDEN).map(|hidden| !hidden),
             shared_icon: self.state_bit(NIS_SHAREDICON),
         }
@@ -345,4 +355,36 @@ pub extern "system" fn DllMain(
     // No special initialization needed
     // The hook will be installed by the main process
     true
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn zeroed_notify_icon_data() -> NotifyIconData {
+        // SAFETY: `NotifyIconData` is a plain C-repr data struct with valid zero representation.
+        unsafe { std::mem::zeroed() }
+    }
+
+    #[test]
+    fn protocol_version_accepts_v3_and_v4_without_nif_info() {
+        let mut nid = zeroed_notify_icon_data();
+        assert_eq!(nid.protocol_version(), None);
+
+        nid.anonymous.uVersion = 4;
+        assert_eq!(nid.protocol_version(), Some(4));
+        assert_eq!(nid.modify_patch().version, Some(4));
+
+        nid.anonymous.uVersion = 3;
+        assert_eq!(nid.protocol_version(), Some(3));
+
+        nid.anonymous.uVersion = 2;
+        assert_eq!(nid.protocol_version(), None);
+
+        // When `NIF_INFO` is set, the union holds `uTimeout`, not `uVersion`.
+        nid.anonymous.uVersion = 4;
+        nid.flags = NIF_INFO;
+        assert_eq!(nid.protocol_version(), None);
+        assert_eq!(nid.modify_patch().version, None);
+    }
 }

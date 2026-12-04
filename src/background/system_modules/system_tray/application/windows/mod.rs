@@ -3,8 +3,8 @@ mod tray_icon;
 mod util;
 
 use std::{
-    collections::HashMap,
-    path::PathBuf,
+    collections::{HashMap, hash_map::Entry},
+    path::{Path, PathBuf},
     sync::{Arc, OnceLock},
 };
 
@@ -43,6 +43,7 @@ impl SystemTraySystem for WindowsSystemTray {
                 icons: SyncHashMap::new(),
                 owners: SyncHashMap::new(),
                 images: SyncHashMap::new(),
+                icon_versions: SyncHashMap::new(),
                 on_event: OnceLock::new(),
             }),
             _loader: None,
@@ -54,6 +55,7 @@ impl SystemTraySystem for WindowsSystemTray {
         F: Fn(SystemTrayEvent) + Send + Sync + 'static,
     {
         let _ = self.state.on_event.set(Box::new(on_event));
+        self.state.init_version_cache();
 
         // Explorer drops the icons of dead windows without notifying the
         // hook, so react to the owner window being destroyed instead.
@@ -131,6 +133,9 @@ pub(super) struct TrayState {
     /// Apps like Task Manager switch between a few hidden icons on every update, so
     /// each `HICON` is converted and written only once.
     images: SyncHashMap<String, HashMap<isize, SavedIconImage>>,
+    /// Last known shell protocol version (3 or 4) per `(executable_path, uid)` so icons
+    /// discovered mid-session via `NIM_MODIFY` keep their click/menu protocol across restarts.
+    icon_versions: SyncHashMap<String, u32>,
     on_event: OnceLock<EventCallback>,
 }
 
@@ -185,6 +190,44 @@ fn read_registry_notify_icon(settings: &RegKey, key: &str) -> Result<RegistryNot
             .get_value::<u32, _>("IsPromoted")
             .is_ok_and(|v| v != 0),
     })
+}
+
+/// Seeds missing protocol versions from per-icon `SluVersion` entries stored under
+/// `Control Panel\NotifyIconSettings` so running v3/v4 apps stay clickable after an upgrade.
+pub(super) fn seed_versions_from_registry(
+    versions: &mut HashMap<String, u32>,
+    key_for: impl Fn(&Path, Option<u32>) -> Option<String>,
+) -> bool {
+    let Ok(settings) =
+        RegKey::predef(HKEY_CURRENT_USER).open_subkey_with_flags(NOTIFY_ICON_SETTINGS, KEY_READ)
+    else {
+        return false;
+    };
+    let mut changed = false;
+    for key in settings.enum_keys().flatten() {
+        let Ok(regkey) = settings.open_subkey_with_flags(&key, KEY_READ) else {
+            continue;
+        };
+        let Ok(slu_version) = regkey.get_value::<u32, _>("SluVersion") else {
+            continue;
+        };
+        if !matches!(slu_version, 3 | 4) {
+            continue;
+        }
+        let Ok(path_with_guid) = regkey.get_value::<String, _>("ExecutablePath") else {
+            continue;
+        };
+        let exe_path = WindowsApi::resolve_guid_path(&path_with_guid)
+            .unwrap_or_else(|_| PathBuf::from(path_with_guid));
+        let uid = regkey.get_value::<u32, _>("UID").ok();
+        if let Some(cache_key) = key_for(&exe_path, uid)
+            && let Entry::Vacant(slot) = versions.entry(cache_key)
+        {
+            slot.insert(slu_version);
+            changed = true;
+        }
+    }
+    changed
 }
 
 /// Registry keys of the icons in the order they are displayed on the Win Taskbar and Win Tray Overflow.

@@ -1,7 +1,7 @@
 use std::{
-    collections::HashSet,
+    collections::{HashMap, HashSet},
     hash::{DefaultHasher, Hash, Hasher},
-    path::PathBuf,
+    path::{Path, PathBuf},
 };
 
 use seelen_core::system_state::{SysTrayIcon, SystrayIconAction, WindowHandle, WindowIdentity};
@@ -21,11 +21,15 @@ use windows::Win32::{
 use crate::{
     error::ResultLogExt,
     platform::window::Window,
-    system_modules::system_tray::application::windows::{TrayState, util::Util},
-    utils::constants::SEELEN_COMMON,
+    system_modules::system_tray::application::windows::{
+        TrayState, seed_versions_from_registry, util::Util,
+    },
+    utils::{atomic_write_file, constants::SEELEN_COMMON},
     windows_api::{WindowsApi, icon::convert_hicon_to_rgba_image},
 };
 use slu_ipc::messages::{IconEventData, TrayIconPatch, Win32TrayEvent};
+
+const ICON_VERSIONS_FILE: &str = "tray_icon_versions.json";
 
 /// Events that can be emitted by `Systray`.
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -84,6 +88,41 @@ impl TrayState {
         }
         self.release_unused_images();
         true
+    }
+
+    pub(super) fn init_version_cache(&self) {
+        let path = version_cache_path();
+        let mut versions = load_icon_versions(&path);
+        let seeded = seed_versions_from_registry(&mut versions, version_cache_key);
+        let snapshot = if seeded { Some(versions.clone()) } else { None };
+        self.icon_versions.with_lock(|cached| *cached = versions);
+        if let Some(snapshot) = snapshot {
+            save_icon_versions(&path, &snapshot);
+        }
+    }
+
+    fn cached_version(&self, executable_path: &Path, uid: Option<u32>) -> Option<u32> {
+        let key = version_cache_key(executable_path, uid)?;
+        self.icon_versions.get(&key, |v| *v)
+    }
+
+    fn remember_version(&self, executable_path: &Path, uid: Option<u32>, version: u32) {
+        if !matches!(version, 3 | 4) {
+            return;
+        }
+        let Some(key) = version_cache_key(executable_path, uid) else {
+            return;
+        };
+        let snapshot = self.icon_versions.with_lock(|cached| {
+            if cached.get(&key) == Some(&version) {
+                return None;
+            }
+            cached.insert(key, version);
+            Some(cached.clone())
+        });
+        if let Some(snapshot) = snapshot {
+            save_icon_versions(&version_cache_path(), &snapshot);
+        }
     }
 
     /// Image of the icon handle, converted and written to disk only the first time
@@ -199,6 +238,10 @@ impl TrayState {
         mut icon: SysTrayIcon,
         patch: &TrayIconPatch,
     ) -> Option<SystrayEvent> {
+        if let Some(version) = patch.version {
+            self.remember_version(&icon.executable_path, patch.uid.or(icon.uid), version);
+        }
+
         let mut icon_data = patch.clone();
         // a cleared tooltip falls back to the app name, as on creation
         if icon_data.tooltip.as_ref().is_some_and(|t| t.is_empty()) {
@@ -206,6 +249,10 @@ impl TrayState {
                 .window_handle
                 .or(icon.window_handle.map(|w| w.handle));
             icon_data.tooltip = Some(app_name(window_handle).unwrap_or_default());
+        }
+        if icon.version.is_none() && icon_data.version.is_none() {
+            icon_data.version =
+                self.cached_version(&icon.executable_path, icon_data.uid.or(icon.uid));
         }
         let icon_data = &icon_data;
 
@@ -269,6 +316,13 @@ impl TrayState {
         let executable_path = window_program_path(icon_data).unwrap_or_default();
         log::trace!("Tray icon added: {session_id} ({executable_path:?})");
 
+        let version = icon_data
+            .version
+            .or_else(|| self.cached_version(&executable_path, icon_data.uid));
+        if let Some(live_version) = icon_data.version {
+            self.remember_version(&executable_path, icon_data.uid, live_version);
+        }
+
         let window_handle = icon_data.window_handle.map(|h| Window::from(h).id());
         let image = icon_data.icon_handle.and_then(|handle| {
             self.icon_image(&image_owner_key(window_handle, &session_id), handle)
@@ -294,7 +348,7 @@ impl TrayState {
             icon_path: image.as_ref().map(|image| image.path.clone()),
             is_glyph: image.is_some_and(|image| image.is_glyph),
             callback_message: icon_data.callback_message,
-            version: icon_data.version,
+            version,
             // an icon added without state is visible
             is_visible: icon_data.is_visible.unwrap_or(true),
             is_promoted: false,
@@ -526,5 +580,108 @@ fn session_identity(data: &IconEventData) -> Option<String> {
         (Some(guid), _, _) => Some(guid.to_string()),
         (None, Some(handle), Some(uid)) => Some(format!("{handle:x}_{uid}")),
         _ => None,
+    }
+}
+
+fn version_cache_path() -> PathBuf {
+    SEELEN_COMMON.app_cache_dir().join(ICON_VERSIONS_FILE)
+}
+
+fn version_cache_key(executable_path: &Path, uid: Option<u32>) -> Option<String> {
+    let exe = executable_path.to_string_lossy();
+    let normalized = exe.trim().to_ascii_lowercase();
+    if normalized.is_empty() {
+        return None;
+    }
+    Some(format!("{normalized}|{}", uid.unwrap_or(0)))
+}
+
+fn filter_icon_versions(versions: HashMap<String, u32>) -> HashMap<String, u32> {
+    versions
+        .into_iter()
+        .filter(|(k, v)| !k.trim().is_empty() && matches!(v, 3 | 4))
+        .collect()
+}
+
+fn load_icon_versions(path: &Path) -> HashMap<String, u32> {
+    let Ok(content) = std::fs::read_to_string(path) else {
+        return HashMap::new();
+    };
+    let Ok(parsed) = serde_json::from_str::<HashMap<String, u32>>(&content) else {
+        return HashMap::new();
+    };
+    filter_icon_versions(parsed)
+}
+
+fn save_icon_versions(path: &Path, snapshot: &HashMap<String, u32>) {
+    let Ok(bytes) = serde_json::to_vec(snapshot) else {
+        return;
+    };
+    atomic_write_file(path, &bytes).log_error();
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn version_cache_key_normalizes_case_and_rejects_empty() {
+        assert_eq!(version_cache_key(Path::new(""), Some(0)), None);
+        assert_eq!(version_cache_key(Path::new("   "), None), None);
+        assert_eq!(
+            version_cache_key(
+                Path::new(r"C:\Program Files\Tencent\Weixin\Weixin.exe"),
+                Some(0)
+            ),
+            Some(r"c:\program files\tencent\weixin\weixin.exe|0".to_string())
+        );
+        assert_eq!(
+            version_cache_key(
+                Path::new(r"c:\program files\tencent\weixin\weixin.exe"),
+                None
+            ),
+            Some(r"c:\program files\tencent\weixin\weixin.exe|0".to_string())
+        );
+        assert_eq!(
+            version_cache_key(Path::new(r"C:\Program Files\App\App.exe"), Some(3)),
+            Some(r"c:\program files\app\app.exe|3".to_string())
+        );
+    }
+
+    #[test]
+    fn filter_icon_versions_keeps_only_valid_protocol_versions() {
+        let filtered = filter_icon_versions(HashMap::from([
+            ("a.exe|0".to_string(), 4),
+            ("b.exe|1".to_string(), 3),
+            ("c.exe|0".to_string(), 0),
+            ("d.exe|0".to_string(), 9),
+            ("".to_string(), 4),
+        ]));
+        assert_eq!(
+            filtered,
+            HashMap::from([("a.exe|0".to_string(), 4), ("b.exe|1".to_string(), 3)])
+        );
+    }
+
+    #[test]
+    fn icon_versions_round_trip_through_disk() {
+        let dir = std::env::temp_dir().join(format!("slu_tray_ver_{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        let path = dir.join(ICON_VERSIONS_FILE);
+        let original = HashMap::from([
+            (
+                r"c:\program files\tencent\weixin\weixin.exe|0".to_string(),
+                4,
+            ),
+            (
+                r"c:\program files (x86)\nacc\nacccontrol.exe|0".to_string(),
+                3,
+            ),
+        ]);
+
+        save_icon_versions(&path, &original);
+        assert_eq!(load_icon_versions(&path), original);
+
+        let _ = std::fs::remove_dir_all(&dir);
     }
 }
