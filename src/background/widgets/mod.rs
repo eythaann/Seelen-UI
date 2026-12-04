@@ -1,10 +1,12 @@
 pub mod cli;
+mod creation_queue;
 pub mod loader;
 pub mod manager;
 pub mod permissions;
 pub mod popups;
 pub mod task_switcher;
 pub mod toolbar;
+mod trigger_queue;
 pub mod wallpaper_manager;
 pub mod webview;
 pub mod weg;
@@ -34,11 +36,12 @@ use crate::{
     resources::RESOURCES,
     state::FULL_STATE,
     utils::{atomic_write_file, constants::SEELEN_COMMON, lock_free::SyncHashMap},
-    widgets::{manager::WIDGET_MANAGER, webview::WidgetWebviewLabel},
+    widgets::{manager::WIDGET_MANAGER, trigger_queue::TriggerQueue, webview::WidgetWebviewLabel},
 };
 
-static PENDING_TRIGGERS: LazyLock<SyncHashMap<WidgetWebviewLabel, WidgetTriggerPayload>> =
-    LazyLock::new(SyncHashMap::new);
+static PENDING_TRIGGERS: LazyLock<
+    SyncHashMap<WidgetWebviewLabel, TriggerQueue<WidgetTriggerPayload>>,
+> = LazyLock::new(SyncHashMap::new);
 
 fn trigger_widget_inner(
     mut payload: WidgetTriggerPayload,
@@ -97,18 +100,48 @@ fn trigger_widget_inner(
         Some(_) => {}
     }
 
-    if !WIDGET_MANAGER.is_ready(&label) {
+    if !dispatch_trigger(&label, Some(payload))? {
         log::trace!("Trigger postponed, because widget instance is not ready: {label}");
-        PENDING_TRIGGERS.upsert(label.clone(), payload);
-
         WIDGET_MANAGER.deployments.get(&label.widget_id, |c| {
             c.start_webview(&label);
         });
-        return Ok(());
     }
-
-    get_app_handle().emit_to(label.raw, SeelenEvent::WidgetTriggered, &payload)?;
     Ok(())
+}
+
+fn dispatch_trigger(
+    label: &WidgetWebviewLabel,
+    incoming: Option<WidgetTriggerPayload>,
+) -> Result<bool> {
+    let (ready, mut next) = PENDING_TRIGGERS.with_lock(|queues| {
+        let ready = WIDGET_MANAGER.is_ready(label);
+        let queue = queues
+            .entry(label.clone())
+            .or_insert_with(TriggerQueue::new);
+        let first = queue.submit(ready, incoming);
+        if queue.is_idle() {
+            queues.remove(label);
+        }
+        (ready, first)
+    });
+    // Only the caller holding the next payload drains this label. Emit outside
+    // both registry and queue locks, including when a second caller adds work.
+    let mut result = Ok(());
+    while let Some(payload) = next {
+        let sent =
+            get_app_handle().emit_to(label.raw.clone(), SeelenEvent::WidgetTriggered, &payload);
+        result = result.and(sent);
+        next = PENDING_TRIGGERS.with_lock(|queues| {
+            let queue = queues.get_mut(label)?;
+            let next = queue.next();
+            if queue.is_idle() {
+                queues.remove(label);
+            }
+            next
+        });
+    }
+    result?;
+    Ok(ready)
 }
 
 /// Trigger a dialog from backend code (no owner webview; button events are emitted globally).
@@ -200,11 +233,9 @@ impl crate::tauri_handlers::Handlers {
         status: WidgetStatus,
     ) -> Result<()> {
         let label = WidgetWebviewLabel::try_from_raw(webview.label())?;
-        WIDGET_MANAGER.set_status(&label, status);
-
-        if let Some(pending) = PENDING_TRIGGERS.remove(&label) {
-            log::info!("Emitting pending trigger for {label}");
-            get_app_handle().emit_to(label.raw, SeelenEvent::WidgetTriggered, &pending)?;
+        let hwnd = webview::native_window(&webview)?.handle();
+        if WIDGET_MANAGER.set_status(&label, hwnd, status) {
+            dispatch_trigger(&label, None)?;
         }
         Ok(())
     }

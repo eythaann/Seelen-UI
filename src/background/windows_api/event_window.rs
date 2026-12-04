@@ -155,11 +155,15 @@ impl BgWindowProc {
         if !previous && is_interactive {
             // reload all pods webviews on session resume
             std::thread::spawn(move || {
+                let mut windows = Vec::new();
                 WIDGET_MANAGER.deployments.for_each(|(_, deployment)| {
                     deployment.pods.for_each(|(_, pod)| {
-                        pod.soft_restart();
+                        windows.extend(pod.prepare_reload());
                     });
                 });
+                for window in windows {
+                    window.reload().log_error();
+                }
             });
         }
     }
