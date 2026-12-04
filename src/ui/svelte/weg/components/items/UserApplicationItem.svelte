@@ -9,7 +9,14 @@
   import { getUserApplicationContextMenu, launchItem } from "../../appMenu.ts";
   import { hoverPreviewDelay, onHoverPreviewItemLeave, triggerPreviewWidget } from "../../previewWidget.ts";
   import { CssHandled } from "libs/ui/svelte/utils/animations.ts";
-  import { findBlinkingTrayIcon, getBadge, isTrayBlinkingForItem } from "../../state/badge.svelte.ts";
+  import {
+    findBlinkingTrayIcon,
+    getBadge,
+    isTrayBlinkingForItem,
+    resolveShortcutTarget,
+  } from "../../state/badge.svelte.ts";
+  import { trayIcons } from "../../state/getters.svelte.ts";
+  import { isShortcutPath } from "../../state/trayBlink.ts";
   import Icon from "libs/ui/svelte/components/Icon/Icon.svelte";
   import { onDestroy } from "svelte";
 
@@ -28,6 +35,12 @@
     settings?.showWindowTitle && windows.length ? windows[0]!.title : null,
   );
   const isFocused = $derived(windows.some((w) => w.id === focused.value?.id));
+  const blinkingTraySignature = $derived(
+    trayIcons.value
+      .filter((icon) => icon.isBlinking)
+      .map((icon) => icon.sessionId)
+      .join("|"),
+  );
   const isTrayBlinking = $derived(isTrayBlinkingForItem(item, windows));
   const isFlashing = $derived(
     isTrayBlinking || windows.some((w) => w.attention === WindowAttention.Flashing),
@@ -35,6 +48,12 @@
   const needsAttention = $derived(
     isFlashing || windows.some((w) => w.attention === WindowAttention.Highlighted),
   );
+
+  $effect(() => {
+    if (blinkingTraySignature && isShortcutPath(item.path)) {
+      void resolveShortcutTarget(item.path, true);
+    }
+  });
 
   let itemEl: HTMLDivElement | null = $state(null);
   let hoverTimer: ReturnType<typeof setTimeout> | undefined;
@@ -54,7 +73,7 @@
   }
   onDestroy(cancelHover);
 
-  function onClick() {
+  async function onClick() {
     cancelHover();
     if (windows.length > 1) {
       triggerPreviewWidget(itemEl!, windows);
@@ -63,7 +82,11 @@
 
     const win = windows[0];
     if (!win) {
-      const blinkingTray = findBlinkingTrayIcon(item, windows);
+      let blinkingTray = findBlinkingTrayIcon(item, windows);
+      if (!blinkingTray && blinkingTraySignature && isShortcutPath(item.path)) {
+        const resolvedTarget = await resolveShortcutTarget(item.path, true);
+        blinkingTray = findBlinkingTrayIcon(item, windows, resolvedTarget);
+      }
       if (blinkingTray) {
         invoke(SeelenCommand.SendSystemTrayIconAction, {
           id: blinkingTray.sessionId,

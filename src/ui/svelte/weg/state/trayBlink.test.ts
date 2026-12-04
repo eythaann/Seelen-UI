@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { matchBlinkingTrayIcon } from "./trayBlink.ts";
+import { isShortcutPath, matchBlinkingTrayIcon } from "./trayBlink.ts";
 
 test("matchBlinkingTrayIcon matches by item path case-insensitively", () => {
   const icon = {
@@ -24,7 +24,16 @@ test("matchBlinkingTrayIcon matches by relaunch command or open window process p
   };
   assert.equal(
     matchBlinkingTrayIcon(
-      { path: "C:\\Users\\Alice\\Desktop\\WXWork.lnk", relaunch: { command: "c:\\apps\\wxwork\\wxwork.exe" } as any },
+      { path: "C:\\Users\\Alice\\Desktop\\WXWork.lnk", relaunch: null },
+      [],
+      [icon],
+      "c:\\apps\\wxwork\\wxwork.exe",
+    ),
+    icon,
+  );
+  assert.equal(
+    matchBlinkingTrayIcon(
+      { path: "C:\\Apps\\Launcher.exe", relaunch: { command: "c:\\apps\\wxwork\\wxwork.exe" } as any },
       [],
       [icon],
     ),
@@ -38,6 +47,13 @@ test("matchBlinkingTrayIcon matches by relaunch command or open window process p
     ),
     icon,
   );
+});
+
+test("isShortcutPath detects .lnk paths case-insensitively", () => {
+  assert.equal(isShortcutPath("C:\\Users\\Alice\\Desktop\\WeChat.lnk"), true);
+  assert.equal(isShortcutPath("  C:\\Users\\Alice\\Desktop\\WeChat.LNK  "), true);
+  assert.equal(isShortcutPath("C:\\Apps\\WeChat.exe"), false);
+  assert.equal(isShortcutPath(null), false);
 });
 
 test("matchBlinkingTrayIcon skips non-blinking icons and empty candidates", () => {

@@ -566,6 +566,7 @@ slu_commands_declaration! {
         @webview()
         @fallible()
         weg_import_pinned_taskbar_items() -> usize,
+    WegResolveShortcutTarget = weg_resolve_shortcut_target(path: std::path::PathBuf) -> Option<std::path::PathBuf>,
 
     // Windows Manager
     WmGetRenderTree = wm_get_render_tree() -> TwmGlobalRuntimeTree,

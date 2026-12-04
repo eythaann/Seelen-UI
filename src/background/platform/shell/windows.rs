@@ -1,9 +1,4 @@
-use std::{
-    ffi::OsStr,
-    path::{Path, PathBuf},
-};
-
-use seelen_core::system_state::{Relaunch, RelaunchArguments};
+use std::path::{Path, PathBuf};
 
 use crate::{
     error::Result,
@@ -47,12 +42,12 @@ pub fn file_display_name(path: &Path) -> Result<String> {
     WindowsApi::get_executable_display_name(path)
 }
 
-pub fn shortcut_relaunch(path: &Path) -> Option<Relaunch> {
+pub fn shortcut_target(path: &Path) -> Option<PathBuf> {
     if !is_lnk_path(path) {
         return None;
     }
-    let (target_path, arguments, working_dir) = WindowsApi::resolve_lnk_target(path).ok()?;
-    relaunch_from_shortcut_parts(target_path, &arguments, working_dir)
+    let (target_path, ..) = WindowsApi::resolve_lnk_target(path).ok()?;
+    non_empty_shortcut_target(target_path)
 }
 
 /// There is no API to open it, pressing the Windows key is the only reliable trick.
@@ -65,35 +60,8 @@ fn is_lnk_path(path: &Path) -> bool {
         .is_some_and(|ext| ext.eq_ignore_ascii_case("lnk"))
 }
 
-fn relaunch_from_shortcut_parts(
-    target_path: PathBuf,
-    arguments: &OsStr,
-    working_dir: PathBuf,
-) -> Option<Relaunch> {
-    if target_path.as_os_str().is_empty() {
-        return None;
-    }
-
-    let args = if arguments.is_empty() {
-        None
-    } else {
-        Some(RelaunchArguments::String(
-            arguments.to_string_lossy().to_string(),
-        ))
-    };
-
-    let working_dir = if !working_dir.as_os_str().is_empty() {
-        Some(working_dir)
-    } else {
-        target_path.parent().map(Path::to_path_buf)
-    };
-
-    Some(Relaunch {
-        command: target_path.to_string_lossy().to_string(),
-        args,
-        working_dir,
-        icon: None,
-    })
+fn non_empty_shortcut_target(target_path: PathBuf) -> Option<PathBuf> {
+    (!target_path.as_os_str().is_empty()).then_some(target_path)
 }
 
 #[cfg(test)]
@@ -109,35 +77,11 @@ mod tests {
     }
 
     #[test]
-    fn builds_relaunch_from_shortcut_parts() {
-        assert!(
-            relaunch_from_shortcut_parts(PathBuf::new(), OsStr::new(""), PathBuf::new()).is_none()
-        );
-
-        let relaunch = relaunch_from_shortcut_parts(
-            PathBuf::from(r"C:\Program Files\WeChat\WeChat.exe"),
-            OsStr::new("--minimized"),
-            PathBuf::new(),
-        )
-        .expect("non-empty target should produce relaunch");
-        assert_eq!(relaunch.command, r"C:\Program Files\WeChat\WeChat.exe");
-        assert!(matches!(
-            relaunch.args,
-            Some(RelaunchArguments::String(ref args)) if args == "--minimized"
-        ));
+    fn filters_empty_shortcut_targets() {
+        assert_eq!(non_empty_shortcut_target(PathBuf::new()), None);
         assert_eq!(
-            relaunch.working_dir,
-            Some(PathBuf::from(r"C:\Program Files\WeChat"))
+            non_empty_shortcut_target(PathBuf::from(r"C:\Program Files\WeChat\WeChat.exe")),
+            Some(PathBuf::from(r"C:\Program Files\WeChat\WeChat.exe"))
         );
-        assert_eq!(relaunch.icon, None);
-
-        let with_dir = relaunch_from_shortcut_parts(
-            PathBuf::from(r"C:\Apps\Tool.exe"),
-            OsStr::new(""),
-            PathBuf::from(r"D:\Work"),
-        )
-        .expect("non-empty target should produce relaunch");
-        assert!(with_dir.args.is_none());
-        assert_eq!(with_dir.working_dir, Some(PathBuf::from(r"D:\Work")));
     }
 }
