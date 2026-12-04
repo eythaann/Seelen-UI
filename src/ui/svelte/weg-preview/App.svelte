@@ -1,5 +1,6 @@
 <script lang="ts">
   import { invoke, SeelenCommand, Widget } from "@seelen-ui/lib";
+  import { listen } from "@tauri-apps/api/event";
   import type { Rect as PreviewRect } from "@seelen-ui/lib/types";
   import { Icon } from "libs/ui/svelte/components/Icon/index.ts";
   import { onMount } from "svelte";
@@ -134,9 +135,15 @@
         if (!widget.visible) release();
       }, HIDE_RELEASE_MS);
     });
+    const unlistenDismiss = listen("weg-preview::dismiss", () => {
+      if (widget.visible) {
+        widget.hide();
+      }
+    });
     return () => {
       observer.disconnect();
       unsubscribe();
+      unlistenDismiss.then((fn) => fn()).catch(() => {});
       release();
     };
   });

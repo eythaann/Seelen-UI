@@ -1,6 +1,9 @@
 import { invoke, SeelenCommand, Widget } from "@seelen-ui/lib";
+import { emit } from "@tauri-apps/api/event";
 import { Alignment, SeelenWegSide, TriggerSource, type UserAppWindow, type WidgetId } from "@seelen-ui/lib/types";
 import { settingsState } from "./state/settings.svelte.ts";
+
+export const PREVIEW_DISMISS_EVENT = "weg-preview::dismiss";
 
 /** Hover time on a dock item before its preview opens. */
 const HOVER_DWELL_MS = 350;
@@ -23,6 +26,13 @@ export function onHoverPreviewItemLeave(itemEl: HTMLElement): void {
   if (itemEl === hoverPreviewItem) {
     hoverPreviewLeftAt = performance.now();
   }
+}
+
+/** Dismisses any currently open window preview popup without spawning it if unloaded. */
+export function dismissPreviewWidget(): void {
+  hoverPreviewItem = null;
+  hoverPreviewLeftAt = -Infinity;
+  emit(PREVIEW_DISMISS_EVENT).catch(() => {});
 }
 
 export async function triggerPreviewWidget(
