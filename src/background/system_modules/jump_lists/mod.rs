@@ -3,7 +3,7 @@ mod domain;
 
 use std::path::PathBuf;
 
-use seelen_core::system_state::{AppJumpList, JumpListEntry};
+use seelen_core::system_state::{AppJumpList, JumpListEntry, RelaunchArguments};
 
 use crate::{
     error::Result,
@@ -21,10 +21,17 @@ impl crate::tauri_handlers::Handlers {
         webview: tauri::WebviewWindow,
         entry: JumpListEntry,
         app_path: Option<PathBuf>,
+        app_args: Option<RelaunchArguments>,
         app_umid: Option<String>,
     ) -> Result<()> {
         request_widget_permission(&webview, WidgetPerm::Run)?;
-        JumpListsManager::instance().launch_entry(&entry, app_path.as_deref(), app_umid.as_deref())
+        let app_args = app_args.map(|args| args.to_string());
+        JumpListsManager::instance().launch_entry(
+            &entry,
+            app_path.as_deref(),
+            app_args.as_deref(),
+            app_umid.as_deref(),
+        )
     }
 
     pub fn remove_jump_list_entry(entry: JumpListEntry) -> Result<bool> {

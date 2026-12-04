@@ -92,6 +92,7 @@ Widget.self.webview.listen(onAppMenuClick, async ({ payload }) => {
       invoke(SeelenCommand.LaunchJumpListEntry, {
         entry,
         appPath: item.relaunch?.command || item.path || null,
+        appArgs: item.relaunch?.args ?? null,
         appUmid: item.umid ?? null,
       });
     }

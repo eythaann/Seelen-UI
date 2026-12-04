@@ -582,6 +582,8 @@ slu_commands_declaration! {
             #[cfg_attr(feature = "gen-binds", ts(optional = nullable))]
             app_path: Option<std::path::PathBuf>,
             #[cfg_attr(feature = "gen-binds", ts(optional = nullable))]
+            app_args: Option<RelaunchArguments>,
+            #[cfg_attr(feature = "gen-binds", ts(optional = nullable))]
             app_umid: Option<String>
         ),
     RemoveJumpListEntry =

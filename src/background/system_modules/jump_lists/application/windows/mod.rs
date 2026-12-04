@@ -4,6 +4,7 @@ mod custom;
 
 use std::{
     collections::HashSet,
+    ffi::OsStr,
     hash::{DefaultHasher, Hash, Hasher},
     path::{Path, PathBuf},
 };
@@ -107,10 +108,11 @@ impl JumpListsSystem for WindowsJumpLists {
         &self,
         entry: &JumpListEntry,
         app_path: Option<&Path>,
+        app_args: Option<&str>,
         app_umid: Option<&str>,
     ) -> Result<()> {
-        let originating_exe = resolve_originating_exe(app_path, entry);
-        match plan_entry_launch(entry, originating_exe.as_deref(), app_umid) {
+        let originating_app = resolve_originating_app(app_path, app_args, entry);
+        match plan_entry_launch(entry, originating_app.as_ref(), app_umid) {
             LaunchPlan::IdList => launch_entry_id_list(entry),
             LaunchPlan::IdListOrOpen { target } => {
                 launch_entry_id_list(entry).or_else(|_| shell::open(&target))
@@ -193,6 +195,12 @@ enum LaunchPlan {
     ShellOpen {
         target: String,
     },
+}
+
+#[derive(Debug, PartialEq, Eq)]
+struct OriginatingApp {
+    exe: PathBuf,
+    args: Option<String>,
 }
 
 pub(super) fn read_stream_bytes(stream: &IStream) -> Result<Vec<u8>> {
@@ -322,34 +330,67 @@ fn activate_file_for_app(umid: &str, target: &str) -> Result<()> {
     })
 }
 
-fn resolve_originating_exe(app_path: Option<&Path>, entry: &JumpListEntry) -> Option<PathBuf> {
+fn resolve_originating_app(
+    app_path: Option<&Path>,
+    app_args: Option<&str>,
+    entry: &JumpListEntry,
+) -> Option<OriginatingApp> {
+    let explicit_args = non_empty_trimmed(app_args);
+
     if let Some(path) = app_path {
-        let candidate = if path
+        if path
             .extension()
             .is_some_and(|ext| ext.eq_ignore_ascii_case("lnk"))
         {
-            WindowsApi::resolve_lnk_target(path)
-                .ok()
-                .map(|(target, ..)| target)?
-        } else {
-            path.to_path_buf()
-        };
-        if is_launchable_win32_exe(&candidate) && candidate.is_file() {
-            return Some(candidate);
+            if let Ok((target, lnk_args, _)) = WindowsApi::resolve_lnk_target(path)
+                && let Some(app) =
+                    originating_app_from_lnk_parts(target, &lnk_args, explicit_args.as_deref())
+                && app.exe.is_file()
+            {
+                return Some(app);
+            }
+        } else if is_launchable_win32_exe(path) && path.is_file() {
+            return Some(OriginatingApp {
+                exe: path.to_path_buf(),
+                args: explicit_args,
+            });
         }
     }
 
     let source_path = Path::new(entry_source_app_id(entry));
     if is_launchable_win32_exe(source_path) && source_path.is_file() {
-        return Some(source_path.to_path_buf());
+        return Some(OriginatingApp {
+            exe: source_path.to_path_buf(),
+            args: explicit_args,
+        });
     }
 
     None
 }
 
+fn originating_app_from_lnk_parts(
+    target: PathBuf,
+    lnk_args: &OsStr,
+    explicit_args: Option<&str>,
+) -> Option<OriginatingApp> {
+    if !is_launchable_win32_exe(&target) {
+        return None;
+    }
+    let lnk_args_str = lnk_args.to_string_lossy();
+    let args = non_empty_trimmed(explicit_args).or_else(|| non_empty_trimmed(Some(&lnk_args_str)));
+    Some(OriginatingApp { exe: target, args })
+}
+
+fn non_empty_trimmed(value: Option<&str>) -> Option<String> {
+    value
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+        .map(str::to_owned)
+}
+
 fn plan_entry_launch(
     entry: &JumpListEntry,
-    originating_exe: Option<&Path>,
+    originating_app: Option<&OriginatingApp>,
     app_umid: Option<&str>,
 ) -> LaunchPlan {
     let Some(target) = entry
@@ -386,10 +427,10 @@ fn plan_entry_launch(
         };
     }
 
-    if let Some(exe) = originating_exe.filter(|path| is_launchable_win32_exe(path)) {
+    if let Some(app) = originating_app.filter(|app| is_launchable_win32_exe(&app.exe)) {
         return LaunchPlan::OriginatingExe {
-            program: exe.to_string_lossy().into_owned(),
-            args: quote_windows_arg(target),
+            program: app.exe.to_string_lossy().into_owned(),
+            args: build_originating_exe_args(app.args.as_deref(), target),
             working_dir,
         };
     }
@@ -410,6 +451,14 @@ fn plan_entry_launch(
 
     LaunchPlan::ShellOpen {
         target: target.to_owned(),
+    }
+}
+
+fn build_originating_exe_args(app_args: Option<&str>, target: &str) -> String {
+    let quoted_target = quote_windows_arg(target);
+    match non_empty_trimmed(app_args) {
+        Some(prefix) => format!("{prefix} {quoted_target}"),
+        None => quoted_target,
     }
 }
 
@@ -836,10 +885,13 @@ mod tests {
     fn plans_document_launch_with_originating_app_and_keeps_direct_tasks() {
         let mut doc = make_entry("d1", "notes.txt", r"C:\My Work\notes.txt");
         doc.working_dir = Some(r"C:\My Work".to_owned());
-        let editor = Path::new(r"C:\Program Files\Notepad++\notepad++.exe");
+        let editor = OriginatingApp {
+            exe: PathBuf::from(r"C:\Program Files\Notepad++\notepad++.exe"),
+            args: None,
+        };
 
         assert_eq!(
-            plan_entry_launch(&doc, Some(editor), None),
+            plan_entry_launch(&doc, Some(&editor), None),
             LaunchPlan::OriginatingExe {
                 program: r"C:\Program Files\Notepad++\notepad++.exe".to_owned(),
                 args: r#""C:\My Work\notes.txt""#.to_owned(),
@@ -847,10 +899,23 @@ mod tests {
             }
         );
 
+        let chrome_profile = OriginatingApp {
+            exe: PathBuf::from(r"C:\Program Files\Google\Chrome\Application\chrome.exe"),
+            args: Some(r#"--profile-directory="Profile 2""#.to_owned()),
+        };
+        assert_eq!(
+            plan_entry_launch(&doc, Some(&chrome_profile), None),
+            LaunchPlan::OriginatingExe {
+                program: r"C:\Program Files\Google\Chrome\Application\chrome.exe".to_owned(),
+                args: r#"--profile-directory="Profile 2" "C:\My Work\notes.txt""#.to_owned(),
+                working_dir: Some(r"C:\My Work".to_owned()),
+            }
+        );
+
         let mut task = make_entry("t1", "New Window", r"C:\Apps\Code.exe");
         task.arguments = Some("--new-window".to_owned());
         assert_eq!(
-            plan_entry_launch(&task, Some(editor), None),
+            plan_entry_launch(&task, Some(&editor), None),
             LaunchPlan::DirectExecute {
                 program: r"C:\Apps\Code.exe".to_owned(),
                 args: Some("--new-window".to_owned()),
@@ -858,11 +923,14 @@ mod tests {
             }
         );
 
-        let packaged_exe = Path::new(r"C:\Program Files\WindowsApps\Notepad\Notepad.exe");
+        let packaged_app = OriginatingApp {
+            exe: PathBuf::from(r"C:\Program Files\WindowsApps\Notepad\Notepad.exe"),
+            args: None,
+        };
         assert_eq!(
             plan_entry_launch(
                 &doc,
-                Some(packaged_exe),
+                Some(&packaged_app),
                 Some("Microsoft.WindowsNotepad_8wekyb3d8bbwe!App")
             ),
             LaunchPlan::OriginatingAppUmid {
@@ -878,12 +946,41 @@ mod tests {
             }
         );
 
+        let explorer = OriginatingApp {
+            exe: PathBuf::from(r"C:\Windows\explorer.exe"),
+            args: None,
+        };
         let ns = make_entry("ns1", "Home", "::{f874310e-b6b7-47dc-bc84-b9e6b38f5903}");
         assert_eq!(
-            plan_entry_launch(&ns, Some(Path::new(r"C:\Windows\explorer.exe")), None),
+            plan_entry_launch(&ns, Some(&explorer), None),
             LaunchPlan::IdListOrOpen {
                 target: "::{f874310e-b6b7-47dc-bc84-b9e6b38f5903}".to_owned(),
             }
+        );
+    }
+
+    #[test]
+    fn preserves_shortcut_arguments_when_resolving_lnk() {
+        let from_lnk = originating_app_from_lnk_parts(
+            PathBuf::from(r"C:\Program Files\Google\Chrome\Application\chrome.exe"),
+            OsStr::new(r#"--profile-directory="Work""#),
+            None,
+        );
+        assert_eq!(
+            from_lnk,
+            Some(OriginatingApp {
+                exe: PathBuf::from(r"C:\Program Files\Google\Chrome\Application\chrome.exe"),
+                args: Some(r#"--profile-directory="Work""#.to_owned()),
+            })
+        );
+
+        assert_eq!(
+            originating_app_from_lnk_parts(
+                PathBuf::from(r"C:\Program Files\WindowsApps\App\app.exe"),
+                OsStr::new("--flag"),
+                None,
+            ),
+            None
         );
     }
 

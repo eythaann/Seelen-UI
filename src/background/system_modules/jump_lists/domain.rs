@@ -14,6 +14,7 @@ pub trait JumpListsSystem: Sized + Send + Sync {
         &self,
         entry: &JumpListEntry,
         app_path: Option<&Path>,
+        app_args: Option<&str>,
         app_umid: Option<&str>,
     ) -> Result<()>;
 
