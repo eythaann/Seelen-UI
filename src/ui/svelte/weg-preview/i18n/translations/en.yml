@@ -2,3 +2,9 @@ preview:
   close_window: Close window
   loading: Opening preview…
   unavailable: Preview unavailable · click to open window
+
+media:
+  previous: Previous track
+  play: Play
+  pause: Pause
+  next: Next track

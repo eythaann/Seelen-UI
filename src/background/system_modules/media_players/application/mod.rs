@@ -70,6 +70,9 @@ impl MediaPlayersManager {
                 if let Some(playing) = manager.platform.is_playing(&id).ok_logged() {
                     manager.update_player(&id, |player| player.playing = playing);
                 }
+                if let Some(controls) = manager.platform.available_controls(&id).ok_logged() {
+                    manager.update_player(&id, |player| player.available_controls = controls);
+                }
                 manager.update_recommended_player();
             }
             MediaPlayersSysEvent::TimelineChanged { id } => {

@@ -19,6 +19,11 @@ context_menu:
   reorder_disable: Lock taskbar
   reorder_enable: Unlock taskbar
 media:
+  open_controls: Open media controls
+  previous: Previous track
+  play: Play
+  pause: Pause
+  next: Next track
   label: Media Player
   not_playing: Nothing is playing
 show_desktop:
