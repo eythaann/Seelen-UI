@@ -13,11 +13,7 @@ use windows::Win32::{
     UI::WindowsAndMessaging::{IsWindow, IsWindowVisible},
 };
 
-use crate::{
-    error::{Result, ResultLogExt},
-    utils::lock_free::TracedMutex,
-    windows_api::WindowsApi,
-};
+use crate::{error::Result, utils::lock_free::TracedMutex, windows_api::WindowsApi};
 
 const CANCEL_TTL: Duration = Duration::from_secs(30);
 const MAX_CANCELLED: usize = 128;
@@ -105,13 +101,17 @@ impl LivePreviewManager {
         })
     }
 
+    /// Re-crops the surfaces of a source window after its rect changed. Failures here are expected
+    /// and transient (the source is closing or has no drawable area while resizing/minimizing):
+    /// the last surface is kept, and the next UI frame (`update`) reconciles or drops it.
     pub fn refresh_source(&self, source: WindowHandle) {
         let mut state = self.state.lock();
         for (owner, preview) in &mut state.owners {
             if let Some(thumbnail) = preview.thumbnails.get_mut(&source)
                 && is_visible(*owner)
+                && let Err(err) = thumbnail.refresh()
             {
-                thumbnail.refresh().log_error();
+                log::debug!("Live preview of {source:#x} not refreshed: {err}");
             }
         }
     }
