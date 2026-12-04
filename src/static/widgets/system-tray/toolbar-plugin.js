@@ -29,6 +29,7 @@ const items = trayIcons
 
     return Button({
       tooltip: icon.tooltip,
+      blinking: icon.isBlinking,
       onClick,
       onDoubleClick,
       onAuxClick,

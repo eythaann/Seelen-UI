@@ -98,4 +98,8 @@ impl crate::tauri_handlers::Handlers {
 
         Ok(count)
     }
+
+    pub fn weg_resolve_shortcut_target(path: PathBuf) -> Option<PathBuf> {
+        shell::shortcut_target(&path)
+    }
 }

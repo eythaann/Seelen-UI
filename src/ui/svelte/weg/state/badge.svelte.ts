@@ -1,8 +1,10 @@
 import type { AppOrFileWegItem } from "../types";
+import { invoke, SeelenCommand } from "@seelen-ui/lib";
 import { convertFileSrc } from "@tauri-apps/api/core";
-import { notifications } from "./getters.svelte";
-import { BadgeGlyph, type UserAppWindow } from "@seelen-ui/lib/types";
+import { notifications, trayIcons } from "./getters.svelte.ts";
+import { BadgeGlyph, type SysTrayIcon, type UserAppWindow } from "@seelen-ui/lib/types";
 import type { IconName } from "libs/ui/icons";
+import { isShortcutPath, matchBlinkingTrayIcon } from "./trayBlink.ts";
 
 function getGlyphIconName(glyph: BadgeGlyph) {
   switch (glyph) {
@@ -40,6 +42,57 @@ type Badge =
   | { type: "color"; color: string }
   | { type: "icon"; name: IconName }
   | { type: "image"; src: string };
+
+let shortcutTargets = $state<Record<string, string | null>>({});
+const inFlightShortcutLookups = new Map<string, Promise<string | null>>();
+
+function normalizeShortcutKey(path: string): string {
+  return path.trim().toLowerCase();
+}
+
+export function resolveShortcutTarget(path: string, forceRefresh = false): Promise<string | null> {
+  if (!isShortcutPath(path)) {
+    return Promise.resolve(null);
+  }
+  const key = normalizeShortcutKey(path);
+  if (!forceRefresh && key in shortcutTargets) {
+    return Promise.resolve(shortcutTargets[key] ?? null);
+  }
+  const existing = inFlightShortcutLookups.get(key);
+  if (existing) {
+    return existing;
+  }
+  const pending = invoke(SeelenCommand.WegResolveShortcutTarget, { path })
+    .then((target) => {
+      const resolved = target ?? null;
+      if (shortcutTargets[key] !== resolved) {
+        shortcutTargets = { ...shortcutTargets, [key]: resolved };
+      }
+      return resolved;
+    })
+    .catch(() => null)
+    .finally(() => {
+      if (inFlightShortcutLookups.get(key) === pending) {
+        inFlightShortcutLookups.delete(key);
+      }
+    });
+  inFlightShortcutLookups.set(key, pending);
+  return pending;
+}
+
+export function findBlinkingTrayIcon(
+  item: AppOrFileWegItem,
+  windows: UserAppWindow[],
+  resolvedTargetPath?: string | null,
+): SysTrayIcon | null {
+  const key = isShortcutPath(item.path) ? normalizeShortcutKey(item.path) : null;
+  const target = resolvedTargetPath !== undefined ? resolvedTargetPath : key ? shortcutTargets[key] : null;
+  return matchBlinkingTrayIcon(item, windows, trayIcons.value, target);
+}
+
+export function isTrayBlinkingForItem(item: AppOrFileWegItem, windows: UserAppWindow[]): boolean {
+  return findBlinkingTrayIcon(item, windows) !== null;
+}
 
 export function getBadge(item: AppOrFileWegItem, windows: UserAppWindow[]): Badge | null {
   const badgeValue = windows.find((w) => w.badgeValue)?.badgeValue;

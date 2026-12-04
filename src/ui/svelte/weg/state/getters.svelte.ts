@@ -16,6 +16,17 @@ subscribe(SeelenEvent.MediaSessions, players.setByPayload);
 export const notifications = lazyRune(() => invoke(SeelenCommand.GetNotifications));
 subscribe(SeelenEvent.Notifications, notifications.setByPayload);
 
+const _trayIcons = lazyRune(() => invoke(SeelenCommand.GetSystemTrayIcons));
+subscribe(SeelenEvent.SystemTrayChanged, _trayIcons.setByPayload);
+
+class TrayIconsState {
+  get value() {
+    return _trayIcons.value;
+  }
+}
+
+export const trayIcons = new TrayIconsState();
+
 export const mousePos = lazyRune(async () => {
   const [x, y] = await invoke(SeelenCommand.GetMousePosition);
   return { x, y };
@@ -57,6 +68,7 @@ await Promise.all([
   monitors.init(),
   players.init(),
   notifications.init(),
+  _trayIcons.init(),
   mousePos.init(),
   settings.init(),
   selfWinId.init(),

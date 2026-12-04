@@ -104,6 +104,11 @@ impl NotifyIconData {
             .then_some(self.icon_handle as isize)
     }
 
+    /// `NIF_ICON` with `hIcon == 0` (used by apps like WeChat/WeCom to blink their tray icon).
+    fn icon_cleared(&self) -> bool {
+        self.flags.contains(NIF_ICON) && self.icon_handle == 0
+    }
+
     /// `NIF_MESSAGE`
     fn callback_message(&self) -> Option<u32> {
         self.flags
@@ -132,6 +137,7 @@ impl NotifyIconData {
             guid,
             tooltip: self.tooltip(),
             icon_handle: self.icon_handle(),
+            icon_cleared: self.icon_cleared(),
             callback_message: self.callback_message(),
             version: None,
             is_visible: self.state_bit(NIS_HIDDEN).map(|hidden| !hidden),
@@ -161,6 +167,7 @@ impl From<NotifyIconData> for IconEventData {
             guid,
             tooltip: icon_data.tooltip().filter(|tooltip| !tooltip.is_empty()),
             icon_handle: icon_data.icon_handle(),
+            icon_cleared: icon_data.icon_cleared(),
             callback_message: icon_data.callback_message(),
             version: icon_data.version(),
             is_visible: icon_data.state_bit(NIS_HIDDEN).map(|hidden| !hidden),
@@ -345,4 +352,34 @@ pub extern "system" fn DllMain(
     // No special initialization needed
     // The hook will be installed by the main process
     true
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn zeroed_notify_icon_data() -> NotifyIconData {
+        // SAFETY: `NotifyIconData` is a plain C-repr data struct with valid zero representation.
+        unsafe { std::mem::zeroed() }
+    }
+
+    #[test]
+    fn icon_cleared_requires_nif_icon_with_null_handle() {
+        let mut nid = zeroed_notify_icon_data();
+        assert!(!nid.icon_cleared());
+        assert!(!nid.modify_patch().icon_cleared);
+
+        nid.flags = NIF_ICON;
+        nid.icon_handle = 0;
+        assert!(nid.icon_cleared());
+        let patch = nid.modify_patch();
+        assert!(patch.icon_cleared);
+        assert_eq!(patch.icon_handle, None);
+
+        nid.icon_handle = 0x1234;
+        assert!(!nid.icon_cleared());
+        let patch = nid.modify_patch();
+        assert!(!patch.icon_cleared);
+        assert_eq!(patch.icon_handle, Some(0x1234));
+    }
 }

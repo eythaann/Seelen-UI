@@ -11,6 +11,7 @@
     style,
     content,
     tooltip,
+    blinking,
     onClick,
     onDoubleClick,
     onAuxClick,
@@ -31,6 +32,7 @@
   data-tooltip-align-x="Center"
   data-tooltip-align-y={settingsState.popupAlignY}
   data-tooltip-origin-y={settingsState.tooltipY}
+  data-blinking={blinking || undefined}
   style={styleString}
   onclick={(e) => {
     // the second click of a double click is handled by `onDoubleClick`

@@ -47,6 +47,12 @@ pub fn file_display_name(path: &Path) -> Result<String> {
     imp::file_display_name(path)
 }
 
+/// Target path of a shortcut file (Windows: `.lnk`), or `None` if `path` is not a
+/// shortcut or has no file target (e.g. packaged apps or shell namespace links).
+pub fn shortcut_target(path: &Path) -> Option<PathBuf> {
+    imp::shortcut_target(path)
+}
+
 /// Opens the start menu of the OS shell.
 pub fn open_native_start_menu() -> Result<()> {
     imp::open_native_start_menu()

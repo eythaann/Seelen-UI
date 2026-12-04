@@ -170,6 +170,9 @@ pub struct IconEventData {
     pub guid: Option<uuid::Uuid>,
     pub tooltip: Option<String>,
     pub icon_handle: Option<isize>,
+    /// True when `NIF_ICON` was sent with `hIcon == 0` (apps like WeChat/WeCom blinking the tray icon).
+    #[serde(default)]
+    pub icon_cleared: bool,
     pub callback_message: Option<u32>,
     pub version: Option<u32>,
     /// `NIS_HIDDEN` inverted, `None` if the message doesn't change it.
@@ -187,6 +190,7 @@ impl From<TrayIconPatch> for IconEventData {
             guid: patch.guid,
             tooltip: patch.tooltip,
             icon_handle: patch.icon_handle,
+            icon_cleared: patch.icon_cleared,
             callback_message: patch.callback_message,
             version: patch.version,
             is_visible: patch.is_visible,
@@ -208,6 +212,9 @@ pub struct TrayIconPatch {
     pub tooltip: Option<String>,
     /// `NIF_ICON` with a non null `HICON`.
     pub icon_handle: Option<isize>,
+    /// True when `NIF_ICON` was sent with `hIcon == 0` (apps like WeChat/WeCom blinking the tray icon).
+    #[serde(default)]
+    pub icon_cleared: bool,
     /// `NIF_MESSAGE`
     pub callback_message: Option<u32>,
     /// Only set by `NIM_SETVERSION`.
@@ -226,6 +233,7 @@ impl From<IconEventData> for TrayIconPatch {
             guid: data.guid,
             tooltip: data.tooltip,
             icon_handle: data.icon_handle,
+            icon_cleared: data.icon_cleared,
             callback_message: data.callback_message,
             version: data.version,
             is_visible: data.is_visible,
@@ -316,6 +324,26 @@ mod tests {
         let json: serde_json::Value = serde_json::from_slice(&bytes)?;
         assert_eq!(json["SetWindowPosition"]["hwnd"], 7);
         assert_eq!(json["SetWindowPosition"]["flags"], 0);
+        Ok(())
+    }
+
+    #[test]
+    fn tray_icon_cleared_defaults_to_false_when_omitted() -> Result<()> {
+        let legacy_patch: TrayIconPatch = serde_json::from_str(r#"{"uid":1,"icon_handle":42}"#)?;
+        assert!(!legacy_patch.icon_cleared);
+        assert_eq!(legacy_patch.icon_handle, Some(42));
+
+        let legacy_event: IconEventData = serde_json::from_str(r#"{"uid":1,"icon_handle":null}"#)?;
+        assert!(!legacy_event.icon_cleared);
+
+        let cleared_patch = TrayIconPatch {
+            uid: Some(1),
+            icon_cleared: true,
+            ..Default::default()
+        };
+        let event = IconEventData::from(cleared_patch.clone());
+        assert!(event.icon_cleared);
+        assert_eq!(TrayIconPatch::from(event), cleared_patch);
         Ok(())
     }
 }
