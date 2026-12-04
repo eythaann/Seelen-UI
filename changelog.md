@@ -1,6 +1,13 @@
 # Changelog
 
-## [2.8.12-dev]
+## [2.8.13-dev]
+
+### fix
+
+- dock: plugin items drawn on a canvas (system tray arrow, keyboard layout) looking blurry with some dock sizes or
+  monitor scales.
+
+## [2.8.12]
 
 ### breaking changes
 

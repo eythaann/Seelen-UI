@@ -68,22 +68,28 @@ impl LivePreviewManager {
 
         let mut live = Vec::new();
         for target in targets {
-            if !valid_rect(&target.rect) || target.id.handle == owner {
+            if target.id.handle == owner {
                 continue;
             }
+            let layout = ThumbnailLayout {
+                destination: target.rect,
+                clip: target.clip,
+                opacity,
+            };
             let thumbnail = match entry.thumbnails.entry(target.id.handle) {
-                std::collections::hash_map::Entry::Occupied(slot) => slot.into_mut(),
+                std::collections::hash_map::Entry::Occupied(slot) => {
+                    let thumbnail = slot.into_mut();
+                    thumbnail.layout = layout;
+                    thumbnail
+                }
                 std::collections::hash_map::Entry::Vacant(slot) => {
-                    match LiveThumbnail::register(owner, target.id.handle) {
+                    match LiveThumbnail::register(owner, target.id.handle, layout) {
                         Ok(thumbnail) => slot.insert(thumbnail),
                         Err(_) => continue,
                     }
                 }
             };
-            if thumbnail
-                .update(&target.rect, target.clip.as_ref(), opacity)
-                .is_ok()
-            {
+            if thumbnail.refresh().is_ok() {
                 live.push(target.id);
             } else {
                 entry.thumbnails.remove(&target.id.handle);
@@ -93,6 +99,21 @@ impl LivePreviewManager {
             live,
             visible: true,
         })
+    }
+
+    /// Re-crops the surfaces of a source window after its rect changed. Failures here are expected
+    /// and transient (the source is closing or has no drawable area while resizing/minimizing):
+    /// the last surface is kept, and the next UI frame (`update`) reconciles or drops it.
+    pub fn refresh_source(&self, source: WindowHandle) {
+        let mut state = self.state.lock();
+        for (owner, preview) in &mut state.owners {
+            if let Some(thumbnail) = preview.thumbnails.get_mut(&source)
+                && is_visible(*owner)
+                && let Err(err) = thumbnail.refresh()
+            {
+                log::debug!("Live preview of {source:#x} not refreshed: {err}");
+            }
+        }
     }
 
     pub fn clear(&self, owner: WindowHandle, session: &str) {
@@ -157,39 +178,47 @@ impl PreviewOwner {
 struct LiveThumbnail {
     handle: isize,
     source: WindowHandle,
+    layout: ThumbnailLayout,
     last: Option<(Rect, Rect, u8)>,
 }
 impl LiveThumbnail {
-    fn register(owner: WindowHandle, source: WindowHandle) -> Result<Self> {
+    fn register(
+        owner: WindowHandle,
+        source: WindowHandle,
+        layout: ThumbnailLayout,
+    ) -> Result<Self> {
         let handle = unsafe { DwmRegisterThumbnail(HWND(owner as _), HWND(source as _))? };
         Ok(Self {
             handle,
             source,
+            layout,
             last: None,
         })
     }
-    fn update(&mut self, destination: &Rect, clip: Option<&Rect>, opacity: u8) -> Result<()> {
+    fn refresh(&mut self) -> Result<()> {
         if !unsafe { IsWindow(Some(HWND(self.source as _))) }.as_bool() {
             return Err("Preview source has closed".into());
         }
         let size = unsafe { DwmQueryThumbnailSourceSize(self.handle)? };
         let bounds = source_bounds(self.source, size.cx, size.cy);
-        let (source, destination) =
-            clipped_thumbnail(&bounds, destination, clip).ok_or("Empty preview surface")?;
-        let key = (source.clone(), destination.clone(), opacity);
+        let key = self
+            .layout
+            .resolve(&bounds)
+            .ok_or("Empty preview surface")?;
         if self.last.as_ref() == Some(&key) {
             return Ok(());
         }
+        let (source, destination, opacity) = &key;
         let properties = DWM_THUMBNAIL_PROPERTIES {
             dwFlags: DWM_TNP_RECTDESTINATION
                 | DWM_TNP_RECTSOURCE
                 | DWM_TNP_OPACITY
                 | DWM_TNP_VISIBLE
                 | DWM_TNP_SOURCECLIENTAREAONLY,
-            rcDestination: native_rect(&destination),
-            rcSource: native_rect(&source),
-            opacity,
-            fVisible: (opacity > 0).into(),
+            rcDestination: native_rect(destination),
+            rcSource: native_rect(source),
+            opacity: *opacity,
+            fVisible: (*opacity > 0).into(),
             fSourceClientAreaOnly: false.into(),
         };
         unsafe {
@@ -204,6 +233,21 @@ impl Drop for LiveThumbnail {
         unsafe {
             let _ = DwmUnregisterThumbnail(self.handle);
         }
+    }
+}
+
+/// Keep the full card geometry so a source resize can recalculate the visible crop.
+struct ThumbnailLayout {
+    destination: Rect,
+    clip: Option<Rect>,
+    opacity: u8,
+}
+
+impl ThumbnailLayout {
+    fn resolve(&self, bounds: &Rect) -> Option<(Rect, Rect, u8)> {
+        let (source, destination) =
+            clipped_thumbnail(bounds, &self.destination, self.clip.as_ref())?;
+        Some((source, destination, self.opacity))
     }
 }
 
@@ -425,15 +469,25 @@ mod tests {
             right: 210,
             bottom: 95,
         };
+        let layout = ThumbnailLayout {
+            destination: full,
+            clip: Some(clip.clone()),
+            opacity: 160,
+        };
+        let (portrait_crop, portrait_card, portrait_opacity) = layout.resolve(&portrait).unwrap();
+        let (landscape_crop, landscape_card, landscape_opacity) = layout.resolve(&bounds).unwrap();
+        assert_eq!((portrait_card, portrait_opacity), (clip.clone(), 160));
+        assert_eq!((landscape_card, landscape_opacity), (clip, 160));
         assert_eq!(
-            clipped_thumbnail(&portrait, &full, Some(&clip)).unwrap().0,
+            portrait_crop,
             Rect {
                 left: 0,
                 top: 50,
                 right: 400,
-                bottom: 150
+                bottom: 150,
             }
         );
+        assert_ne!(portrait_crop, landscape_crop);
     }
 
     #[test]

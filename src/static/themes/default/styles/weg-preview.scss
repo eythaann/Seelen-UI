@@ -5,6 +5,12 @@ $itemSize: 256px;
   padding: var(--spacing-xs);
   background-color: oklch(from var(--slu-std-bg-color) l c h / 0.8);
 
+  .weg-preview-media {
+    display: flex;
+    justify-content: center;
+    padding-top: var(--spacing-xs);
+  }
+
   .weg-item-preview-list {
     display: flex;
     overflow: auto;
