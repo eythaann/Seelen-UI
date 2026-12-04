@@ -519,6 +519,13 @@ pub enum Action {
 - Runtime logs can be read directly (no need to ask the user for them): `%LOCALAPPDATA%\com.seelen.seelen-ui\logs\Seelen
   UI.log` (service: `SLU Service.log` in the same folder; previous session in `*.log.bak`).
 
+## Commits on External Contributors' PRs
+
+When maintainers push changes to a PR opened by an external contributor (e.g. review fixes on their branch), each commit
+uses the message `chore(pr): revision N`, where `N` is the revision number on that PR (`revision 1` for the first,
+`revision 2` for the next, and so on). Merge commits (e.g. merging `master` into the PR branch) keep their default
+message.
+
 ## Documentation & Custom Resources
 
 User/developer-facing docs live under `documentation/`. Always check there before asking how something works:
