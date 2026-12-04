@@ -43,6 +43,8 @@ impl SystemTraySystem for WindowsSystemTray {
                 icons: SyncHashMap::new(),
                 owners: SyncHashMap::new(),
                 images: SyncHashMap::new(),
+                icon_versions: SyncHashMap::new(),
+                version_cache_path: OnceLock::new(),
                 on_event: OnceLock::new(),
             }),
             _loader: None,
@@ -54,6 +56,7 @@ impl SystemTraySystem for WindowsSystemTray {
         F: Fn(SystemTrayEvent) + Send + Sync + 'static,
     {
         let _ = self.state.on_event.set(Box::new(on_event));
+        self.state.init_version_cache();
 
         // Explorer drops the icons of dead windows without notifying the
         // hook, so react to the owner window being destroyed instead.
@@ -131,6 +134,11 @@ pub(super) struct TrayState {
     /// Apps like Task Manager switch between a few hidden icons on every update, so
     /// each `HICON` is converted and written only once.
     images: SyncHashMap<String, HashMap<isize, SavedIconImage>>,
+    /// Last known shell protocol version (3 or 4) per persistent icon key (GUID, or normalized
+    /// executable path + uid), recorded from live `NIM_SETVERSION` calls so icons rediscovered
+    /// mid-session via `NIM_MODIFY` after a Seelen restart keep their click/menu protocol.
+    icon_versions: SyncHashMap<String, u32>,
+    version_cache_path: OnceLock<PathBuf>,
     on_event: OnceLock<EventCallback>,
 }
 
