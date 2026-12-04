@@ -6,6 +6,8 @@
 
 - dock: plugin items drawn on a canvas (system tray arrow, keyboard layout) looking blurry with some dock sizes or
   monitor scales.
+- toolbar/dock: the screen space reserved for the bars was lost after Explorer restarted, so maximized windows went
+  under them (#2055).
 
 ## [2.8.12]
 

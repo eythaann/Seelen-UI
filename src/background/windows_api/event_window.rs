@@ -122,7 +122,9 @@ impl BgWindowProc {
                 Err(e) => log::error!("[event_window] AddClipboardFormatListener failed: {e}"),
             }
             ChangeWindowMessageFilterEx(hwnd, WM_CLIPBOARDUPDATE, MSGFLT_ALLOW, None).log_error();
-            // Explorer normally runs unelevated even when Seelen is elevated.
+
+            // Explorer broadcasts TaskbarCreated when it restarts, and it normally runs
+            // unelevated even when Seelen is elevated, so UIPI must let it through.
             if *TASKBAR_CREATED != 0 {
                 ChangeWindowMessageFilterEx(hwnd, *TASKBAR_CREATED, MSGFLT_ALLOW, None).log_error();
             }

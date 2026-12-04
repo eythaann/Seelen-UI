@@ -21,14 +21,33 @@ use crate::{
         hook::{HookManager, WindowEvent},
         window::Window,
     },
-    utils::lock_free::TracedMutex,
+    utils::spawn_named_thread,
     windows_api::WindowsApi,
 };
 
 const WINUI_WINDOW_CLASS: &str = "WinUIDesktopWin32WindowClass";
 
-static REGISTERED_BARS: LazyLock<TracedMutex<HashMap<String, BarReservation>>> =
-    LazyLock::new(|| TracedMutex::new(HashMap::new()));
+/// Queue of the app bar requests. They are applied on a single thread that owns the
+/// reservations: `SHAppBarMessage` waits on Explorer, which can take long to answer while it
+/// restarts, so no lock is held around it and the requests of each bar keep their order.
+static APP_BAR_QUEUE: LazyLock<crossbeam_channel::Sender<AppBarRequest>> = LazyLock::new(|| {
+    let (tx, rx) = crossbeam_channel::unbounded();
+    spawn_named_thread("AppBarQueue", move || process_app_bar_requests(rx));
+    tx
+});
+
+enum AppBarRequest {
+    Register {
+        label: String,
+        reservation: BarReservation,
+    },
+    Unregister {
+        label: String,
+        hwnd: isize,
+    },
+    /// Explorer was restarted (`TaskbarCreated`), so it lost every reservation.
+    RestoreAll,
+}
 
 struct BarReservation {
     hwnd: isize,
@@ -58,52 +77,6 @@ impl BarReservation {
         }
         self.confirmed_shell = Some(shell);
         Ok(())
-    }
-}
-
-pub fn listen_for_shell_restart() {
-    use crate::windows_api::event_window::{TASKBAR_CREATED, subscribe_to_background_window};
-    let taskbar_created = *TASKBAR_CREATED;
-    if taskbar_created == 0 {
-        log::error!("Could not register TaskbarCreated for app bar recovery");
-        return;
-    }
-    subscribe_to_background_window(move |msg, _, _| {
-        if msg == taskbar_created {
-            restore_app_bars();
-        }
-        Ok(())
-    });
-}
-
-fn restore_app_bars() {
-    let bars: Vec<_> = REGISTERED_BARS
-        .lock()
-        .iter()
-        .map(|(label, bar)| (label.clone(), bar.hwnd))
-        .collect();
-    for (label, original) in bars {
-        // Resolve the live Tauri window outside the lock. A monitor disconnect or
-        // widget reload may have destroyed it since it requested its reservation.
-        let current = get_app_handle()
-            .get_webview_window(&label)
-            .and_then(|window| hwnd(&window).ok())
-            .map(|h| h.0 as isize);
-        let mut bars = REGISTERED_BARS.lock();
-        let Some(bar) = bars.get_mut(&label) else {
-            continue;
-        };
-        if bar.hwnd != original {
-            continue;
-        }
-        if current != Some(original) {
-            bars.remove(&label);
-            continue;
-        }
-        match bar.apply() {
-            Ok(()) => log::debug!("Reapplied app bar reservation after TaskbarCreated: {label}"),
-            Err(error) => log::warn!("Failed to restore app bar {label}: {error}"),
-        }
     }
 }
 
@@ -210,34 +183,93 @@ pub fn register_app_bar(
     rect: &Rect,
     edge: AppBarEdge,
 ) -> Result<()> {
-    let addr = hwnd(webview)?.0 as isize;
-    let mut registered = REGISTERED_BARS.lock();
-    let mut reservation = BarReservation {
-        hwnd: addr,
+    let reservation = BarReservation {
+        hwnd: hwnd(webview)?.0 as isize,
         rect: to_win32_rect(rect),
         edge: to_native_edge(edge),
-        confirmed_shell: registered
-            .get(webview.label())
-            .filter(|old| old.hwnd == addr)
-            .and_then(|old| old.confirmed_shell),
+        confirmed_shell: None,
     };
-    let result = reservation.apply();
-    registered.insert(webview.label().to_owned(), reservation);
-    result
+    send_app_bar_request(AppBarRequest::Register {
+        label: webview.label().to_owned(),
+        reservation,
+    })
 }
 
 pub fn unregister_app_bar(webview: &tauri::WebviewWindow) -> Result<()> {
-    let app_bar = AppBarData::from_handle(hwnd(webview)?);
-    let addr = app_bar.hwnd().0 as isize;
-    let mut registered = REGISTERED_BARS.lock();
-    app_bar.remove();
-    if registered
-        .get(webview.label())
-        .is_some_and(|bar| bar.hwnd == addr)
-    {
-        registered.remove(webview.label());
+    send_app_bar_request(AppBarRequest::Unregister {
+        label: webview.label().to_owned(),
+        hwnd: hwnd(webview)?.0 as isize,
+    })
+}
+
+pub fn listen_for_shell_restart() {
+    use crate::windows_api::event_window::{TASKBAR_CREATED, subscribe_to_background_window};
+    let taskbar_created = *TASKBAR_CREATED;
+    if taskbar_created == 0 {
+        log::error!("Could not register TaskbarCreated for app bar recovery");
+        return;
+    }
+    subscribe_to_background_window(move |msg, _, _| {
+        if msg == taskbar_created {
+            send_app_bar_request(AppBarRequest::RestoreAll)?;
+        }
+        Ok(())
+    });
+}
+
+fn send_app_bar_request(request: AppBarRequest) -> Result<()> {
+    if APP_BAR_QUEUE.send(request).is_err() {
+        return Err("The app bar queue is closed".into());
     }
     Ok(())
+}
+
+fn process_app_bar_requests(rx: crossbeam_channel::Receiver<AppBarRequest>) {
+    let mut bars: HashMap<String, BarReservation> = HashMap::new();
+    for request in rx {
+        match request {
+            AppBarRequest::Register {
+                label,
+                mut reservation,
+            } => {
+                reservation.confirmed_shell = bars
+                    .get(&label)
+                    .filter(|old| old.hwnd == reservation.hwnd)
+                    .and_then(|old| old.confirmed_shell);
+                if let Err(error) = reservation.apply() {
+                    log::error!("Failed to register app bar {label}: {error}");
+                }
+                bars.insert(label, reservation);
+            }
+            AppBarRequest::Unregister { label, hwnd } => {
+                AppBarData::from_handle(HWND(hwnd as _)).remove();
+                if bars.get(&label).is_some_and(|bar| bar.hwnd == hwnd) {
+                    bars.remove(&label);
+                }
+            }
+            AppBarRequest::RestoreAll => restore_app_bars(&mut bars),
+        }
+    }
+}
+
+fn restore_app_bars(bars: &mut HashMap<String, BarReservation>) {
+    bars.retain(|label, bar| {
+        // A monitor disconnect or widget reload may have destroyed the window
+        // since it requested its reservation.
+        let alive = get_app_handle()
+            .get_webview_window(label)
+            .and_then(|window| hwnd(&window).ok())
+            .is_some_and(|current| current.0 as isize == bar.hwnd);
+        if alive {
+            match bar.apply() {
+                Ok(()) => {
+                    log::debug!("Reapplied app bar reservation after TaskbarCreated: {label}")
+                }
+                Err(error) => log::warn!("Failed to restore app bar {label}: {error}"),
+            }
+        }
+        alive
+    });
 }
 
 /// Makes the webview render 1 CSS px = 1 physical px (`devicePixelRatio` = 1) on every monitor.
