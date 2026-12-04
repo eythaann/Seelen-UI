@@ -1,5 +1,8 @@
 use slu_utils::windows::WindowsString;
-use std::sync::atomic::{AtomicIsize, AtomicU32, Ordering};
+use std::sync::{
+    LazyLock,
+    atomic::{AtomicIsize, AtomicU32, Ordering},
+};
 use windows::Win32::{
     Foundation::{HWND, LPARAM, LRESULT, WPARAM},
     System::{
@@ -37,6 +40,8 @@ pub static WM_SHELLHOOKMESSAGE: AtomicU32 = AtomicU32::new(u32::MAX);
 // pub const HSHELL_FULLSCREEN_EXIT: u32 = 54;
 
 pub static BACKGROUND_HWND: AtomicIsize = AtomicIsize::new(0);
+pub static TASKBAR_CREATED: LazyLock<u32> =
+    LazyLock::new(|| unsafe { RegisterWindowMessageW(windows_core::w!("TaskbarCreated")) });
 
 /// Window message sent to the background window when the recycle bin state changes.
 pub const WM_TRASH_BIN_NOTIFY: u32 = WM_APP + 100;
@@ -117,6 +122,12 @@ impl BgWindowProc {
                 Err(e) => log::error!("[event_window] AddClipboardFormatListener failed: {e}"),
             }
             ChangeWindowMessageFilterEx(hwnd, WM_CLIPBOARDUPDATE, MSGFLT_ALLOW, None).log_error();
+
+            // Explorer broadcasts TaskbarCreated when it restarts, and it normally runs
+            // unelevated even when Seelen is elevated, so UIPI must let it through.
+            if *TASKBAR_CREATED != 0 {
+                ChangeWindowMessageFilterEx(hwnd, *TASKBAR_CREATED, MSGFLT_ALLOW, None).log_error();
+            }
 
             // Register for shell change notifications so that WM_TRASH_BIN_NOTIFY is sent
             // to the background window whenever the recycle bin contents change.
