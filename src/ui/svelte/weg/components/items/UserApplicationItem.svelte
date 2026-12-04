@@ -82,10 +82,12 @@
 
     const win = windows[0];
     if (!win) {
-      let blinkingTray = findBlinkingTrayIcon(item, windows);
-      if (!blinkingTray && blinkingTraySignature && isShortcutPath(item.path)) {
+      let blinkingTray: ReturnType<typeof findBlinkingTrayIcon>;
+      if (blinkingTraySignature && isShortcutPath(item.path)) {
         const resolvedTarget = await resolveShortcutTarget(item.path, true);
         blinkingTray = findBlinkingTrayIcon(item, windows, resolvedTarget);
+      } else {
+        blinkingTray = findBlinkingTrayIcon(item, windows);
       }
       if (blinkingTray) {
         invoke(SeelenCommand.SendSystemTrayIconAction, {
