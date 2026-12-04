@@ -98,7 +98,7 @@ fn clean_toast(toast: &mut Toast, umid: &str) {
 }
 
 fn resolve_image_src(src: &str, package_path: Option<&Path>, umid: &str) -> Result<Option<String>> {
-    if is_raw_windows_path(src) {
+    if is_raw_local_windows_path(src) {
         let path = Path::new(src);
         return Ok(Some(if path.exists() {
             convert_file_to_src(path)
@@ -107,13 +107,18 @@ fn resolve_image_src(src: &str, package_path: Option<&Path>, umid: &str) -> Resu
         }));
     }
 
+    if is_unc_or_device_path(src) {
+        log::debug!("Skipping UNC toast image src \"{src}\" to avoid blocking network lookup");
+        return Ok(Some(String::new()));
+    }
+
     let uri = Uri::CreateUri(&src.into())?;
     let scheme = uri.SchemeName()?.to_string_lossy();
-    let uri_path = PathBuf::from(
-        Uri::UnescapeComponent(&uri.Path()?)?
-            .to_string_lossy()
-            .trim_start_matches('/'),
-    );
+    let uri_path_str = Uri::UnescapeComponent(&uri.Path()?)?
+        .to_string_lossy()
+        .trim_start_matches('/')
+        .to_owned();
+    let uri_path = PathBuf::from(&uri_path_str);
 
     // https://learn.microsoft.com/en-us/windows/uwp/app-resources/uri-schemes
     // https://learn.microsoft.com/en-us/uwp/schemas/tiles/toastschema/element-image
@@ -165,25 +170,37 @@ fn resolve_image_src(src: &str, package_path: Option<&Path>, umid: &str) -> Resu
             log::debug!("  Resolved path: {}", path.display());
             Ok(Some(convert_file_to_src(&path)))
         }
-        "file" => Ok(Some(if uri_path.exists() {
-            convert_file_to_src(&uri_path)
-        } else {
-            // telegram desktop from ms store uses file intead of ms-appdata
-            // so this causes the image to be missing, windows doesn't show image as well
-            // so we decide to follow same behavior.
-            String::new()
-        })),
+        "file" => Ok(Some(
+            if !is_unc_or_device_path(&uri_path_str) && uri_path.exists() {
+                convert_file_to_src(&uri_path)
+            } else {
+                // telegram desktop from ms store uses file intead of ms-appdata
+                // so this causes the image to be missing, windows doesn't show image as well
+                // so we decide to follow same behavior.
+                String::new()
+            },
+        )),
         _ => Ok(None),
     }
 }
 
-fn is_raw_windows_path(src: &str) -> bool {
+fn is_raw_local_windows_path(src: &str) -> bool {
+    if let Some(rest) = src.strip_prefix(r"\\?\") {
+        let bytes = rest.as_bytes();
+        return bytes.len() >= 3
+            && bytes[0].is_ascii_alphabetic()
+            && bytes[1] == b':'
+            && bytes[2] == b'\\';
+    }
     let bytes = src.as_bytes();
-    let is_drive = bytes.len() >= 3
+    bytes.len() >= 3
         && bytes[0].is_ascii_alphabetic()
         && bytes[1] == b':'
-        && (bytes[2] == b'\\' || bytes[2] == b'/');
-    is_drive || src.starts_with(r"\\")
+        && (bytes[2] == b'\\' || bytes[2] == b'/')
+}
+
+fn is_unc_or_device_path(src: &str) -> bool {
+    !is_raw_local_windows_path(src) && (src.starts_with(r"\\") || src.starts_with("//"))
 }
 
 fn fallback_toast_from_texts(texts: impl IntoIterator<Item = String>) -> Toast {
@@ -226,22 +243,49 @@ mod tests {
         ToastText,
     };
 
-    use super::{fallback_toast_from_texts, is_raw_windows_path, text_for_comparison};
+    use super::{
+        fallback_toast_from_texts, is_raw_local_windows_path, is_unc_or_device_path,
+        resolve_image_src, text_for_comparison,
+    };
 
     #[test]
-    fn recognizes_raw_windows_paths_only() {
-        assert!(is_raw_windows_path(r"C:\Users\alice\avatar.png"));
-        assert!(is_raw_windows_path("D:/cache/avatar.png"));
-        assert!(is_raw_windows_path(r"\\server\share\icon.png"));
+    fn recognizes_raw_local_windows_paths_only() {
+        assert!(is_raw_local_windows_path(r"C:\Users\alice\avatar.png"));
+        assert!(is_raw_local_windows_path("D:/cache/avatar.png"));
+        assert!(is_raw_local_windows_path(r"\\?\C:\Users\alice\avatar.png"));
 
-        assert!(!is_raw_windows_path("file:///C:/Users/alice/avatar.png"));
-        assert!(!is_raw_windows_path("https://example.com/a.png"));
-        assert!(!is_raw_windows_path("http://asset.localhost/a.png"));
-        assert!(!is_raw_windows_path("ms-appx:///Assets/Logo.png"));
-        assert!(!is_raw_windows_path("relative/avatar.png"));
-        assert!(!is_raw_windows_path("C:relative.png"));
-        assert!(!is_raw_windows_path("1:/invalid.png"));
-        assert!(!is_raw_windows_path(""));
+        assert!(!is_raw_local_windows_path(r"\\server\share\icon.png"));
+        assert!(!is_raw_local_windows_path(r"\\?\UNC\server\share\icon.png"));
+        assert!(!is_raw_local_windows_path("//server/share/icon.png"));
+        assert!(!is_raw_local_windows_path(
+            "file:///C:/Users/alice/avatar.png"
+        ));
+        assert!(!is_raw_local_windows_path("https://example.com/a.png"));
+        assert!(!is_raw_local_windows_path("http://asset.localhost/a.png"));
+        assert!(!is_raw_local_windows_path("ms-appx:///Assets/Logo.png"));
+        assert!(!is_raw_local_windows_path("relative/avatar.png"));
+        assert!(!is_raw_local_windows_path("C:relative.png"));
+        assert!(!is_raw_local_windows_path("1:/invalid.png"));
+        assert!(!is_raw_local_windows_path(""));
+    }
+
+    #[test]
+    fn clears_unc_image_sources_without_probing_network() {
+        for unc in [
+            r"\\nonexistent.invalid\share\icon.png",
+            r"\\?\UNC\nonexistent.invalid\share\icon.png",
+            "//nonexistent.invalid/share/icon.png",
+        ] {
+            assert!(is_unc_or_device_path(unc));
+            assert_eq!(
+                resolve_image_src(unc, None, "").unwrap(),
+                Some(String::new())
+            );
+        }
+
+        assert!(!is_unc_or_device_path(r"C:\Users\alice\avatar.png"));
+        assert!(!is_unc_or_device_path(r"\\?\C:\Users\alice\avatar.png"));
+        assert!(!is_unc_or_device_path("https://example.com/a.png"));
     }
 
     #[test]
