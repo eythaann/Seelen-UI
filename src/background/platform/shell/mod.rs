@@ -8,6 +8,8 @@ use self::windows as imp;
 
 use std::path::{Path, PathBuf};
 
+use seelen_core::system_state::Relaunch;
+
 use crate::error::Result;
 
 /// Launches a program, document or URL with the OS shell, detached from our process (it doesn't
@@ -45,6 +47,12 @@ pub fn file_app_id(path: &Path) -> Result<String> {
 /// Human readable name of a program or shortcut, as shown by the OS file manager.
 pub fn file_display_name(path: &Path) -> Result<String> {
     imp::file_display_name(path)
+}
+
+/// Target launch info of a shortcut file (Windows: `.lnk`), or `None` if `path` is not a
+/// shortcut or has no file target (e.g. packaged apps or shell namespace links).
+pub fn shortcut_relaunch(path: &Path) -> Option<Relaunch> {
+    imp::shortcut_relaunch(path)
 }
 
 /// Opens the start menu of the OS shell.

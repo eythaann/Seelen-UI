@@ -33,12 +33,14 @@ impl TrayBlinkTracker {
         let entry = self.entries.entry(id.clone()).or_insert(BlinkEntry {
             blinking: false,
             last_activity: now,
+            prev_handle: None,
             last_handle: None,
             last_handle_change: None,
-            handle_toggles: 0,
         });
         entry.last_activity = now;
+        entry.prev_handle = entry.last_handle;
         entry.last_handle = None;
+        entry.last_handle_change = Some(now);
         if !entry.blinking {
             entry.blinking = true;
             Some((id, true))
@@ -54,9 +56,9 @@ impl TrayBlinkTracker {
                 BlinkEntry {
                     blinking: false,
                     last_activity: now,
+                    prev_handle: None,
                     last_handle: Some(handle),
                     last_handle_change: None,
-                    handle_toggles: 0,
                 },
             );
             return None;
@@ -66,24 +68,24 @@ impl TrayBlinkTracker {
             return None;
         }
 
+        let returning_from_clear = entry.last_handle.is_none();
         let within_gap = entry
             .last_handle_change
             .is_some_and(|prev| now.saturating_duration_since(prev) <= TOGGLE_MAX_GAP);
+        let is_alternation = within_gap && entry.prev_handle == Some(handle);
 
+        entry.prev_handle = entry.last_handle;
         entry.last_handle = Some(handle);
         entry.last_handle_change = Some(now);
-        entry.handle_toggles = if within_gap {
-            entry.handle_toggles.saturating_add(1)
-        } else {
-            1
-        };
 
         if entry.blinking {
-            entry.last_activity = now;
+            if (returning_from_clear && within_gap) || is_alternation {
+                entry.last_activity = now;
+            }
             return None;
         }
 
-        if entry.handle_toggles >= 2 {
+        if is_alternation {
             entry.blinking = true;
             entry.last_activity = now;
             return Some((id, true));
@@ -124,9 +126,9 @@ impl TrayBlinkTracker {
 struct BlinkEntry {
     blinking: bool,
     last_activity: Instant,
+    prev_handle: Option<isize>,
     last_handle: Option<isize>,
     last_handle_change: Option<Instant>,
-    handle_toggles: u8,
 }
 
 impl BlinkEntry {
@@ -281,6 +283,51 @@ mod tests {
         assert_eq!(
             tracker.on_handle(id(), 10, t0 + Duration::from_millis(2000)),
             None
+        );
+    }
+
+    #[test]
+    fn distinct_handle_updates_do_not_blink_or_extend() {
+        let mut tracker = TrayBlinkTracker::default();
+        let t0 = Instant::now();
+
+        // Three+ distinct handles at 500ms intervals (routine status icon refreshes) must not blink.
+        assert_eq!(tracker.on_handle(id(), 10, t0), None);
+        assert_eq!(
+            tracker.on_handle(id(), 20, t0 + Duration::from_millis(500)),
+            None
+        );
+        assert_eq!(
+            tracker.on_handle(id(), 30, t0 + Duration::from_millis(1000)),
+            None
+        );
+        assert_eq!(
+            tracker.on_handle(id(), 40, t0 + Duration::from_millis(1500)),
+            None
+        );
+        assert_eq!(tracker.next_deadline(), None);
+
+        // Once blinking via a real alternation (40 -> 50 -> 40), subsequent distinct handles
+        // must not keep extending the blink deadline indefinitely.
+        assert_eq!(
+            tracker.on_handle(id(), 50, t0 + Duration::from_millis(2000)),
+            None
+        );
+        assert_eq!(
+            tracker.on_handle(id(), 40, t0 + Duration::from_millis(2500)),
+            Some((id(), true))
+        );
+        assert_eq!(
+            tracker.on_handle(id(), 60, t0 + Duration::from_millis(3000)),
+            None
+        );
+        assert_eq!(
+            tracker.on_handle(id(), 70, t0 + Duration::from_millis(3500)),
+            None
+        );
+        assert_eq!(
+            tracker.on_timeout(t0 + Duration::from_millis(2500) + BLINK_END_GRACE),
+            vec![(id(), false)]
         );
     }
 

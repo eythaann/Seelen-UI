@@ -24,7 +24,7 @@ test("matchBlinkingTrayIcon matches by relaunch command or open window process p
   };
   assert.equal(
     matchBlinkingTrayIcon(
-      { path: "C:\\Apps\\Launcher.exe", relaunch: { command: "c:\\apps\\wxwork\\wxwork.exe" } as any },
+      { path: "C:\\Users\\Alice\\Desktop\\WXWork.lnk", relaunch: { command: "c:\\apps\\wxwork\\wxwork.exe" } as any },
       [],
       [icon],
     ),

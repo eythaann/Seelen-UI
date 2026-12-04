@@ -180,11 +180,17 @@ fn initial_items() -> WegItems {
 
 fn update_weg_items_paths(items: &mut [WegItem]) {
     for item in items {
-        if let WegItem::AppOrFile(data) = item
-            && let Some(umid) = &data.umid
-            && let Ok(Some(app_path)) = shell::app_executable(umid)
-        {
-            data.path = app_path;
+        if let WegItem::AppOrFile(data) = item {
+            if let Some(umid) = &data.umid
+                && let Ok(Some(app_path)) = shell::app_executable(umid)
+            {
+                data.path = app_path;
+            }
+            if data.relaunch.is_none()
+                && let Some(relaunch) = shell::shortcut_relaunch(&data.path)
+            {
+                data.relaunch = Some(relaunch);
+            }
         }
     }
 }

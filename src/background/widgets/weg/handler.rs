@@ -52,13 +52,13 @@ impl crate::tauri_handlers::Handlers {
         request_widget_permission(&webview, WidgetPerm::ModifyConfiguration)?;
 
         // packaged apps have no path, only the umid
-        let (umid, display_name) = if path.as_os_str().is_empty() {
+        let (umid, display_name, relaunch) = if path.as_os_str().is_empty() {
             let umid = umid.ok_or("Invalid path")?;
             let display_name = StartMenuManager::instance()
                 .get_by_file_umid(&umid)
                 .map(|item| item.display_name.clone())
                 .unwrap_or_else(|| umid.clone());
-            (Some(umid), display_name)
+            (Some(umid), display_name, None)
         } else {
             if !path.exists() || path.is_dir() {
                 return Err("Invalid path".into());
@@ -69,7 +69,8 @@ impl crate::tauri_handlers::Handlers {
                     .map(|s| s.to_string_lossy().to_string())
                     .unwrap_or_else(|| "Unknown".to_string())
             });
-            (umid, display_name)
+            let relaunch = shell::shortcut_relaunch(&path);
+            (umid, display_name, relaunch)
         };
 
         let item = WegItemData {
@@ -79,7 +80,7 @@ impl crate::tauri_handlers::Handlers {
             path,
             pinned: true,
             prevent_pinning: false,
-            relaunch: None,
+            relaunch,
         };
 
         emit_to_webviews(SeelenEvent::WegAddItem, &item);
