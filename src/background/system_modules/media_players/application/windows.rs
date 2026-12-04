@@ -196,10 +196,22 @@ impl MediaPlayersSystem for WindowsMediaPlayers {
     }
 
     fn toggle_play_pause(&self, id: &str) -> Result<()> {
-        if !self.available_controls(id)?.toggle_play_pause {
-            return Err("This player does not support play/pause".into());
+        let controls = self.available_controls(id)?;
+        if controls.toggle_play_pause {
+            return self.control(id, "toggle play", |s| s.TryTogglePlayPauseAsync()?.join());
         }
-        self.control(id, "toggle play", |s| s.TryTogglePlayPauseAsync()?.join())
+        // some players only expose explicit play and pause commands
+        if self.is_playing(id)? {
+            if !controls.pause {
+                return Err("This player does not support pause".into());
+            }
+            self.control(id, "pause", |s| s.TryPauseAsync()?.join())
+        } else {
+            if !controls.play {
+                return Err("This player does not support play".into());
+            }
+            self.control(id, "play", |s| s.TryPlayAsync()?.join())
+        }
     }
 
     fn seek(&self, id: &str, position: i64) -> Result<()> {

@@ -4,8 +4,11 @@
   import { mediaState } from "./mediaState.svelte.ts";
   import { matchingSession } from "libs/ui/utils/media.ts";
 
-  let { window }: { window: UserAppWindow } = $props();
-  const session = $derived(matchingSession(window, mediaState.sessions));
+  let { windows }: { windows: UserAppWindow[] } = $props();
+  // Windows allows a single media session per app, so the controls are shown once for the whole app.
+  const session = $derived(
+    windows.map((window) => matchingSession(window, mediaState.sessions)).find((session) => !!session),
+  );
 </script>
 
 {#if session}

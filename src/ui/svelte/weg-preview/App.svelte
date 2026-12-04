@@ -209,8 +209,8 @@
             </div>
           {/if}
         </button>
-        <MediaControls window={win} />
       </div>
     {/each}
   </div>
+  <MediaControls windows={previewState.currentInteractables} />
 </div>

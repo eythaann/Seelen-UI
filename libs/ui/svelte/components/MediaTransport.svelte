@@ -13,6 +13,12 @@
 
   let { session }: { session: MediaPlayer } = $props();
   const controls = $derived(session.availableControls);
+  // players without a toggle command may still expose explicit play and pause
+  const enabled = $derived({
+    previous: controls.previous,
+    togglePlayPause: controls.togglePlayPause || (session.playing ? controls.pause : controls.play),
+    next: controls.next,
+  });
   const playPauseLabel = $derived($t(session.playing ? "media.pause" : "media.play"));
   let pending = $state(false);
   const command = new MediaCommand((state) => {
@@ -24,7 +30,7 @@
   });
 
   async function send(action: keyof typeof commands) {
-    if (pending || !controls[action]) return;
+    if (pending || !enabled[action]) return;
     await command.run(() => invoke(commands[action], { id: session.umid }));
   }
 </script>
@@ -33,7 +39,7 @@
   <div class="media-session-actions">
     <button
       data-skin="transparent"
-      disabled={pending || !controls.previous}
+      disabled={pending || !enabled.previous}
       aria-label={$t("media.previous")}
       title={$t("media.previous")}
       onclick={() => send("previous")}
@@ -42,7 +48,7 @@
     </button>
     <button
       data-skin="transparent"
-      disabled={pending || !controls.togglePlayPause}
+      disabled={pending || !enabled.togglePlayPause}
       aria-label={playPauseLabel}
       title={playPauseLabel}
       onclick={() => send("togglePlayPause")}
@@ -51,7 +57,7 @@
     </button>
     <button
       data-skin="transparent"
-      disabled={pending || !controls.next}
+      disabled={pending || !enabled.next}
       aria-label={$t("media.next")}
       title={$t("media.next")}
       onclick={() => send("next")}
