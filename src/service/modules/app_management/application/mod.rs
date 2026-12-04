@@ -4,7 +4,7 @@ mod windows;
 use std::{
     sync::{
         LazyLock,
-        atomic::{AtomicBool, Ordering},
+        atomic::{AtomicU64, Ordering},
     },
     time::{Duration, Instant},
 };
@@ -31,9 +31,7 @@ const MAX_CRASHES: u32 = if cfg!(debug_assertions) { 0 } else { 5 };
 
 pub struct AppManager {
     platform: Platform,
-    /// Set to `true` while the system is suspended; cleared on resume.
-    /// Written by the lifecycle listener, read by the app monitoring thread.
-    system_suspended: AtomicBool,
+    power: PowerState,
 }
 
 impl AppManager {
@@ -45,7 +43,7 @@ impl AppManager {
     fn create() -> Self {
         Self {
             platform: Platform::create(),
-            system_suspended: AtomicBool::new(false),
+            power: PowerState::default(),
         }
     }
 
@@ -61,12 +59,12 @@ impl AppManager {
 
     pub fn on_system_suspend(&self) {
         log::info!("System suspending — pausing app health checks.");
-        self.system_suspended.store(true, Ordering::SeqCst);
+        self.power.suspend();
     }
 
     pub fn on_system_resume(&self) {
         log::info!("System resuming — will restore app health checks after grace window.");
-        self.system_suspended.store(false, Ordering::SeqCst);
+        self.power.resume();
     }
 
     /// Starts monitoring the Seelen UI app for the current session and restarts it automatically
@@ -84,7 +82,7 @@ impl AppManager {
         // Absolute deadline until which IPC failures are ignored (startup / resume grace).
         let mut grace_until: Option<Instant> =
             app_just_launched.then(|| Instant::now() + STARTUP_TIMEOUT);
-        let mut was_suspended = false;
+        let mut last_awake = 0;
 
         loop {
             std::thread::sleep(Duration::from_secs(1));
@@ -95,15 +93,14 @@ impl AppManager {
 
             // ── Suspend / resume handling ─────────────────────────────────────────────
 
-            if self.system_suspended.load(Ordering::SeqCst) {
-                was_suspended = true;
+            let Some(awake) = self.power.awake_generation() else {
                 continue;
-            }
+            };
 
-            if was_suspended {
+            if last_awake != awake {
                 // First iteration after waking up: reset failure state and grant a generous
                 // grace window so the app has time to restore its IPC pipe.
-                was_suspended = false;
+                last_awake = awake;
                 crash_count = 0;
                 app_was_connected = true;
                 grace_until = Some(Instant::now() + RESUME_GRACE);
@@ -116,7 +113,10 @@ impl AppManager {
 
             // ── Normal health check ───────────────────────────────────────────────────
 
-            if AppIpc::can_stablish_connection() {
+            let Some(connected) = self.power.probe(awake, AppIpc::can_stablish_connection) else {
+                continue;
+            };
+            if connected {
                 if !app_was_connected {
                     log::info!("Seelen UI reconnected successfully, resetting crash counter.");
                     crash_count = 0;
@@ -151,11 +151,80 @@ impl AppManager {
             let backoff = Duration::from_millis(500 * crash_count as u64);
             log::info!("Restarting Seelen UI in {}ms…", backoff.as_millis());
             std::thread::sleep(backoff);
+            if self.power.awake_generation() != Some(awake) {
+                continue;
+            }
             log_error!(self.launch_app());
             grace_until = Some(Instant::now() + STARTUP_TIMEOUT);
         }
 
         log::error!("Seelen UI monitoring stopped after repeated failures.");
         exit(1);
+    }
+}
+
+/// Even generations are awake. A resume advances the generation even if the
+/// monitoring thread slept through the entire suspend/resume sequence.
+#[derive(Default)]
+struct PowerState(AtomicU64);
+
+impl PowerState {
+    fn suspend(&self) {
+        self.0.fetch_or(1, Ordering::SeqCst);
+    }
+
+    fn resume(&self) {
+        self.0
+            .fetch_update(Ordering::SeqCst, Ordering::SeqCst, |n| {
+                Some((n | 1).wrapping_add(1))
+            })
+            .expect("resume always supplies a new generation");
+    }
+
+    fn awake_generation(&self) -> Option<u64> {
+        let n = self.0.load(Ordering::SeqCst);
+        (n % 2 == 0).then_some(n)
+    }
+
+    fn probe(&self, generation: u64, check: impl FnOnce() -> bool) -> Option<bool> {
+        let connected = check();
+        (self.awake_generation() == Some(generation)).then_some(connected)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn suspend_during_failed_probe_discards_result() {
+        let power = PowerState::default();
+        let initial = power.awake_generation().unwrap();
+        assert_eq!(
+            power.probe(initial, || {
+                power.suspend();
+                false
+            }),
+            None
+        );
+        assert_eq!(power.awake_generation(), None);
+    }
+
+    #[test]
+    fn complete_sleep_cycle_during_probe_starts_new_awake_generation() {
+        let power = PowerState::default();
+        let initial = power.awake_generation().unwrap();
+        assert_eq!(
+            power.probe(initial, || {
+                power.suspend();
+                power.resume();
+                false
+            }),
+            None
+        );
+        let resumed = power.awake_generation().unwrap();
+        assert_ne!(initial, resumed);
+        assert_eq!(power.probe(resumed, || false), Some(false));
+        assert_eq!(power.probe(resumed, || true), Some(true));
     }
 }
