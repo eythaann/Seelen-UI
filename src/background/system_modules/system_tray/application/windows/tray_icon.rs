@@ -21,8 +21,9 @@ use windows::Win32::{
 use crate::{
     error::ResultLogExt,
     platform::window::Window,
-    system_modules::system_tray::application::windows::{
-        TrayState, seed_versions_from_registry, util::Util,
+    system_modules::system_tray::{
+        application::windows::{TrayState, util::Util},
+        domain::TrayIconConfig,
     },
     utils::{atomic_write_file, constants::SEELEN_COMMON},
     windows_api::{WindowsApi, icon::convert_hicon_to_rgba_image},
@@ -90,38 +91,55 @@ impl TrayState {
         true
     }
 
+    /// Loads previously observed v3/v4 icon protocol versions from disk.
+    ///
+    /// Versions are populated as apps send `NIM_SETVERSION` while Seelen is running, and
+    /// restored only when an already-running icon is later rediscovered via `NIM_MODIFY`.
     pub(super) fn init_version_cache(&self) {
-        let path = version_cache_path();
-        let mut versions = load_icon_versions(&path);
-        let seeded = seed_versions_from_registry(&mut versions, version_cache_key);
-        let snapshot = if seeded { Some(versions.clone()) } else { None };
+        let path = self
+            .version_cache_path
+            .get_or_init(default_version_cache_path);
+        let versions = load_icon_versions(path);
         self.icon_versions.with_lock(|cached| *cached = versions);
-        if let Some(snapshot) = snapshot {
-            save_icon_versions(&path, &snapshot);
-        }
     }
 
-    fn cached_version(&self, executable_path: &Path, uid: Option<u32>) -> Option<u32> {
-        let key = version_cache_key(executable_path, uid)?;
+    fn cached_version(
+        &self,
+        executable_path: &Path,
+        uid: Option<u32>,
+        guid: Option<uuid::Uuid>,
+    ) -> Option<u32> {
+        let key = version_cache_key(executable_path, uid, guid)?;
         self.icon_versions.get(&key, |v| *v)
     }
 
-    fn remember_version(&self, executable_path: &Path, uid: Option<u32>, version: u32) {
-        if !matches!(version, 3 | 4) {
-            return;
-        }
-        let Some(key) = version_cache_key(executable_path, uid) else {
+    fn remember_version(
+        &self,
+        executable_path: &Path,
+        uid: Option<u32>,
+        guid: Option<uuid::Uuid>,
+        version: u32,
+    ) {
+        let Some(key) = version_cache_key(executable_path, uid, guid) else {
             return;
         };
         let snapshot = self.icon_versions.with_lock(|cached| {
-            if cached.get(&key) == Some(&version) {
-                return None;
+            if matches!(version, 3 | 4) {
+                if cached.get(&key) == Some(&version) {
+                    return None;
+                }
+                cached.insert(key, version);
+                Some(cached.clone())
+            } else {
+                // Explicit `NIM_SETVERSION` below v3 invalidates any previously cached v3/v4.
+                cached.remove(&key).map(|_| cached.clone())
             }
-            cached.insert(key, version);
-            Some(cached.clone())
         });
         if let Some(snapshot) = snapshot {
-            save_icon_versions(&version_cache_path(), &snapshot);
+            let path = self
+                .version_cache_path
+                .get_or_init(default_version_cache_path);
+            save_icon_versions(path, &snapshot);
         }
     }
 
@@ -206,19 +224,20 @@ impl TrayState {
     /// `TaskbarCreated`, so an already stored icon is updated instead.
     fn process_nim_add(&self, icon_data: &IconEventData) -> Option<SystrayEvent> {
         if let Some(stored) = self.find_stored_icon(icon_data) {
-            return self.update_stored_icon(stored, &TrayIconPatch::from(icon_data.clone()));
+            return self.update_stored_icon(stored, &TrayIconPatch::from(icon_data.clone()), false);
         }
-        self.store_new_icon(icon_data)
+        self.store_new_icon(icon_data, false)
     }
 
     /// `NIM_MODIFY` / `NIM_SETVERSION`: patches a known icon. An unknown icon was added
-    /// before the hook was installed (e.g. shell icons), so it is added as on `NIM_ADD`.
+    /// before the hook was installed (e.g. shell icons or apps ignoring `TaskbarCreated`),
+    /// so it is rediscovered here and may restore its cached protocol version.
     fn process_nim_update(&self, patch: &TrayIconPatch) -> Option<SystrayEvent> {
         let icon_data = &IconEventData::from(patch.clone());
         if let Some(stored) = self.find_stored_icon(icon_data) {
-            return self.update_stored_icon(stored, patch);
+            return self.update_stored_icon(stored, patch, true);
         }
-        self.store_new_icon(icon_data)
+        self.store_new_icon(icon_data, true)
     }
 
     /// `NIM_DELETE`: removes the icon.
@@ -237,9 +256,15 @@ impl TrayState {
         &self,
         mut icon: SysTrayIcon,
         patch: &TrayIconPatch,
+        remember_version: bool,
     ) -> Option<SystrayEvent> {
-        if let Some(version) = patch.version {
-            self.remember_version(&icon.executable_path, patch.uid.or(icon.uid), version);
+        if remember_version && let Some(version) = patch.version {
+            self.remember_version(
+                &icon.executable_path,
+                patch.uid.or(icon.uid),
+                patch.guid.or(icon.guid),
+                version,
+            );
         }
 
         let mut icon_data = patch.clone();
@@ -249,10 +274,6 @@ impl TrayState {
                 .window_handle
                 .or(icon.window_handle.map(|w| w.handle));
             icon_data.tooltip = Some(app_name(window_handle).unwrap_or_default());
-        }
-        if icon.version.is_none() && icon_data.version.is_none() {
-            icon_data.version =
-                self.cached_version(&icon.executable_path, icon_data.uid.or(icon.uid));
         }
         let icon_data = &icon_data;
 
@@ -310,18 +331,35 @@ impl TrayState {
     }
 
     /// Stores an icon seen for the first time.
-    fn store_new_icon(&self, icon_data: &IconEventData) -> Option<SystrayEvent> {
+    ///
+    /// `is_rediscovered` is `true` when the icon was first observed through `NIM_MODIFY` or
+    /// `NIM_SETVERSION` (already running before Seelen started) and `false` for a fresh
+    /// `NIM_ADD`, which begins on the legacy protocol until the app sends `NIM_SETVERSION`.
+    fn store_new_icon(
+        &self,
+        icon_data: &IconEventData,
+        is_rediscovered: bool,
+    ) -> Option<SystrayEvent> {
         // Skip icons that cannot be identified.
         let session_id = session_identity(icon_data)?;
         let executable_path = window_program_path(icon_data).unwrap_or_default();
         log::trace!("Tray icon added: {session_id} ({executable_path:?})");
 
-        let version = icon_data
-            .version
-            .or_else(|| self.cached_version(&executable_path, icon_data.uid));
-        if let Some(live_version) = icon_data.version {
-            self.remember_version(&executable_path, icon_data.uid, live_version);
-        }
+        let version = if is_rediscovered {
+            if let Some(live_version) = icon_data.version {
+                self.remember_version(
+                    &executable_path,
+                    icon_data.uid,
+                    icon_data.guid,
+                    live_version,
+                );
+                Some(live_version)
+            } else {
+                self.cached_version(&executable_path, icon_data.uid, icon_data.guid)
+            }
+        } else {
+            icon_data.version
+        };
 
         let window_handle = icon_data.window_handle.map(|h| Window::from(h).id());
         let image = icon_data.icon_handle.and_then(|handle| {
@@ -583,17 +621,24 @@ fn session_identity(data: &IconEventData) -> Option<String> {
     }
 }
 
-fn version_cache_path() -> PathBuf {
+fn default_version_cache_path() -> PathBuf {
     SEELEN_COMMON.app_cache_dir().join(ICON_VERSIONS_FILE)
 }
 
-fn version_cache_key(executable_path: &Path, uid: Option<u32>) -> Option<String> {
+fn version_cache_key(
+    executable_path: &Path,
+    uid: Option<u32>,
+    guid: Option<uuid::Uuid>,
+) -> Option<String> {
+    if let Some(guid) = guid {
+        return Some(guid.to_string());
+    }
     let exe = executable_path.to_string_lossy();
-    let normalized = exe.trim().to_ascii_lowercase();
-    if normalized.is_empty() {
+    let trimmed = exe.trim();
+    if trimmed.is_empty() {
         return None;
     }
-    Some(format!("{normalized}|{}", uid.unwrap_or(0)))
+    TrayIconConfig::key_for(Path::new(trimmed), uid, None)
 }
 
 fn filter_icon_versions(versions: HashMap<String, u32>) -> HashMap<String, u32> {
@@ -622,65 +667,202 @@ fn save_icon_versions(path: &Path, snapshot: &HashMap<String, u32>) {
 
 #[cfg(test)]
 mod tests {
+    use std::sync::{
+        OnceLock,
+        atomic::{AtomicU32, Ordering},
+    };
+
     use super::*;
+    use crate::utils::lock_free::SyncHashMap;
+
+    static TEMP_DIR_COUNTER: AtomicU32 = AtomicU32::new(0);
+
+    fn temp_cache_dir() -> PathBuf {
+        let n = TEMP_DIR_COUNTER.fetch_add(1, Ordering::Relaxed);
+        let dir = std::env::temp_dir().join(format!("slu_tray_ver_{}_{n}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        dir
+    }
+
+    fn test_tray_state(cache_path: PathBuf) -> TrayState {
+        let path_cell = OnceLock::new();
+        let _ = path_cell.set(cache_path);
+        let state = TrayState {
+            icons: SyncHashMap::new(),
+            owners: SyncHashMap::new(),
+            images: SyncHashMap::new(),
+            icon_versions: SyncHashMap::new(),
+            version_cache_path: path_cell,
+            on_event: OnceLock::new(),
+        };
+        state.init_version_cache();
+        state
+    }
+
+    fn guid_icon_data(guid: uuid::Uuid, uid: Option<u32>, version: Option<u32>) -> IconEventData {
+        IconEventData {
+            uid,
+            window_handle: None,
+            guid: Some(guid),
+            tooltip: Some("App".to_string()),
+            icon_handle: None,
+            callback_message: Some(0x8000),
+            version,
+            is_visible: Some(true),
+            shared_icon: None,
+        }
+    }
+
+    fn guid_patch(guid: uuid::Uuid, uid: Option<u32>, version: Option<u32>) -> TrayIconPatch {
+        TrayIconPatch {
+            uid,
+            guid: Some(guid),
+            tooltip: Some("Updated".to_string()),
+            version,
+            ..Default::default()
+        }
+    }
 
     #[test]
-    fn version_cache_key_normalizes_case_and_rejects_empty() {
-        assert_eq!(version_cache_key(Path::new(""), Some(0)), None);
-        assert_eq!(version_cache_key(Path::new("   "), None), None);
+    fn version_cache_key_prefers_guid_and_falls_back_to_exe_and_uid() {
+        let guid_a = uuid::Uuid::from_u128(1);
+        let guid_b = uuid::Uuid::from_u128(2);
+
+        // Distinct GUID icons from the same executable and uid get distinct keys.
+        assert_eq!(
+            version_cache_key(Path::new(r"C:\App\App.exe"), Some(0), Some(guid_a)),
+            Some(guid_a.to_string())
+        );
+        assert_ne!(
+            version_cache_key(Path::new(r"C:\App\App.exe"), Some(0), Some(guid_a)),
+            version_cache_key(Path::new(r"C:\App\App.exe"), Some(0), Some(guid_b))
+        );
+        // GUID key works even when executable path is empty.
+        assert_eq!(
+            version_cache_key(Path::new(""), None, Some(guid_a)),
+            Some(guid_a.to_string())
+        );
+
+        // Fallback without GUID requires non-empty executable path and uid.
+        assert_eq!(version_cache_key(Path::new(""), Some(0), None), None);
+        assert_eq!(version_cache_key(Path::new("   "), Some(0), None), None);
+        assert_eq!(
+            version_cache_key(Path::new(r"C:\App\App.exe"), None, None),
+            None
+        );
         assert_eq!(
             version_cache_key(
                 Path::new(r"C:\Program Files\Tencent\Weixin\Weixin.exe"),
-                Some(0)
-            ),
-            Some(r"c:\program files\tencent\weixin\weixin.exe|0".to_string())
-        );
-        assert_eq!(
-            version_cache_key(
-                Path::new(r"c:\program files\tencent\weixin\weixin.exe"),
+                Some(0),
                 None
             ),
-            Some(r"c:\program files\tencent\weixin\weixin.exe|0".to_string())
+            Some(r"c:\program files\tencent\weixin\weixin.exe::0".to_string())
         );
         assert_eq!(
-            version_cache_key(Path::new(r"C:\Program Files\App\App.exe"), Some(3)),
-            Some(r"c:\program files\app\app.exe|3".to_string())
+            version_cache_key(Path::new(r"C:\Program Files\App\App.exe"), Some(3), None),
+            Some(r"c:\program files\app\app.exe::3".to_string())
         );
     }
 
     #[test]
     fn filter_icon_versions_keeps_only_valid_protocol_versions() {
         let filtered = filter_icon_versions(HashMap::from([
-            ("a.exe|0".to_string(), 4),
-            ("b.exe|1".to_string(), 3),
-            ("c.exe|0".to_string(), 0),
-            ("d.exe|0".to_string(), 9),
+            ("a.exe::0".to_string(), 4),
+            ("b.exe::1".to_string(), 3),
+            ("c.exe::0".to_string(), 0),
+            ("d.exe::0".to_string(), 9),
             ("".to_string(), 4),
         ]));
         assert_eq!(
             filtered,
-            HashMap::from([("a.exe|0".to_string(), 4), ("b.exe|1".to_string(), 3)])
+            HashMap::from([("a.exe::0".to_string(), 4), ("b.exe::1".to_string(), 3)])
         );
     }
 
     #[test]
     fn icon_versions_round_trip_through_disk() {
-        let dir = std::env::temp_dir().join(format!("slu_tray_ver_{}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&dir);
+        let dir = temp_cache_dir();
         let path = dir.join(ICON_VERSIONS_FILE);
         let original = HashMap::from([
             (
-                r"c:\program files\tencent\weixin\weixin.exe|0".to_string(),
+                r"c:\program files\tencent\weixin\weixin.exe::0".to_string(),
                 4,
             ),
             (
-                r"c:\program files (x86)\nacc\nacccontrol.exe|0".to_string(),
+                r"c:\program files (x86)\nacc\nacccontrol.exe::0".to_string(),
                 3,
             ),
         ]);
 
         save_icon_versions(&path, &original);
         assert_eq!(load_icon_versions(&path), original);
+
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn cached_version_restores_on_rediscovery_but_not_fresh_add() {
+        let dir = temp_cache_dir();
+        let cache_path = dir.join(ICON_VERSIONS_FILE);
+        let guid_v4 = uuid::Uuid::from_u128(0x10);
+        let guid_v3 = uuid::Uuid::from_u128(0x20);
+
+        // First Seelen session: two GUID icons sharing uid 0 negotiate different versions.
+        let first_session = test_tray_state(cache_path.clone());
+        let added_v4 = first_session.process_event(Win32TrayEvent::IconAdd {
+            data: guid_icon_data(guid_v4, Some(0), None),
+        });
+        assert!(matches!(added_v4, Some(SystrayEvent::IconAdd(icon)) if icon.version.is_none()));
+        let set_v4 = first_session.process_event(Win32TrayEvent::IconUpdate {
+            patch: TrayIconPatch {
+                guid: Some(guid_v4),
+                version: Some(4),
+                ..Default::default()
+            },
+        });
+        assert!(matches!(set_v4, Some(SystrayEvent::IconUpdate(icon)) if icon.version == Some(4)));
+
+        let _ = first_session.process_event(Win32TrayEvent::IconAdd {
+            data: guid_icon_data(guid_v3, Some(0), None),
+        });
+        let set_v3 = first_session.process_event(Win32TrayEvent::IconUpdate {
+            patch: TrayIconPatch {
+                guid: Some(guid_v3),
+                version: Some(3),
+                ..Default::default()
+            },
+        });
+        assert!(matches!(set_v3, Some(SystrayEvent::IconUpdate(icon)) if icon.version == Some(3)));
+
+        // Second Seelen session after restart:
+        // 1) Rediscovered via `NIM_MODIFY` restores each GUID's cached version independently.
+        let second_session = test_tray_state(cache_path.clone());
+        let rediscovered_v4 = second_session.process_event(Win32TrayEvent::IconUpdate {
+            patch: guid_patch(guid_v4, Some(0), None),
+        });
+        assert!(
+            matches!(rediscovered_v4, Some(SystrayEvent::IconAdd(icon)) if icon.version == Some(4))
+        );
+        let rediscovered_v3 = second_session.process_event(Win32TrayEvent::IconUpdate {
+            patch: guid_patch(guid_v3, Some(0), None),
+        });
+        assert!(
+            matches!(rediscovered_v3, Some(SystrayEvent::IconAdd(icon)) if icon.version == Some(3))
+        );
+
+        // 2) Fresh `NIM_ADD` starts on legacy protocol (`None`) even when a cached version exists,
+        //    and a subsequent `NIM_MODIFY` without `NIM_SETVERSION` must not inherit the cache.
+        let third_session = test_tray_state(cache_path);
+        let fresh_add = third_session.process_event(Win32TrayEvent::IconAdd {
+            data: guid_icon_data(guid_v4, Some(0), None),
+        });
+        assert!(matches!(fresh_add, Some(SystrayEvent::IconAdd(icon)) if icon.version.is_none()));
+        let modify_after_add = third_session.process_event(Win32TrayEvent::IconUpdate {
+            patch: guid_patch(guid_v4, Some(0), None),
+        });
+        assert!(
+            matches!(modify_after_add, Some(SystrayEvent::IconUpdate(icon)) if icon.version.is_none())
+        );
 
         let _ = std::fs::remove_dir_all(&dir);
     }
