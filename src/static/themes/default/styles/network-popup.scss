@@ -126,6 +126,17 @@
           }
         }
 
+        .wlan-entry-sign-in {
+          display: flex;
+          align-items: center;
+          justify-content: space-between;
+          gap: var(--spacing-xs);
+
+          .wlan-entry-sign-in-status {
+            color: var(--color-yellow-800);
+          }
+        }
+
         .wlan-entry-extra-info {
           color: var(--slu-std-fg-secondary-color);
 

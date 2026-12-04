@@ -1,11 +1,14 @@
 use std::{ffi::OsStr, sync::Arc, time::Duration};
 
-use seelen_core::system_state::{MediaPlayer, MediaPlayerOwner, MediaPlayerTimeline};
+use seelen_core::system_state::{
+    MediaPlayer, MediaPlayerAvailableControls, MediaPlayerOwner, MediaPlayerTimeline,
+};
 use windows::{
     Foundation::TypedEventHandler,
     Media::Control::{
         GlobalSystemMediaTransportControlsSession as GsmtcSession,
         GlobalSystemMediaTransportControlsSessionManager as GsmtcManager,
+        GlobalSystemMediaTransportControlsSessionPlaybackControls,
         GlobalSystemMediaTransportControlsSessionPlaybackStatus as GsmtcPlaybackStatus,
         GlobalSystemMediaTransportControlsSessionTimelineProperties as GsmtcTimeline,
         MediaPropertiesChangedEventArgs, PlaybackInfoChangedEventArgs, SessionsChangedEventArgs,
@@ -108,6 +111,7 @@ impl MediaPlayersSystem for WindowsMediaPlayers {
         // pre-extraction to avoid flickering on the ui
         request_icon_extraction_from_umid(&umid);
 
+        let playback_info = session.GetPlaybackInfo()?;
         let player = MediaPlayer {
             umid: id.to_owned(),
             title: properties.Title().unwrap_or_default().to_string_lossy(),
@@ -119,9 +123,10 @@ impl MediaPlayersSystem for WindowsMediaPlayers {
                 .Thumbnail()
                 .ok()
                 .and_then(|stream| WindowsApi::extract_thumbnail_from_ref(stream).ok()),
-            playing: session.GetPlaybackInfo()?.PlaybackStatus()? == GsmtcPlaybackStatus::Playing,
+            playing: playback_info.PlaybackStatus()? == GsmtcPlaybackStatus::Playing,
             timeline: timeline_from_native(session.GetTimelineProperties()?)?,
             default: false,
+            available_controls: available_controls_from_native(playback_info.Controls()?)?,
         };
 
         let on_event = self
@@ -164,6 +169,12 @@ impl MediaPlayersSystem for WindowsMediaPlayers {
         Ok(status == GsmtcPlaybackStatus::Playing)
     }
 
+    fn available_controls(&self, id: &str) -> Result<MediaPlayerAvailableControls> {
+        Ok(available_controls_from_native(
+            self.session(id)?.GetPlaybackInfo()?.Controls()?,
+        )?)
+    }
+
     fn timeline(&self, id: &str) -> Result<MediaPlayerTimeline> {
         Ok(timeline_from_native(
             self.session(id)?.GetTimelineProperties()?,
@@ -171,18 +182,42 @@ impl MediaPlayersSystem for WindowsMediaPlayers {
     }
 
     fn skip_next(&self, id: &str) -> Result<()> {
+        if !self.available_controls(id)?.next {
+            return Err("This player does not support next track".into());
+        }
         self.control(id, "skip next", |s| s.TrySkipNextAsync()?.join())
     }
 
     fn skip_previous(&self, id: &str) -> Result<()> {
+        if !self.available_controls(id)?.previous {
+            return Err("This player does not support previous track".into());
+        }
         self.control(id, "skip previous", |s| s.TrySkipPreviousAsync()?.join())
     }
 
     fn toggle_play_pause(&self, id: &str) -> Result<()> {
-        self.control(id, "toggle play", |s| s.TryTogglePlayPauseAsync()?.join())
+        let controls = self.available_controls(id)?;
+        if controls.toggle_play_pause {
+            return self.control(id, "toggle play", |s| s.TryTogglePlayPauseAsync()?.join());
+        }
+        // some players only expose explicit play and pause commands
+        if self.is_playing(id)? {
+            if !controls.pause {
+                return Err("This player does not support pause".into());
+            }
+            self.control(id, "pause", |s| s.TryPauseAsync()?.join())
+        } else {
+            if !controls.play {
+                return Err("This player does not support play".into());
+            }
+            self.control(id, "play", |s| s.TryPlayAsync()?.join())
+        }
     }
 
     fn seek(&self, id: &str, position: i64) -> Result<()> {
+        if !self.available_controls(id)?.seek {
+            return Err("This player does not support seeking".into());
+        }
         // Windows expects the position in 100ns ticks
         let ticks = position / 100;
         self.control(id, "seek", |s| {
@@ -206,16 +241,14 @@ impl WindowsMediaPlayers {
             .ok_or_else(|| format!("Media player {id} not loaded"))?)
     }
 
-    /// Runs a media control. Unknown players are ignored.
+    /// Runs a media control; a vanished source is reported to the caller.
     fn control(
         &self,
         id: &str,
         action: &str,
         f: impl FnOnce(&GsmtcSession) -> windows_core::Result<bool>,
     ) -> Result<()> {
-        let Some(session) = self.sessions.get(id, |s| s.session.clone()) else {
-            return Ok(());
-        };
+        let session = self.session(id)?;
         if !f(&session)? {
             return Err(format!("failed to {action}").into());
         }
@@ -338,5 +371,27 @@ fn timeline_from_native(raw: GsmtcTimeline) -> windows_core::Result<MediaPlayerT
         min_seek: raw.MinSeekTime()?.Duration.saturating_mul(100),
         max_seek: raw.MaxSeekTime()?.Duration.saturating_mul(100),
         last_updated_time: raw.LastUpdatedTime()?.UniversalTime,
+    })
+}
+
+fn available_controls_from_native(
+    controls: GlobalSystemMediaTransportControlsSessionPlaybackControls,
+) -> windows_core::Result<MediaPlayerAvailableControls> {
+    Ok(MediaPlayerAvailableControls {
+        play: controls.IsPlayEnabled()?,
+        pause: controls.IsPauseEnabled()?,
+        stop: controls.IsStopEnabled()?,
+        record: controls.IsRecordEnabled()?,
+        fast_forward: controls.IsFastForwardEnabled()?,
+        rewind: controls.IsRewindEnabled()?,
+        previous: controls.IsPreviousEnabled()?,
+        next: controls.IsNextEnabled()?,
+        channel_up: controls.IsChannelUpEnabled()?,
+        channel_down: controls.IsChannelDownEnabled()?,
+        toggle_play_pause: controls.IsPlayPauseToggleEnabled()?,
+        shuffle: controls.IsShuffleEnabled()?,
+        repeat: controls.IsRepeatEnabled()?,
+        playback_rate: controls.IsPlaybackRateEnabled()?,
+        seek: controls.IsPlaybackPositionEnabled()?,
     })
 }

@@ -44,6 +44,18 @@ let online = lazyRune(() => invoke(SeelenCommand.GetNetworkInternetConnection));
 subscribe(SeelenEvent.NetworkInternetConnection, online.setByPayload);
 await online.init();
 
+export const WIFI_INTERFACE_TYPE = "IEEE80211";
+
+/**
+ * Same probe url Windows opens on captive portal detection: plain HTTP so the portal can
+ * intercept it and redirect to its sign-in page (HTTPS would fail with a certificate error).
+ */
+const CAPTIVE_PORTAL_PROBE_URL = "http://www.msftconnecttest.com/redirect";
+
+function openCaptivePortal() {
+  invoke(SeelenCommand.OpenFile, { path: CAPTIVE_PORTAL_PROBE_URL });
+}
+
 /**
  * Ethernet interfaces with link, physical or virtual. Unplugged ones are hidden (they would
  * only add noise on laptops/docks with an unused port). The one holding the default route
@@ -53,6 +65,11 @@ const ethernetAdapters = $derived(
   adapters.value
     .filter((a) => /* a.type === "ETHERNET_CSMACD" && */ a.status === AdapterStatus.up)
     .toSorted((a, b) => Number(b.isDefault) - Number(a.isDefault)),
+);
+
+/** Wi-Fi adapters are listed with the others, they carry the captive portal state. */
+const wifiCaptivePortal = $derived(
+  adapters.value.some((a) => a.type === WIFI_INTERFACE_TYPE && a.captivePortal),
 );
 
 // Scans while the popup is visible. Visibility (not focus) is the signal: a popup opened by hover
@@ -92,6 +109,15 @@ class State {
 
   get online(): boolean {
     return online.value;
+  }
+
+  /** The connected Wi-Fi network needs a web sign-in (public Wi-Fi, hotels...) to get access. */
+  get wifiCaptivePortal(): boolean {
+    return wifiCaptivePortal;
+  }
+
+  openCaptivePortal() {
+    openCaptivePortal();
   }
 
   get wifiRadio() {

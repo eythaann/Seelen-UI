@@ -7,6 +7,9 @@ adapter:
   title: Network adapters
   virtual: Virtual
 available: Available networks
+captive_portal:
+  sign_in: Sign in
+  status: Sign-in required
 connect: Connect
 connected: Connected to
 connecting: Connecting...

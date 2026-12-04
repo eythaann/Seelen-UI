@@ -914,9 +914,9 @@ checksum = "6245d59a3e82a7fc217c5828a6692dbc6dfb63a0c8c90495621f7b9d79704a0e"
 
 [[package]]
 name = "cookie"
-version = "0.18.1"
+version = "0.18.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "4ddef33a339a91ea89fb53151bd0a4689cfce27055c291dfa69945475d22c747"
+checksum = "d55f2d6c30eeec7d5c6f98bd4395d4abb1895629eab97ee6522d340623615f8a"
 dependencies = [
  "aes-gcm",
  "base64 0.22.1",
@@ -1117,7 +1117,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "d045de693cb712d0b22c6a64be5b953f67b3ce00ab5ad3dd5d8b441886ab8e1a"
 dependencies = [
  "quote",
- "syn 2.0.119",
+ "syn 3.0.6",
 ]
 
 [[package]]
@@ -5488,7 +5488,7 @@ dependencies = [
 
 [[package]]
 name = "seelen-core"
-version = "2.8.12"
+version = "2.8.13"
 dependencies = [
  "base64 0.23.1",
  "chrono",
@@ -5514,7 +5514,7 @@ dependencies = [
 
 [[package]]
 name = "seelen-ui"
-version = "2.8.12"
+version = "2.8.13"
 dependencies = [
  "arc-swap",
  "backtrace",
@@ -5939,7 +5939,7 @@ checksum = "0c790de23124f9ab44544d7ac05d60440adc586479ce501c1d6d7da3cd8c9cf5"
 
 [[package]]
 name = "slu-ipc"
-version = "2.8.12"
+version = "2.8.13"
 dependencies = [
  "clap",
  "interprocess",
@@ -5956,7 +5956,7 @@ dependencies = [
 
 [[package]]
 name = "slu-macros"
-version = "2.8.12"
+version = "2.8.13"
 dependencies = [
  "proc-macro2",
  "quote",
@@ -5965,7 +5965,7 @@ dependencies = [
 
 [[package]]
 name = "slu-utils"
-version = "2.8.12"
+version = "2.8.13"
 dependencies = [
  "base64 0.23.1",
  "crossbeam-channel",
@@ -5977,7 +5977,7 @@ dependencies = [
 
 [[package]]
 name = "sluhk"
-version = "2.8.12"
+version = "2.8.13"
 dependencies = [
  "slu-ipc",
  "uuid 1.27.0",

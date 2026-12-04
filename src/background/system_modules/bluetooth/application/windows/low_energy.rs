@@ -7,7 +7,7 @@ use windows::{
 use crate::{
     error::{Result, ResultLogExt},
     system_modules::bluetooth::application::windows::{
-        BluetoothDeviceType, RawBluetoothEvent, state::BluetoothState,
+        BluetoothDeviceType, RawBluetoothEvent, battery::BatteryReader, state::BluetoothState,
     },
 };
 
@@ -15,6 +15,7 @@ pub struct BluetoothLEDeviceWrapper {
     pub(super) id: String,
     pub(super) raw: BluetoothLEDevice,
     pub(super) state: SerializableBluetoothDevice,
+    battery: BatteryReader,
     /// Held to keep the BLE connection alive; None when disconnected.
     connection_session: Option<GattSession>,
 
@@ -46,19 +47,40 @@ impl BluetoothLEDeviceWrapper {
                 Ok(())
             }))?;
 
-        Ok(Self {
+        let mut battery = BatteryReader::new(&device.DeviceInformation()?);
+        let state = Self::to_serializable(device_id, &device, &mut battery)?;
+
+        let mut wrapper = Self {
             id: device_id.to_string(),
-            state: Self::to_serializable(device_id, &device)?,
+            state,
+            battery,
             raw: device,
             connection_session: None,
             name_changed_token,
             connection_status_changed_token,
-        })
+        };
+        wrapper.watch_battery();
+        Ok(wrapper)
     }
 
     pub fn refresh_state(&mut self) -> Result<()> {
-        self.state = Self::to_serializable(&self.id, &self.raw)?;
+        self.state = Self::to_serializable(&self.id, &self.raw, &mut self.battery)?;
+        self.watch_battery();
         Ok(())
+    }
+
+    /// Paired devices are watched to keep their battery level updated.
+    fn watch_battery(&mut self) {
+        if !self.state.paired {
+            return;
+        }
+        let id = self.id.clone();
+        self.battery.watch(move || {
+            BluetoothState::send(RawBluetoothEvent::DeviceUpdated(
+                id.clone(),
+                BluetoothDeviceType::LowEnergy,
+            ));
+        });
     }
 
     /// Connects by creating a GattSession with MaintainConnection=true.
@@ -83,6 +105,7 @@ impl BluetoothLEDeviceWrapper {
     pub fn to_serializable(
         id: &str,
         device: &BluetoothLEDevice,
+        battery: &mut BatteryReader,
     ) -> Result<SerializableBluetoothDevice> {
         use seelen_core::system_state::class_of_device_enums::BluetoothClass;
         use windows::Devices::Bluetooth::BluetoothConnectionStatus;
@@ -108,6 +131,7 @@ impl BluetoothLEDeviceWrapper {
             is_low_energy: true,
             class_raw: None,
             appearance_raw: Some(appearance_raw),
+            battery_level: battery.read(is_connected),
         })
     }
 }

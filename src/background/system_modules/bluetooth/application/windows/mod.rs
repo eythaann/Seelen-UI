@@ -1,3 +1,4 @@
+mod battery;
 mod classic;
 mod low_energy;
 mod state;

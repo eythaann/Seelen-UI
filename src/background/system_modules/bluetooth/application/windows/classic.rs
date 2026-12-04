@@ -8,7 +8,7 @@ use windows::{
 use crate::{
     error::{Result, ResultLogExt},
     system_modules::bluetooth::application::windows::{
-        BluetoothDeviceType, RawBluetoothEvent, state::BluetoothState,
+        BluetoothDeviceType, RawBluetoothEvent, battery::BatteryReader, state::BluetoothState,
     },
 };
 
@@ -16,6 +16,7 @@ pub struct BluetoothDeviceWrapper {
     pub(super) id: String,
     pub(super) raw: BluetoothDevice,
     pub(super) state: SerializableBluetoothDevice,
+    battery: BatteryReader,
 
     name_changed_token: i64,
     connection_status_changed_token: i64,
@@ -45,23 +46,45 @@ impl BluetoothDeviceWrapper {
                 Ok(())
             }))?;
 
-        Ok(Self {
+        let mut battery = BatteryReader::new(&device.DeviceInformation()?);
+        let state = Self::to_serializable(device_id, &device, &mut battery)?;
+
+        let mut wrapper = Self {
             id: device_id.to_string(),
-            state: Self::to_serializable(device_id, &device)?,
+            state,
+            battery,
             raw: device,
             name_changed_token,
             connection_status_changed_token,
-        })
+        };
+        wrapper.watch_battery();
+        Ok(wrapper)
     }
 
     pub fn refresh_state(&mut self) -> Result<()> {
-        self.state = Self::to_serializable(&self.id, &self.raw)?;
+        self.state = Self::to_serializable(&self.id, &self.raw, &mut self.battery)?;
+        self.watch_battery();
         Ok(())
+    }
+
+    /// Paired devices are watched to keep their battery level updated.
+    fn watch_battery(&mut self) {
+        if !self.state.paired {
+            return;
+        }
+        let id = self.id.clone();
+        self.battery.watch(move || {
+            BluetoothState::send(RawBluetoothEvent::DeviceUpdated(
+                id.clone(),
+                BluetoothDeviceType::Classic,
+            ));
+        });
     }
 
     pub fn to_serializable(
         id: &str,
         device: &BluetoothDevice,
+        battery: &mut BatteryReader,
     ) -> Result<SerializableBluetoothDevice> {
         use seelen_core::system_state::class_of_device_enums::{
             BluetoothClass, BluetoothMajorServiceClass,
@@ -95,6 +118,7 @@ impl BluetoothDeviceWrapper {
             is_low_energy: false,
             class_raw: Some(class_value),
             appearance_raw: None,
+            battery_level: battery.read(is_connected),
         })
     }
 }

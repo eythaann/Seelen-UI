@@ -5,6 +5,7 @@
   import { onMount } from "svelte";
   import { t } from "./i18n/index.ts";
   import { previewState } from "./state.svelte.ts";
+  import MediaControls from "./MediaControls.svelte";
   import {
     contentViewport,
     LivePreviewController,
@@ -211,4 +212,5 @@
       </div>
     {/each}
   </div>
+  <MediaControls windows={previewState.currentInteractables} />
 </div>
