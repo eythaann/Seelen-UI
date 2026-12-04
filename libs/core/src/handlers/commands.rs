@@ -407,6 +407,9 @@ slu_commands_declaration! {
     TriggerWidget =
         @fallible()
         trigger_widget(payload: WidgetTriggerPayload),
+    DismissWidget =
+        @fallible()
+        dismiss_widget(id: WidgetId),
     TriggerContextMenu =
         @webview()
         @fallible()

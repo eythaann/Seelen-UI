@@ -1,9 +1,10 @@
 import { invoke, SeelenCommand, Widget } from "@seelen-ui/lib";
-import { emit } from "@tauri-apps/api/event";
 import { Alignment, SeelenWegSide, TriggerSource, type UserAppWindow, type WidgetId } from "@seelen-ui/lib/types";
+import { PreviewRequestTracker } from "./previewRequest.ts";
 import { settingsState } from "./state/settings.svelte.ts";
 
-export const PREVIEW_DISMISS_EVENT = "weg-preview::dismiss";
+const PREVIEW_WIDGET_ID = "@seelen/weg-preview" as WidgetId;
+const previewRequests = new PreviewRequestTracker(() => invoke(SeelenCommand.DismissWidget, { id: PREVIEW_WIDGET_ID }));
 
 /** Hover time on a dock item before its preview opens. */
 const HOVER_DWELL_MS = 350;
@@ -28,11 +29,11 @@ export function onHoverPreviewItemLeave(itemEl: HTMLElement): void {
   }
 }
 
-/** Dismisses any currently open window preview popup without spawning it if unloaded. */
+/** Dismisses any open or pending window preview popup without spawning it if unloaded. */
 export function dismissPreviewWidget(): void {
   hoverPreviewItem = null;
   hoverPreviewLeftAt = -Infinity;
-  emit(PREVIEW_DISMISS_EVENT).catch(() => {});
+  previewRequests.dismiss();
 }
 
 export async function triggerPreviewWidget(
@@ -40,12 +41,13 @@ export async function triggerPreviewWidget(
   windows: UserAppWindow[],
   hover = false,
 ): Promise<void> {
+  const token = previewRequests.beginTrigger();
   hoverPreviewItem = hover ? itemEl : null;
   hoverPreviewLeftAt = -Infinity;
   const dockSide = settingsState.position;
 
   const origin = await Widget.self.window.outerPosition();
-  if (!itemEl.isConnected || (hover && !itemEl.matches(":hover"))) return;
+  if (!previewRequests.isCurrent(token) || !itemEl.isConnected || (hover && !itemEl.matches(":hover"))) return;
   const elRect = itemEl.getBoundingClientRect();
 
   const toPhysical = (n: number) => Math.round(n * globalThis.devicePixelRatio);
@@ -88,17 +90,19 @@ export async function triggerPreviewWidget(
       break;
   }
 
-  return invoke(SeelenCommand.TriggerWidget, {
-    payload: {
-      id: "@seelen/weg-preview" as WidgetId,
-      desiredPosition: { x, y },
-      alignX,
-      alignY,
-      source: hover ? TriggerSource.Hover : TriggerSource.Click,
-      anchorRect: viewRect,
-      customArgs: {
-        hwnds: windows.map((w) => w.id),
+  return previewRequests.trackTrigger(
+    invoke(SeelenCommand.TriggerWidget, {
+      payload: {
+        id: PREVIEW_WIDGET_ID,
+        desiredPosition: { x, y },
+        alignX,
+        alignY,
+        source: hover ? TriggerSource.Hover : TriggerSource.Click,
+        anchorRect: viewRect,
+        customArgs: {
+          hwnds: windows.map((w) => w.id),
+        },
       },
-    },
-  });
+    }),
+  );
 }
