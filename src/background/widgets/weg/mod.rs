@@ -5,6 +5,8 @@ mod windows;
 
 #[cfg(windows)]
 use self::windows as imp;
+#[cfg(windows)]
+pub use self::windows::listen_for_taskbar_changes;
 
 use seelen_core::state::WegItemData;
 use slu_ipc::messages::SvcAction;
