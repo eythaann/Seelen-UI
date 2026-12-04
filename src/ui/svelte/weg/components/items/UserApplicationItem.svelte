@@ -7,7 +7,13 @@
   import { settingsState } from "../../state/settings.svelte.ts";
   import { focused, windowsState } from "../../state/windows.svelte.ts";
   import { getUserApplicationContextMenu, launchItem } from "../../appMenu.ts";
-  import { hoverPreviewDelay, onHoverPreviewItemLeave, triggerPreviewWidget } from "../../previewWidget.ts";
+  import {
+    dismissPreviewWidget,
+    hoverPreviewDelay,
+    onHoverPreviewItemLeave,
+    triggerPreviewWidget,
+  } from "../../previewWidget.ts";
+  import { pickNextWindowToFocus, shouldCycleWindowsOnClick } from "../../windowCycle.ts";
   import { CssHandled } from "libs/ui/svelte/utils/animations.ts";
   import { getBadge } from "../../state/badge.svelte.ts";
   import Icon from "libs/ui/svelte/components/Icon/Icon.svelte";
@@ -51,17 +57,37 @@
   }
   onDestroy(cancelHover);
 
-  function onClick() {
+  const RAPID_CYCLE_MS = 600;
+  let lastCycled: { id: string; at: number } | null = null;
+
+  function onClick(e: MouseEvent) {
     cancelHover();
     if (windows.length > 1) {
-      triggerPreviewWidget(itemEl!, windows);
+      if (shouldCycleWindowsOnClick(e.ctrlKey, settingsState.isPreviewWidgetEnabled)) {
+        const now = performance.now();
+        const rapidId = lastCycled && now - lastCycled.at < RAPID_CYCLE_MS ? lastCycled.id : null;
+        const next = pickNextWindowToFocus(windows, windowsState.delayedFocused?.id, rapidId);
+        if (next) {
+          lastCycled = { id: next.id, at: now };
+          dismissPreviewWidget();
+          invoke(SeelenCommand.WegToggleWindowState, {
+            id: next.id,
+            wasFocused: false,
+          });
+        }
+      } else {
+        lastCycled = null;
+        triggerPreviewWidget(itemEl!, windows);
+      }
       return;
     }
 
+    lastCycled = null;
     const win = windows[0];
     if (!win) {
       launchItem(item, false);
     } else {
+      dismissPreviewWidget();
       invoke(SeelenCommand.WegToggleWindowState, {
         id: win.id,
         wasFocused: windowsState.delayedFocused?.id === win.id,
