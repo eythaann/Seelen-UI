@@ -10,8 +10,7 @@ await Widget.self.init({
   autoSizeByContent: root,
   // Re-triggered with new content (another dock item) while visible.
   toggleOnTrigger: false,
-  // Reuse the native renderer across hovers; hiding already releases its DWM surfaces.
-  closeOnHide: false,
+  // closeOnHide: false,
 });
 
 mount(App, {

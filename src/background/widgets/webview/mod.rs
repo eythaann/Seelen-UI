@@ -163,6 +163,11 @@ pub fn lock_rasterization_scale_to_one(webview: &tauri::WebviewWindow) -> Result
     imp::lock_rasterization_scale_to_one(webview)
 }
 
+/// Makes the webview release the memory it is not using, as if the OS was under memory pressure.
+pub fn simulate_memory_pressure(webview: &tauri::WebviewWindow) {
+    imp::simulate_memory_pressure(webview)
+}
+
 impl Drop for WidgetWebview {
     fn drop(&mut self) {
         // Only destroy if Tauri's manager still holds the window. When

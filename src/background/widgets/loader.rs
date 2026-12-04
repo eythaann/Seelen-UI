@@ -42,6 +42,11 @@ const LIVENESS_PROVE_MAX_RETRIES: u8 = 5;
 // Grace period after session resume or soft_restart to let the webview finish reloading.
 const LIVENESS_RELOAD_GRACE_PERIOD: Duration = Duration::from_secs(10);
 
+// Widgets sit occluded/background almost all the time, so the OS never signals real
+// memory pressure to their renderer and the JS heap balloons unchecked. Simulating it
+// periodically forces WebView2 to actually release freed pages back to the OS.
+const MEMORY_PRESSURE_INTERVAL: Duration = Duration::from_secs(30);
+
 pub struct WidgetDeployment {
     pub definition: Arc<Widget>,
     pub pods: SyncHashMap<WidgetWebviewLabel, WidgetPod>,
@@ -169,6 +174,7 @@ pub struct WidgetPod {
 
     live: Arc<tokio::sync::Notify>,
     liveness_prove_handle: Option<tokio::task::JoinHandle<()>>,
+    memory_pressure_handle: Option<tokio::task::JoinHandle<()>>,
     retries: Arc<AtomicU8>,
 }
 
@@ -189,6 +195,7 @@ impl WidgetPod {
             owner_hwnd,
             live: Arc::new(tokio::sync::Notify::new()),
             liveness_prove_handle: None,
+            memory_pressure_handle: None,
             retries: Arc::new(AtomicU8::new(0)),
         }
     }
@@ -230,6 +237,14 @@ impl WidgetPod {
 
     pub fn is_ready(&self) -> bool {
         self.window.is_some() && self.status() == &WidgetStatus::Ready
+    }
+
+    fn within_initial_mount_grace(
+        &self,
+        now: tokio::time::Instant,
+        deadline: tokio::time::Instant,
+    ) -> bool {
+        self.status() == &WidgetStatus::Mounting && now < deadline
     }
 
     pub fn prepare_reload(&mut self) -> Option<tauri::WebviewWindow> {
@@ -280,6 +295,7 @@ impl WidgetPod {
                 let status = pod.initial_window_status(hwnd);
                 pod.set_status(status);
                 pod.start_liveness_prove();
+                pod.start_memory_pressure_simulation();
                 pod.is_ready()
             });
             if ready == Some(true) {
@@ -337,6 +353,22 @@ impl WidgetPod {
         });
     }
 
+    fn start_memory_pressure_simulation(&mut self) {
+        let Some(window) = &self.window else {
+            return;
+        };
+        let webview = window.handle();
+
+        let handle = get_tokio_handle().spawn(async move {
+            loop {
+                tokio::time::sleep(MEMORY_PRESSURE_INTERVAL).await;
+                webview::simulate_memory_pressure(&webview);
+            }
+        });
+
+        self.memory_pressure_handle = Some(handle);
+    }
+
     fn start_liveness_prove(&mut self) {
         if let Some(window) = &self.window {
             let live = self.live.clone();
@@ -353,7 +385,7 @@ impl WidgetPod {
         let handle = get_tokio_handle().spawn(async move {
             let app = get_app_handle();
             let mut was_suspended = false;
-            let mut mount_started = tokio::time::Instant::now();
+            let mount_deadline = tokio::time::Instant::now() + MOUNT_GRACE;
             let mut missed_once = false;
 
             loop {
@@ -367,17 +399,8 @@ impl WidgetPod {
                 if was_suspended {
                     was_suspended = false;
                     missed_once = false;
-                    mount_started = tokio::time::Instant::now();
                     retries.store(0, std::sync::atomic::Ordering::SeqCst);
                     tokio::time::sleep(LIVENESS_RELOAD_GRACE_PERIOD).await;
-                    continue;
-                }
-
-                // A cold renderer has not installed its event handlers yet. Keep
-                // recovery bounded even if its frontend never reaches Ready.
-                if mount_started.elapsed() < MOUNT_GRACE
-                    && !Self::with_current(&label, &generation, |pod| pod.is_ready()).unwrap_or(false)
-                {
                     continue;
                 }
 
@@ -393,6 +416,12 @@ impl WidgetPod {
                         retries.store(0, std::sync::atomic::Ordering::SeqCst);
                     }
                     _ = tokio::time::sleep(LIVENESS_PROVE_WAIT_TIMEOUT) => {
+                        if Self::with_current(&label, &generation, |pod| {
+                            pod.within_initial_mount_grace(tokio::time::Instant::now(), mount_deadline)
+                        }) == Some(true) {
+                            log::debug!("Liveness ping missed during initial mount of {label}");
+                            continue;
+                        }
                         if !missed_once {
                             missed_once = true;
                             continue;
@@ -404,7 +433,6 @@ impl WidgetPod {
                         if attempt < LIVENESS_PROVE_MAX_RETRIES {
                             let window = Self::with_current(&label, &generation, Self::prepare_reload).flatten();
                             if let Some(window) = window {
-                                mount_started = tokio::time::Instant::now();
                                 window.reload().log_error();
                             }
                         } else {
@@ -440,12 +468,30 @@ impl Drop for WidgetPod {
         if let Some(handle) = self.liveness_prove_handle.take() {
             handle.abort();
         }
+        if let Some(handle) = self.memory_pressure_handle.take() {
+            handle.abort();
+        }
     }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn only_the_first_mount_can_defer_watchdog_recovery() {
+        let label = WidgetWebviewLabel::new(&"@seelen/weg-preview".into(), None, None);
+        let mut pod = WidgetPod::create(label, None, PodSource::Static);
+        let now = tokio::time::Instant::now();
+        let deadline = now + MOUNT_GRACE;
+        pod._status = WidgetStatus::Mounting;
+        assert!(pod.within_initial_mount_grace(now, deadline));
+        assert!(!pod.within_initial_mount_grace(deadline, deadline));
+        for status in [WidgetStatus::Ready, WidgetStatus::Restarting] {
+            pod._status = status;
+            assert!(!pod.within_initial_mount_grace(now, deadline));
+        }
+    }
 
     #[test]
     fn readiness_reported_during_creation_belongs_to_the_reporting_window() {
