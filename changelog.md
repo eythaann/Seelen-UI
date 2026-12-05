@@ -8,6 +8,12 @@
   monitor scales.
 - toolbar/dock: the screen space reserved for the bars was lost after Explorer restarted, so maximized windows went
   under them (#2055).
+- everything (dock, task switcher, window manager, etc.) freezing while the PC is used through Remote Desktop, as the
+  session was treated like a locked one.
+- background events (session, display, power, clipboard, etc.) randomly stopping for good, as a harmless return value of
+  `TranslateMessage` was handled as an error and ended the background window's message loop.
+- release builds failing on the settings app bundle, as `react-router` imports React's `useOptimistic`, which Preact
+  doesn't provide.
 
 ## [2.8.12]
 

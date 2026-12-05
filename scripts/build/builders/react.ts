@@ -41,7 +41,8 @@ export function createReactBuildConfig(
       createCopyPublicPlugin(appFolders),
     ],
     alias: {
-      react: `${NODE_MODULES_DIR}/preact/compat/`,
+      // `preact/compat` + the React APIs it lacks, see the module
+      react: "./libs/ui/react/compat/index.js",
       "react/jsx-runtime": `${NODE_MODULES_DIR}/preact/jsx-runtime`,
       "react-dom": `${NODE_MODULES_DIR}/preact/compat/`,
       "react-dom/*": `${NODE_MODULES_DIR}/preact/compat/*`,
