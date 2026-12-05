@@ -8,8 +8,10 @@ eye_care: Eye Care
 fm_radio: FM Radio
 hdr: High Dynamic Range
 hotspot: Hotspot
+input_device: Input Device
 light_mode: Light Mode
 mobile_broadband: Mobile Broadband
 night_light: Night Light
+output_device: Output Device
 power: Power
 unknown: Unknown
