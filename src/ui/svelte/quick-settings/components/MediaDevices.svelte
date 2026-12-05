@@ -40,6 +40,7 @@
       class="quick-settings-device"
       data-skin="default"
       value={defaultOutput.id}
+      aria-label={$t("output_device")}
       onchange={(e) => setDefaultDevice(e.currentTarget.value)}
     >
       {#each state.mediaOutputs as device (device.id)}
@@ -74,6 +75,7 @@
       class="quick-settings-device"
       data-skin="default"
       value={defaultInput.id}
+      aria-label={$t("input_device")}
       onchange={(e) => setDefaultDevice(e.currentTarget.value)}
     >
       {#each state.mediaInputs as device (device.id)}
