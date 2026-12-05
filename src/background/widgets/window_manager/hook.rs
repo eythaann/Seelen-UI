@@ -128,8 +128,11 @@ impl WindowManagerV2 {
     }
 
     pub fn process_window_event(event: WindowEvent, window: Window) -> Result<()> {
+        // the state keeps tracking the windows while the widget is disabled,
+        // but they should not be moved or reordered.
+        let enabled = FULL_STATE.load().is_widget_enabled(&WidgetId::known_wm());
         match event {
-            WindowEvent::Foregrounded => {
+            WindowEvent::Foregrounded if enabled => {
                 let mut state = WM_STATE.lock();
                 if state.pending_reservation.is_some() {
                     state.cancel_reservation();
@@ -155,10 +158,10 @@ impl WindowManagerV2 {
 
                 Self::bring_layout_to_front(&window, &tiled);
             }
-            WindowEvent::ForegroundRectChanged => {
+            WindowEvent::ForegroundRectChanged if enabled => {
                 Self::synthetic_foreground_location_change(&window)?;
             }
-            WindowEvent::MoveSizeEnded => {
+            WindowEvent::MoveSizeEnded if enabled => {
                 Self::system_move_size_end(&window)?;
                 Self::force_retiling()?;
             }
