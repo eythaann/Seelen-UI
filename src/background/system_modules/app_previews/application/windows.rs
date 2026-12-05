@@ -5,6 +5,9 @@ use std::sync::Arc;
 use image::RgbaImage;
 use seelen_core::system_state::{LiveWindowPreviewState, WindowHandle, WindowPreviewTarget};
 use win_screenshot::prelude::capture_window;
+use windows::Win32::UI::WindowsAndMessaging::{
+    WINDOW_EX_STYLE, WINDOW_STYLE, WS_CAPTION, WS_EX_LAYERED, WS_POPUP,
+};
 
 use crate::{
     error::Result,
@@ -79,6 +82,15 @@ impl AppPreviewsSystem for WindowsAppPreviews {
             return Ok(None);
         }
 
+        // PrintWindow on Embark's layered splash can stall the launcher before it starts
+        // the game. Its class name has a different suffix on each launch.
+        if is_embark_splash(
+            &window.class(),
+            WindowsApi::get_styles(window.hwnd()),
+            WindowsApi::get_ex_styles(window.hwnd()),
+        ) {
+            return Ok(None);
+        }
         let buf = capture_window(hwnd).map_err(|_| "Failed to capture window")?;
         let raw = RgbaImage::from_raw(buf.width, buf.height, buf.pixels)
             .ok_or("Failed to create image")?;
@@ -100,5 +112,35 @@ impl AppPreviewsSystem for WindowsAppPreviews {
         Ok(Some(
             image::imageops::crop_imm(&raw, crop_x, crop_y, crop_w, crop_h).to_image(),
         ))
+    }
+}
+
+fn is_embark_splash(class: &str, style: WINDOW_STYLE, ex_style: WINDOW_EX_STYLE) -> bool {
+    class.starts_with("EMBARKGAMEBOOT")
+        && style.contains(WS_POPUP)
+        && !style.contains(WS_CAPTION)
+        && ex_style.contains(WS_EX_LAYERED)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn identifies_only_the_layered_embark_splash() {
+        let class = "EMBARKGAMEBOOTvariable-suffix";
+        assert!(is_embark_splash(
+            class,
+            WINDOW_STYLE(0x94000000),
+            WINDOW_EX_STYLE(0xc0000)
+        ));
+        assert!(!is_embark_splash("OtherSplash", WS_POPUP, WS_EX_LAYERED));
+        assert!(!is_embark_splash(
+            class,
+            WS_POPUP | WS_CAPTION,
+            WS_EX_LAYERED
+        ));
+        assert!(!is_embark_splash(class, WS_POPUP, WINDOW_EX_STYLE(0)));
+        assert!(!is_embark_splash(class, WINDOW_STYLE(0), WS_EX_LAYERED));
     }
 }
