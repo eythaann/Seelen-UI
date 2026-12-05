@@ -1,3 +1,11 @@
+adapter:
+  connected: დაკავშირებულია
+  copy_ip: დააკოპირეთ IP მისამართი
+  no_internet: არა ინტერნეტი
+  show_all: ყველა ადაპტერის ჩვენება
+  show_less: ნაკლების ჩვენება
+  title: ქსელის გადამყვანები
+  virtual: ვირტუალური
 available: ხელმისაწვდომი ქსელები
 connect: დაკავშირება
 connected: დაკავშირებულია

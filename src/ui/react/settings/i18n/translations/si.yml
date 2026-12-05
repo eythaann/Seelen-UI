@@ -156,6 +156,10 @@ general:
   icon_pack:
     available: පවතින අයිකන ඇසුරුම්
     selected: ක්‍රියාකාරී අයිකන ඇසුරුම්
+    system_description: Windows සහ ඔබගේ ස්ථාපිත යෙදුම් වලින් උපුටා ගත් අයිකන.
+    system_name: පද්ධතිය
+    user_description: අයිකන සංස්කාරකය භාවිතයෙන් ඔබ අභිරුචිකරණය කළ අයිකන.
+    user_name: අභිරුචි අයිකන
   language: භාෂාව
   monday: සඳුදා
   performance_mode:
@@ -417,6 +421,7 @@ weg:
       all: සියල්ල
       label: ඇමුණුම් නොකළ අයිතම දෘශ්‍යතාව
       on_monitor: මොනිටරය මත
+      on_workspace: වැඩබිම මත
   label: ඩොක්/කාර්ය තීරුව
   margin: ආන්තිකය
   mode:

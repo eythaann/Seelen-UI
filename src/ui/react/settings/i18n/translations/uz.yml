@@ -161,6 +161,10 @@ general:
   icon_pack:
     available: Mavjud piktogramma to'plamlari
     selected: Faol piktogramma to'plamlari
+    system_description: Windows va o'rnatilgan ilovalaringizdan olingan piktogrammalar.
+    system_name: Tizim
+    user_description: Belgilar muharriri yordamida siz sozlagan piktogrammalar.
+    user_name: Maxsus piktogrammalar
   language: Til
   monday: dushanba
   performance_mode:
@@ -430,6 +434,7 @@ weg:
       all: Hammasi
       label: Ochilmagan elementlarning ko'rinishi
       on_monitor: Monitorda
+      on_workspace: Ish maydonida
   label: Dok / vazifalar paneli
   margin: Marja
   mode:

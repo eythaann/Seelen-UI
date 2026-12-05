@@ -11,7 +11,6 @@ import {
   WidgetStatus,
 } from "@seelen-ui/types";
 import { invoke, SeelenCommand, SeelenEvent } from "../../handlers/mod.ts";
-import { decodeBase64Url } from "@std/encoding";
 import { debounce } from "../../utils/async.ts";
 import { adjustPositionByPlacement, fitIntoMonitor, initMonitorsState } from "./positioning.ts";
 import { startThemingTool } from "../theme/theming.ts";
@@ -20,6 +19,7 @@ import { disableAnimationsOnPerformanceMode } from "./performance.ts";
 import { subscribe } from "../../handlers/mod.ts";
 import { WidgetBasics } from "./abstractions/mod.ts";
 import { getCurrentWebview } from "@tauri-apps/api/webview";
+import { cursorPosition } from "@tauri-apps/api/window";
 import { OPTIMISTIC_FRAME } from "./abstractions/3_autosize.ts";
 import { HoverDismissal } from "./hover.ts";
 
@@ -107,6 +107,11 @@ export class Widget extends WidgetBasics {
     const hoverDismissal = new HoverDismissal(
       () => this.rect,
       () => this.hide(),
+      {
+        subscribe: (onMove): Promise<() => void> =>
+          subscribe(SeelenEvent.GlobalMouseMove, ({ payload: [x, y] }) => onMove(x, y)),
+        position: cursorPosition,
+      },
     );
     let focusable = true;
 
@@ -467,4 +472,9 @@ function getDefinitionDefaultValues(definition: WidgetConfigDefinition): Record<
   }
 
   return config;
+}
+
+function decodeBase64Url(input: string): Uint8Array {
+  const binary = atob(input.replaceAll("-", "+").replaceAll("_", "/"));
+  return Uint8Array.from(binary, (char) => char.charCodeAt(0));
 }

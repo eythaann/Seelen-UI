@@ -1,22 +1,19 @@
 {
   "name": "seelen-ui",
-  "version": "2.8.12",
+  "version": "2.8.13",
   "description": "Seelen UI Project",
   "type": "module",
+  "workspaces": [
+    "libs/core"
+  ],
   "license": "AGPL-3.0-or-later",
   "scripts": {
     "tauri": "tauri",
-    "tauri:update": "tsx scripts/UpdateTauri.ts",
     "build:ui": "tsx scripts/build.ts",
-    "build:lib": "cd ./libs/core && deno task build && cd ../..",
-    "dev": "cargo build && tauri dev",
-    "test": "tsx --test \"src/ui/svelte/**/*.test.ts\"",
-    "translate": "tsx ./scripts/translate/mod.ts",
-    "type-check": "tsc --noEmit && svelte-check --tsconfig ./tsconfig.json && cd ./libs/core && deno check && cd ../..",
-    "version:start": "tsx ./scripts/versionish.ts start",
-    "version:finish": "tsx ./scripts/versionish.ts finish",
-    "preinstall": "npm run build:lib",
-    "postinstall": "lefthook install"
+    "build:lib": "npm run build -w @seelen-ui/lib",
+    "test": "tsx --test \"src/ui/svelte/**/*.test.ts\" \"libs/ui/**/*.test.ts\" && npm test -w @seelen-ui/lib",
+    "type-check": "tsc --noEmit && svelte-check --tsconfig ./tsconfig.json && npm run type-check -w @seelen-ui/lib",
+    "postinstall": "lefthook install && npm run build:lib"
   },
   "keywords": [],
   "author": {
@@ -54,9 +51,9 @@
   },
   "devDependencies": {
     "@commitlint/cli": "^20.5.0",
-    "@commitlint/config-conventional": "^20.5.0",
+    "@commitlint/config-conventional": "^21.3.0",
     "@nyariv/sandboxjs": "^0.9.4",
-    "@seelen-ui/lib": "file:./libs/core/npm",
+    "@seelen-ui/lib": "file:./libs/core",
     "@seelen/translation-toolkit": "^1.2.4",
     "@types/express": "^5.0.0",
     "@types/js-yaml": "^4.0.9",
@@ -76,7 +73,8 @@
     "lefthook": "^2.1.6",
     "lodash": "^4.18.1",
     "moment": "^2.30.1",
-    "react-i18next": "^17.0.4",
+    "oxlint": "^1.95.0",
+    "react-i18next": "^18.0.3",
     "react-icons": "^5.6.0",
     "real-react-dom": "npm:react-dom@^19.0.0",
     "svelte": "^5.55.4",

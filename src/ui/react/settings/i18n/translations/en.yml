@@ -152,6 +152,10 @@ general:
   icon_pack:
     available: Available Icon Packs
     selected: Active Icon Packs
+    system_description: Icons extracted from Windows and your installed apps.
+    system_name: System
+    user_description: Icons you customized using the icon editor.
+    user_name: Custom Icons
   language: Language
   monday: Monday
   performance_mode:
@@ -413,6 +417,7 @@ weg:
       all: All
       label: Unpinned Items Visibility
       on_monitor: On Monitor
+      on_workspace: On Workspace
   label: Dock/Taskbar
   margin: Margin
   mode:

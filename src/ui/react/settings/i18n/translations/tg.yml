@@ -160,6 +160,10 @@ general:
   icon_pack:
     available: Бастаҳои нишонаи дастрас
     selected: Бастаҳои нишонаи фаъол
+    system_description: Нишонаҳо аз Windows ва барномаҳои насбшудаи шумо истихроҷ карда шудаанд.
+    system_name: Система
+    user_description: Нишонаҳо, ки шумо бо истифода аз муҳаррири нишонаҳо фармоиш додаед.
+    user_name: Нишонаҳои фармоишӣ
   language: Забон
   monday: Душанбе
   performance_mode:
@@ -424,6 +428,7 @@ weg:
       all: Ҳама
       label: Намоиши ҷузъҳои ҷудонашуда
       on_monitor: Дар Монитор
+      on_workspace: Дар фазои корӣ
   label: Dock / супоришҳо
   margin: Маржа
   mode:

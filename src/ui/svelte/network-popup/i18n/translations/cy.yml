@@ -1,3 +1,11 @@
+adapter:
+  connected: Wedi'i gysylltu
+  copy_ip: Copïo cyfeiriad IP
+  no_internet: Dim rhyngrwyd
+  show_all: Dangoswch yr holl addaswyr
+  show_less: Dangos llai
+  title: Addaswyr rhwydwaith
+  virtual: Rhith
 available: Rhwydweithiau sydd ar gael
 connect: Cyswllt
 connected: Wedi'i gysylltu â

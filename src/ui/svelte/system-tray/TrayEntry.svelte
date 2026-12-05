@@ -65,7 +65,12 @@
     data-skin="transparent"
     onclick={(e) => onClick(e, item.sessionId)}
     ondblclick={(e) => onDoubleClick(e, item.sessionId)}
-    onauxclick={(e) => onClick(e, item.sessionId)}
+    onauxclick={(e) => {
+      // `auxclick` is also fired for the right button, already handled by `oncontextmenu`
+      if (e.button === 1) {
+        onClick(e, item.sessionId);
+      }
+    }}
     oncontextmenu={(e) => onClick(e, item.sessionId)}
     onmouseenter={() => {
       // invoke(SeelenCommand.SendSystemTrayIconAction, {
@@ -107,14 +112,14 @@
     </div>
 
     <span class="system-tray-item-label">
-      {item.tooltip || item.guid || `${item.windowHandle?.split("_")[0]}::${item.uid}`}
+      {item.tooltip || item.guid || `${item.windowHandle}::${item.uid}`}
     </span>
   </button>
 
   <button
     data-skin="transparent"
     class="system-tray-item-pin"
-    disabled={!item.registryKey}
+    disabled={!item.key}
     onclick={() => setPinned(item.sessionId, !item.isPromoted)}
   >
     <Icon name={item.isPromoted ? "TbPinnedOff" : "TbPin"} />

@@ -1,3 +1,11 @@
+adapter:
+  connected: מְחוּבָּר
+  copy_ip: העתק כתובת IP
+  no_internet: אין אינטרנט
+  show_all: הצג את כל המתאמים
+  show_less: הצג פחות
+  title: מתאמי רשת
+  virtual: וירטואלי
 available: רשתות זמינות
 connect: לְחַבֵּר
 connected: מחובר ל

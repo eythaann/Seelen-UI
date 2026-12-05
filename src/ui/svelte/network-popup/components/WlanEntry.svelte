@@ -59,7 +59,7 @@
     }, 0);
   });
 
-  async function onConnection() {
+  function onConnection() {
     transition.start(async () => {
       if (entry.connected) {
         await invoke(SeelenCommand.WlanDisconnect);
@@ -91,7 +91,7 @@
     if (e.key === "Enter") onConnection();
   }
 
-  async function onForget() {
+  function onForget() {
     if (!entry.ssid) return;
     const ssid = entry.ssid;
     transition.start(async () => {
@@ -123,6 +123,13 @@
     }
     return Array.from(detected);
   });
+
+  const needsSignIn = $derived(entry.connected && globalState.wifiCaptivePortal);
+
+  function onSignIn(e: MouseEvent) {
+    e.stopPropagation(); // the entry itself selects on click
+    globalState.openCaptivePortal();
+  }
 
   const showExtraInfo = $derived(selected && globalState.isDevtoolsEnabled);
 
@@ -170,6 +177,16 @@
       <Icon iconName="PiPasswordFill" title={entry.auth} />
     {/if}
   </div>
+
+  {#if needsSignIn}
+    <!-- always visible, not only when selected: it is the only way to get internet access -->
+    <div class="wlan-entry-sign-in">
+      <span class="wlan-entry-sign-in-status">{$t("captive_portal.status")}</span>
+      <button data-skin="solid" onclick={onSignIn}>
+        {$t("captive_portal.sign_in")}
+      </button>
+    </div>
+  {/if}
 
   {#if showExtraInfo}
     <ul class="wlan-entry-extra-info">

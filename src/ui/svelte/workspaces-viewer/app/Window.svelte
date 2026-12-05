@@ -50,7 +50,7 @@
       path={windowData?.relaunch?.icon || windowData?.process?.path}
     />
     <div class="window-title">
-      {windowData?.title || hwnd.split("_")[0]}
+      {windowData?.title || hwnd}
     </div>
     <button
       data-skin="transparent"

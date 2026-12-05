@@ -1,3 +1,11 @@
+adapter:
+  connected: បានភ្ជាប់
+  copy_ip: ចម្លងអាសយដ្ឋាន IP
+  no_internet: គ្មានអ៊ីនធឺណិត
+  show_all: បង្ហាញអាដាប់ទ័រទាំងអស់។
+  show_less: បង្ហាញតិច
+  title: អាដាប់ទ័របណ្តាញ
+  virtual: និម្មិត
 available: បណ្តាញដែលមាន
 connect: ភ្ជាប់
 connected: បានភ្ជាប់ទៅ

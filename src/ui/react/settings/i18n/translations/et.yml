@@ -154,6 +154,10 @@ general:
   icon_pack:
     available: Saadaval ikoonipaketid
     selected: Aktiivsed ikoonipaketid
+    system_description: Windowsist ja teie installitud rakendustest ekstraheeritud ikoonid.
+    system_name: Süsteem
+    user_description: Ikoonid, mille olete ikooniredaktoriga kohandanud.
+    user_name: Kohandatud ikoonid
   language: Keel
   monday: esmaspäev
   performance_mode:
@@ -417,6 +421,7 @@ weg:
       all: Kõik
       label: Kinnitamata üksuste nähtavus
       on_monitor: Monitoril
+      on_workspace: Tööruumis
   label: Dokk/ülesanderiba
   margin: Marginaal
   mode:

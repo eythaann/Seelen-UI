@@ -153,6 +153,10 @@ general:
   icon_pack:
     available: Awọn akopọ Aami ti o wa
     selected: Awọn akopọ Aami ti nṣiṣe lọwọ
+    system_description: Awọn aami ti o jade lati Windows ati awọn ohun elo ti o fi sii.
+    system_name: Eto
+    user_description: Awọn aami ti o ṣe adani nipa lilo olootu aami.
+    user_name: Awọn aami aṣa
   language: Ede
   monday: Monday
   performance_mode:
@@ -412,6 +416,7 @@ weg:
       all: Gbogbo
       label: Hihan Awọn nkan ti a ko pin
       on_monitor: Lori Atẹle
+      on_workspace: Lori aaye iṣẹ
   label: Dock / forkbar
   margin: Ẹlẹsin
   mode:

@@ -1,4 +1,7 @@
-use std::path::{Path, PathBuf};
+use std::{
+    fs, io,
+    path::{Path, PathBuf},
+};
 
 use windows::{
     Win32::{
@@ -13,7 +16,7 @@ use windows_core::Owned;
 use crate::{
     error::{Result, ResultLogExt},
     system_modules::system_tray::application::windows::util::Util,
-    utils::constants::SEELEN_COMMON,
+    utils::{atomic_write_file, constants::SEELEN_COMMON},
     windows_api::WindowsApi,
 };
 
@@ -97,29 +100,9 @@ impl TrayHookLoader {
             .parent()
             .ok_or("Failed to get executable directory")?;
 
-        // The DLL should be in the same directory as the executable
-        let source_dll_path = exe_dir.join("sluhk.dll");
-        if !source_dll_path.exists() {
-            return Err(format!("DLL not found at: {}", source_dll_path.display()).into());
-        }
-
-        // Copy to temp directory to ensure accessibility for hooks
-        // (MSIX installations in WindowsApps have restricted permissions)
-        let temp_dir = SEELEN_COMMON.app_temp_dir();
-        std::fs::create_dir_all(temp_dir)?;
-        let target_dll_path = temp_dir.join("sluhk.dll");
-
-        // Use read & write instead of copy to avoid encryption issues on MSIX/APPX
-        // when copying across different volumes (e.g., S: to C:)
-        let content = std::fs::read(&source_dll_path)?;
-        std::fs::write(&target_dll_path, content)?;
-        log::info!(
-            "Tray hook DLL copied from {} to {}",
-            source_dll_path.display(),
-            target_dll_path.display()
-        );
-
-        Ok(target_dll_path)
+        // Read the packaged bytes so an MSIX on another volume can use the same cache.
+        let content = fs::read(exe_dir.join("sluhk.dll"))?;
+        cache_tray_dll(SEELEN_COMMON.app_temp_dir(), &content)
     }
 
     /// Loads the DLL into memory
@@ -158,5 +141,116 @@ impl Drop for TrayHookLoader {
         // Owned<HHOOK> calls UnhookWindowsHookEx, Owned<HMODULE> calls FreeLibrary automatically.
         // Fields drop in declaration order: hook_handle first, then _dll_handle.
         log::info!("Tray hook unloaded");
+    }
+}
+
+fn cache_tray_dll(dir: &Path, content: &[u8]) -> Result<PathBuf> {
+    // Explorer can keep a DLL mapped after Seelen exits. Give each version its
+    // own path and reuse an intact copy without opening it for writing.
+    let hash = slu_utils::checksums::calculate_sha256(content);
+    let path = dir.join(format!("sluhk-{hash}.dll"));
+    match fs::read(&path) {
+        Ok(bytes) if bytes == content => {
+            remove_stale_tray_dlls(dir, &path);
+            return Ok(path);
+        }
+        Ok(_) => {}
+        Err(e) if e.kind() == io::ErrorKind::NotFound => {}
+        Err(e) => return Err(e.into()),
+    }
+
+    // Publish only a complete file. Another startup may already have published
+    // and loaded the same version while this one was writing.
+    if let Err(e) = atomic_write_file(&path, content)
+        && !fs::read(&path).is_ok_and(|bytes| bytes == content)
+    {
+        return Err(e);
+    }
+    remove_stale_tray_dlls(dir, &path);
+    Ok(path)
+}
+
+/// Best effort: copies still mapped by explorer can't be deleted, they are retried on the next start.
+fn remove_stale_tray_dlls(dir: &Path, current: &Path) {
+    let Ok(entries) = fs::read_dir(dir) else {
+        return;
+    };
+    for entry in entries.flatten() {
+        let path = entry.path();
+        let name = entry.file_name().to_string_lossy().to_string();
+        if path != current && name.starts_with("sluhk") && name.ends_with(".dll") {
+            let _ = fs::remove_file(&path);
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::os::windows::fs::OpenOptionsExt;
+    use windows::Win32::Storage::FileSystem::FILE_SHARE_READ;
+
+    struct TestDir(PathBuf);
+
+    impl TestDir {
+        fn new() -> Self {
+            let dir =
+                std::env::temp_dir().join(format!("slu-tray-dll-test-{}", uuid::Uuid::new_v4()));
+            fs::create_dir_all(&dir).unwrap();
+            Self(dir)
+        }
+    }
+
+    impl Drop for TestDir {
+        fn drop(&mut self) {
+            let _ = fs::remove_dir_all(&self.0);
+        }
+    }
+
+    fn lock_for_read(path: &Path) -> io::Result<fs::File> {
+        fs::OpenOptions::new()
+            .read(true)
+            .share_mode(FILE_SHARE_READ.0)
+            .open(path)
+    }
+
+    #[test]
+    fn restart_and_upgrade_while_old_tray_files_are_locked() -> Result<()> {
+        let dir = TestDir::new();
+        let legacy = dir.0.join("sluhk.dll");
+        fs::write(&legacy, b"old")?;
+        let _legacy_lock = lock_for_read(&legacy)?;
+        let first = cache_tray_dll(&dir.0, b"first")?;
+        let _first_lock = lock_for_read(&first)?;
+        assert_eq!(cache_tray_dll(&dir.0, b"first")?, first);
+        let next = cache_tray_dll(&dir.0, b"next")?;
+        assert_ne!(first, next);
+        assert_eq!(fs::read(&first)?, b"first");
+        assert_eq!(fs::read(&next)?, b"next");
+        assert_eq!(fs::read(&legacy)?, b"old");
+        Ok(())
+    }
+
+    #[test]
+    fn repairs_a_damaged_cached_copy_from_packaged_bytes() -> Result<()> {
+        let dir = TestDir::new();
+        let path = cache_tray_dll(&dir.0, b"packaged")?;
+        fs::write(&path, b"incomplete")?;
+        assert_eq!(cache_tray_dll(&dir.0, b"packaged")?, path);
+        assert_eq!(fs::read(&path)?, b"packaged");
+        Ok(())
+    }
+
+    #[test]
+    fn removes_unlocked_stale_copies() -> Result<()> {
+        let dir = TestDir::new();
+        let legacy = dir.0.join("sluhk.dll");
+        fs::write(&legacy, b"old")?;
+        let first = cache_tray_dll(&dir.0, b"first")?;
+        let next = cache_tray_dll(&dir.0, b"next")?;
+        assert!(!legacy.exists());
+        assert!(!first.exists());
+        assert_eq!(fs::read(&next)?, b"next");
+        Ok(())
     }
 }

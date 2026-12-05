@@ -1,3 +1,11 @@
+adapter:
+  connected: ເຊື່ອມຕໍ່
+  copy_ip: ສຳເນົາທີ່ຢູ່ IP
+  no_internet: ບໍ່ມີອິນເຕີເນັດ
+  show_all: ສະແດງອະແດັບເຕີທັງໝົດ
+  show_less: ສະແດງໜ້ອຍລົງ
+  title: ອະແດບເຕີເຄືອຂ່າຍ
+  virtual: Virtual
 available: ເຄືອຂ່າຍທີ່ມີຢູ່
 connect: ເຊື່ອມຕໍ່
 connected: ເຊື່ອມຕໍ່ກັບ

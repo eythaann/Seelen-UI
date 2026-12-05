@@ -5,7 +5,9 @@ use std::sync::{
     atomic::{AtomicBool, Ordering},
 };
 use windows::{
-    Devices::Enumeration::{DeviceInformation, DeviceInformationUpdate, DeviceWatcher},
+    Devices::Enumeration::{
+        DeviceInformation, DeviceInformationKind, DeviceInformationUpdate, DeviceWatcher,
+    },
     Foundation::{IPropertyValue, PropertyType, TypedEventHandler},
     Win32::Devices::DeviceAndDriverInstallation::CM_LOCATE_DEVNODE_FLAGS,
 };
@@ -71,14 +73,45 @@ impl DeviceEnumerator {
         F: Fn(DeviceEvent) + Send + Sync + 'static,
     {
         let query: String = query.into();
+        let watcher = DeviceInformation::CreateWatcherAqsFilter(&query.into())?;
+        Self::from_watcher(watcher, callback)
+    }
+
+    /// Same as [`Self::new`] but watching devices of the given kind, also requesting
+    /// `additional_properties` so `Updated` is triggered when one of them changes.
+    pub fn new_with_options<F>(
+        query: impl Into<String>,
+        additional_properties: &[&str],
+        kind: DeviceInformationKind,
+        callback: F,
+    ) -> Result<Self>
+    where
+        F: Fn(DeviceEvent) + Send + Sync + 'static,
+    {
+        let query: String = query.into();
+        let properties = windows_collections::IIterable::from(
+            additional_properties
+                .iter()
+                .map(|p| windows_core::HSTRING::from(*p))
+                .collect::<Vec<_>>(),
+        );
+        let watcher = DeviceInformation::CreateWatcherWithKindAqsFilterAndAdditionalProperties(
+            &query.into(),
+            &properties,
+            kind,
+        )?;
+        Self::from_watcher(watcher, callback)
+    }
+
+    fn from_watcher<F>(watcher: DeviceWatcher, callback: F) -> Result<Self>
+    where
+        F: Fn(DeviceEvent) + Send + Sync + 'static,
+    {
         let devices: Arc<TracedMutex<Vec<DeviceInformation>>> =
             Arc::new(TracedMutex::new(Vec::new()));
         let (enumeration_tx, enumeration_rx) = bounded(1);
         let enumeration_completed = Arc::new(AtomicBool::new(false));
         let callback: DeviceChangeCallback = Arc::new(callback) as DeviceChangeCallback;
-
-        // Create the device watcher with the AQS filter
-        let watcher = DeviceInformation::CreateWatcherAqsFilter(&query.into())?;
 
         // Setup Added event handler
         {
@@ -349,4 +382,66 @@ pub fn get_device_friendly_name(instance_id: &str) -> Result<String> {
     }
 
     Ok(get_devnode_string_property(devinst, &DEVPKEY_Device_DeviceDesc)?.unwrap_or_default())
+}
+
+/// Debug helper: describes every property set on a device node as `{fmtid} pid (type 0xNN) = value`,
+/// the value is only decoded for small numeric types.
+pub fn describe_devnode_properties(instance_id: &str) -> Result<Vec<String>> {
+    use windows::Win32::Devices::DeviceAndDriverInstallation::CM_Get_DevNode_Property_Keys;
+
+    let instance_id = WindowsString::from_str(instance_id);
+    let mut devinst: u32 = 0;
+    let cr = unsafe {
+        CM_Locate_DevNodeW(
+            &mut devinst,
+            instance_id.as_pcwstr(),
+            CM_LOCATE_DEVNODE_FLAGS(0),
+        )
+    };
+    if cr != CR_SUCCESS {
+        return Err(cr_to_error(cr).into());
+    }
+
+    let mut count = 0u32;
+    let cr = unsafe { CM_Get_DevNode_Property_Keys(devinst, None, &mut count, 0) };
+    if cr != CR_SUCCESS && cr != CR_BUFFER_SMALL {
+        return Err(cr_to_error(cr).into());
+    }
+
+    let mut keys = vec![DEVPROPKEY::default(); count as usize];
+    let cr =
+        unsafe { CM_Get_DevNode_Property_Keys(devinst, Some(keys.as_mut_ptr()), &mut count, 0) };
+    if cr != CR_SUCCESS {
+        return Err(cr_to_error(cr).into());
+    }
+    keys.truncate(count as usize);
+
+    let mut lines = Vec::with_capacity(keys.len());
+    for key in &keys {
+        let mut property_type = DEVPROPTYPE::default();
+        let mut buffer = [0u8; 8];
+        let mut size = buffer.len() as u32;
+        let cr = unsafe {
+            CM_Get_DevNode_PropertyW(
+                devinst,
+                key,
+                &mut property_type,
+                Some(buffer.as_mut_ptr()),
+                &mut size,
+                0,
+            )
+        };
+        let value = if cr == CR_SUCCESS && size <= 4 {
+            let mut raw = [0u8; 4];
+            raw[..size as usize].copy_from_slice(&buffer[..size as usize]);
+            format!("{}", u32::from_le_bytes(raw))
+        } else {
+            "...".to_string()
+        };
+        lines.push(format!(
+            "{{{:?}}} {} (type 0x{:X}) = {}",
+            key.fmtid, key.pid, property_type.0, value
+        ));
+    }
+    Ok(lines)
 }

@@ -129,6 +129,10 @@ general:
   icon_pack:
     available: 可用图标包
     selected: 当前图标包
+    system_description: 从 Windows 和您安装的应用程序中提取的图标。
+    system_name: 系统
+    user_description: 您使用图标编辑器自定义的图标。
+    user_name: 自定义图标
   language: 语言
   monday: 星期一
   performance_mode:
@@ -376,6 +380,7 @@ weg:
       all: 全部
       label: 未固定项目的可见性
       on_monitor: 在显示器上
+      on_workspace: 在工作区上
   label: 停靠栏/任务栏
   margin: 边距
   mode:

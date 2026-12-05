@@ -1,3 +1,11 @@
+adapter:
+  connected: Girêdayî
+  copy_ip: Navnîşana IP-ê kopî bikin
+  no_internet: Înternet tune
+  show_all: Hemî adapteran nîşan bide
+  show_less: Kêm nîşan bide
+  title: adapterên torê
+  virtual: Virtual
 available: Torên berdest
 connect: Bihevgirêdan
 connected: Girêdayî

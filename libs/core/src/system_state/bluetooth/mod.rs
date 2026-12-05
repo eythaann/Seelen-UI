@@ -34,6 +34,10 @@ pub struct BluetoothDevice {
     /// Raw BLE Appearance value, only available for Low Energy devices.
     /// `appearance` is decoded from this same value.
     pub appearance_raw: Option<u16>,
+    /// Battery level (0-100) as reported by the OS, only available while
+    /// the device is connected and reports it.
+    #[serde(default)]
+    pub battery_level: Option<u8>,
 }
 
 impl BluetoothDevice {

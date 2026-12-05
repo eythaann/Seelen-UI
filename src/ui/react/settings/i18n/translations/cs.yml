@@ -156,6 +156,10 @@ general:
   icon_pack:
     available: Dostupné balíčky ikon
     selected: Aktivní balíčky ikon
+    system_description: Ikony extrahované z Windows a vašich nainstalovaných aplikací.
+    system_name: Systém
+    user_description: Ikony, které jste si přizpůsobili pomocí editoru ikon.
+    user_name: Vlastní ikony
   language: Jazyk
   monday: pondělí
   performance_mode:
@@ -421,6 +425,7 @@ weg:
       all: Vše
       label: Viditelnost nepřipnutých položek
       on_monitor: Na monitoru
+      on_workspace: Na Workspace
   label: Lišta/Hlavní panel
   margin: Okraj
   mode:

@@ -1,8 +1,3 @@
-available: Available networks
-connect: Connect
-connected: Connected to
-connecting: Connecting...
-disconnect: Disconnect
 adapter:
   connected: Connected
   copy_ip: Copy IP address
@@ -11,6 +6,14 @@ adapter:
   show_less: Show less
   title: Network adapters
   virtual: Virtual
+available: Available networks
+captive_portal:
+  sign_in: Sign in
+  status: Sign-in required
+connect: Connect
+connected: Connected to
+connecting: Connecting...
+disconnect: Disconnect
 forget: Forget
 hidden: Hidden Network
 hotspot:

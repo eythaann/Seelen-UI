@@ -7,7 +7,7 @@ use windows::Win32::{
 
 use windows_core::w;
 
-use crate::system_modules::apps::UserAppsManager;
+use crate::{system_modules::apps::UserAppsManager, windows_api::event_window::TASKBAR_CREATED};
 
 pub struct Util;
 impl Util {
@@ -34,7 +34,7 @@ impl Util {
     /// to the Windows taskbar when `explorer.exe` is restarted ordinarily.
     pub fn refresh_tray_icons() -> crate::Result<()> {
         log::info!("Refreshing tray icons by sending `TaskbarCreated` message.");
-        let msg = unsafe { RegisterWindowMessageW(w!("TaskbarCreated")) };
+        let msg = *TASKBAR_CREATED;
         if msg == 0 {
             return Err("Failed to register message".into());
         }

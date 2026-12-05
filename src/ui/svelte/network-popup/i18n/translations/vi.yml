@@ -1,3 +1,11 @@
+adapter:
+  connected: Đã kết nối
+  copy_ip: Sao chép địa chỉ IP
+  no_internet: Không có mạng
+  show_all: Hiển thị tất cả các bộ điều hợp
+  show_less: Hiển thị ít hơn
+  title: Bộ điều hợp mạng
+  virtual: Ảo
 available: Các mạng khả dụng
 connect: Kết nối
 connected: Đã kết nối với

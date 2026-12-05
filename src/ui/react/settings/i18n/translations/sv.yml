@@ -156,6 +156,10 @@ general:
   icon_pack:
     available: Tillgängliga ikonpaket
     selected: Aktiva ikonpaket
+    system_description: Ikoner extraherade från Windows och dina installerade appar.
+    system_name: System
+    user_description: Ikoner som du har anpassat med ikonredigeraren.
+    user_name: Anpassade ikoner
   language: Språk
   monday: måndag
   performance_mode:
@@ -419,6 +423,7 @@ weg:
       all: Alla
       label: Synlighet för lossade objekt
       on_monitor: På bildskärm
+      on_workspace: På arbetsytan
   label: Docka/arbetsfält
   margin: Marginal
   mode:

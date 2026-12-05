@@ -1,3 +1,11 @@
+adapter:
+  connected: Tengdur
+  copy_ip: Afritaðu IP tölu
+  no_internet: Ekkert internet
+  show_all: Sýndu öll millistykki
+  show_less: Sýna minna
+  title: Netmillistykki
+  virtual: Sýndarmynd
 available: Tiltæk netkerfi
 connect: Tengdu
 connected: Tengdur við

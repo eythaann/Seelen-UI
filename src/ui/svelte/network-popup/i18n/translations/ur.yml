@@ -1,3 +1,11 @@
+adapter:
+  connected: جڑا ہوا
+  copy_ip: آئی پی ایڈریس کاپی کریں۔
+  no_internet: انٹرنیٹ نہیں ہے۔
+  show_all: تمام اڈاپٹر دکھائیں۔
+  show_less: کم دکھائیں۔
+  title: نیٹ ورک اڈاپٹر
+  virtual: ورچوئل
 available: دستیاب نیٹ ورک
 connect: جڑیں
 connected: سے منسلک

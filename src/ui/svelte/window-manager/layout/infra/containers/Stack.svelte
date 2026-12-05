@@ -42,7 +42,7 @@
             data-allow-mouse-events={overlayVisible}
           />
           <span class="wm-stack-bar-item-title" data-allow-mouse-events={overlayVisible}>
-            {info?.title || `0x${winId.split("_")[0]}`}
+            {info?.title || `${winId}`}
           </span>
         </button>
       {/each}

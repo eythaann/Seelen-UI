@@ -155,6 +155,10 @@ general:
   icon_pack:
     available: Pakêtên îkonê yên berdest
     selected: Pakêtên Îkonên Çalak
+    system_description: Îkonên ji Windows û sepanên we yên sazkirî hatine derxistin.
+    system_name: Sîstem
+    user_description: Îkonên ku we bi karanîna edîtorê îkonê xweş kirin.
+    user_name: Îkonên Custom
   language: Ziman
   monday: Duşem
   performance_mode:
@@ -421,6 +425,7 @@ weg:
       all: Gişt
       label: Dîtina Tiştên Nepînekirî
       on_monitor: Li ser Monitor
+      on_workspace: Li ser qada xebatê
   label: Dock / Taskbar
   margin: Radihêj
   mode:

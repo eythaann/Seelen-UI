@@ -1,3 +1,11 @@
+adapter:
+  connected: Ulangan
+  copy_ip: IP manzilini nusxalash
+  no_internet: Internet yo'q
+  show_all: Barcha adapterlarni ko'rsatish
+  show_less: Kamroq ko'rsatish
+  title: Tarmoq adapterlari
+  virtual: Virtual
 available: Mavjud tarmoqlar
 connect: Ulanish
 connected: ga ulangan

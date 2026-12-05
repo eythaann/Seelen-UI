@@ -1,3 +1,11 @@
+adapter:
+  connected: Connectat
+  copy_ip: Copia l'adreça IP
+  no_internet: Sense internet
+  show_all: Mostra tots els adaptadors
+  show_less: Mostra menys
+  title: Adaptadors de xarxa
+  virtual: Virtual
 available: Xarxes disponibles
 connect: Connecta't
 connected: Connectat a

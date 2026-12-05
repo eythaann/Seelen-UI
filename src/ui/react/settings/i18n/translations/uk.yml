@@ -158,6 +158,10 @@ general:
   icon_pack:
     available: Доступні пакети іконок
     selected: Активні пакети іконки
+    system_description: Значки, отримані з Windows і встановлених програм.
+    system_name: система
+    user_description: Піктограми, які ви налаштували за допомогою редактора піктограм.
+    user_name: Спеціальні іконки
   language: Мова
   monday: понеділок
   performance_mode:
@@ -425,6 +429,7 @@ weg:
       all: всі
       label: Видимість незакріплених елементів
       on_monitor: На моніторі
+      on_workspace: На робочому просторі
   label: Панель завдань
   margin: Зовнішній відступ
   mode:

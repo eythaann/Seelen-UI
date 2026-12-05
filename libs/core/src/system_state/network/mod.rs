@@ -63,6 +63,9 @@ pub struct NetworkAdapter {
     /// true if the adapter is backed by a hardware NIC with a physical connector, false for
     /// virtual ones (VM switches like Hyper-V/WSL, VPN/TAP adapters, tunnels, Bluetooth PAN...)
     pub is_physical: bool,
+    /// true if the connection of this adapter is behind a captive portal (public Wi-Fi of hotels,
+    /// airports, cafes...): only local access until the user signs in through a web page.
+    pub captive_portal: bool,
 }
 
 #[derive(Debug, Clone, Serialize)]

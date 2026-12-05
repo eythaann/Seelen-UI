@@ -1,3 +1,11 @@
+adapter:
+  connected: Qoşuldu
+  copy_ip: IP ünvanını kopyalayın
+  no_internet: İnternet yoxdur
+  show_all: Bütün adapterləri göstərin
+  show_less: Daha az göstər
+  title: Şəbəkə adapterləri
+  virtual: Virtual
 available: Mövcud şəbəkələr
 connect: Qoşun
 connected: qoşuldu

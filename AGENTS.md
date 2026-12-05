@@ -18,10 +18,10 @@ Build speed / safety:
 
 Translations:
 
-- DO NOT run `npm run translate` during active development.
+- DO NOT run `just translate` during active development.
 - Add translations manually while iterating; run the translate command only right before a final commit.
 - NEVER touch non-English i18n files (no adding, editing, translating or deleting keys). Only edit `en` entries /
-  `en.yml`; every other language is handled exclusively by `npm run translate`.
+  `en.yml`; every other language is handled exclusively by `just translate`.
 
 Backward compatibility:
 
@@ -85,32 +85,41 @@ Design (see `documentation/design-system.md` before touching any UI/styles):
 
 ## Common Commands
 
+Project commands are run with [just](https://github.com/casey/just) (`justfile`, `just` lists every recipe).
+`package.json` only keeps the JS-specific scripts (`build:ui`, `build:lib`, `test`, `type-check`).
+
 Initial setup:
 
 ```bash
-npm install && npm run dev
+npm install && just dev
 ```
 
 Dev / build:
 
-- `npm run dev` - Frontend dev workflow
+- `just dev` - Build the background and run the app in dev mode (UI with hot reload)
 - `npm run build:ui` - Build UI bundles
-- `npm run tauri dev` - Run Tauri in dev mode
 - `cargo check` - Fast Rust type check
 - `cargo build` - Debug build
 
 Quality:
 
-- `deno lint`
-- `npx dprint fmt` - Format (config in `dprint.json`; `npx dprint check` to verify)
-- `npm run type-check`
-- `npm test`
+- `just fmt` - Format with dprint (`dprint.json`) + rustfmt (`just fmt-check` to verify)
+- `just lint` - oxlint (`.oxlintrc.json`) + clippy
+- `just check` - TS/Svelte type check (`npm run type-check`) + `cargo check`
+- `just test` - JS tests (`npm test`) + `cargo test`
+
+Other:
+
+- `just translate` - Translate i18n files (see Translations above)
+- `just version-start <version>` / `just version-finish` - Release flow
+- `just tauri-update` - Update the tauri dependencies (npm + cargo)
 
 Core library (`libs/core`):
 
-- `deno task build`
-- `deno task build:rs` - Regenerate Rust -> TypeScript bindings
-- `deno task build:npm`
+- `npm run build` - Regenerate bindings + build the JS package (`dist/`)
+- `npm run build:rs` - Regenerate Rust -> TypeScript bindings
+- `npm run build:js` - Build the JS package (ESM + CJS + declarations into `dist/`)
+- `npm test` / `npm run type-check`
 
 ## Repo Map (Where Things Live)
 
@@ -321,7 +330,7 @@ slu_events_declaration! {
 }
 ```
 
-3. Regenerate bindings: `cd libs/core && deno task build:rs`
+3. Regenerate bindings + rebuild the lib: `npm install` (its `postinstall` runs `build:lib`)
 
 ## WinRT Wrapper Pattern (Automatic Cleanup)
 
@@ -501,7 +510,7 @@ pub enum Action {
 
 ## Testing Expectations
 
-- Prefer quick feedback loops (`cargo check`, `npm run type-check`, `deno lint`).
+- Prefer quick feedback loops (`cargo check`, `npm run type-check`, `just lint`).
 - Keep changes scoped; add tests when behavior changes.
 - Automated tests must never require the system GUI: no real windows, DWM, focus/foreground, Z-order, input, monitors or
   an interactive desktop (no `CreateWindowExW` fixtures, no `#[ignore]`d "interactive desktop" tests). Test only the
@@ -509,6 +518,13 @@ pub enum Action {
   QA/testers: list those scenarios in the PR description instead of writing a test.
 - Runtime logs can be read directly (no need to ask the user for them): `%LOCALAPPDATA%\com.seelen.seelen-ui\logs\Seelen
   UI.log` (service: `SLU Service.log` in the same folder; previous session in `*.log.bak`).
+
+## Commits on External Contributors' PRs
+
+When maintainers push changes to a PR opened by an external contributor (e.g. review fixes on their branch), each commit
+uses the message `chore(pr): revision N`, where `N` is the revision number on that PR (`revision 1` for the first,
+`revision 2` for the next, and so on). Merge commits (e.g. merging `master` into the PR branch) keep their default
+message.
 
 ## Documentation & Custom Resources
 

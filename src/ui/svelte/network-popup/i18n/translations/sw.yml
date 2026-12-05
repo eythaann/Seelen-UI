@@ -1,3 +1,11 @@
+adapter:
+  connected: Imeunganishwa
+  copy_ip: Nakili anwani ya IP
+  no_internet: Hakuna mtandao
+  show_all: Onyesha adapta zote
+  show_less: Onyesha kidogo
+  title: Adapta za mtandao
+  virtual: Mtandaoni
 available: Mitandao inayopatikana
 connect: Unganisha
 connected: Imeunganishwa kwa

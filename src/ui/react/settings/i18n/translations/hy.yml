@@ -159,6 +159,12 @@ general:
   icon_pack:
     available: Հասանելի պատկերակների փաթեթներ
     selected: Ակտիվ պատկերակների փաթեթներ
+    system_description: 'Windows-ից և ձեր տեղադրված հավելվածներից արդյունահանված պատկերակներ:'
+    system_name: Համակարգ
+    user_description: >-
+      Սրբապատկերներ, որոնք դուք հարմարեցրեցիք՝ օգտագործելով պատկերակների
+      խմբագրիչը:
+    user_name: Պատվերով սրբապատկերներ
   language: Լեզու
   monday: Երկուշաբթի
   performance_mode:
@@ -422,6 +428,7 @@ weg:
       all: Բոլորը
       label: Չամրացված տարրերի տեսանելիություն
       on_monitor: Մոնիտորի վրա
+      on_workspace: Աշխատանքային տարածքի վրա
   label: Dock / Taskbar
   margin: Լուսանցք
   mode:

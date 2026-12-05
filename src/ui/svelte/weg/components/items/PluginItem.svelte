@@ -86,16 +86,26 @@
   }
 
   // during mount (e.g. inside the drag overlay portal) layout may not be
-  // flushed yet, leaving clientWidth/clientHeight at 0; wait for the
-  // ResizeObserver above to report the real size before drawing.
+  // flushed yet, leaving the canvas size at 0; wait for the
+  // ResizeObserver to report the real size before drawing.
+  //
+  // the size is taken in device pixels, so the bitmap matches the pixels the
+  // canvas covers on screen; a size rounded from css pixels gets stretched
+  // (blurred) when the item size or the monitor scale is fractional.
   $effect(() => {
     if (!canvas) return;
-    const el = canvas;
-    const observer = new ResizeObserver(() => {
-      canvasWidth = el.clientWidth;
-      canvasHeight = el.clientHeight;
+    const observer = new ResizeObserver(([entry]) => {
+      if (!entry) return;
+      const size = entry.devicePixelContentBoxSize?.[0];
+      if (size) {
+        canvasWidth = size.inlineSize;
+        canvasHeight = size.blockSize;
+      } else {
+        canvasWidth = Math.round(entry.contentRect.width * window.devicePixelRatio);
+        canvasHeight = Math.round(entry.contentRect.height * window.devicePixelRatio);
+      }
     });
-    observer.observe(canvas);
+    observer.observe(canvas, { box: "device-pixel-content-box" });
     return () => observer.disconnect();
   });
 
@@ -107,8 +117,8 @@
     // sub to all settings changes, like theme changes, etc.
     let _sub = settingsState.all;
 
-    canvas.width = canvasWidth * window.devicePixelRatio;
-    canvas.height = canvasHeight * window.devicePixelRatio;
+    canvas.width = canvasWidth;
+    canvas.height = canvasHeight;
 
     const computed = getComputedStyle(canvas);
     evalSanboxed(renderExec, {

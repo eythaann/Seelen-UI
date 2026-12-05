@@ -158,6 +158,10 @@ general:
   icon_pack:
     available: Dostupni paketi ikona
     selected: Aktivni paketi ikona
+    system_description: Ikone izvađene iz sustava Windows i vaših instaliranih aplikacija.
+    system_name: sustav
+    user_description: Ikone koje ste prilagodili pomoću uređivača ikona.
+    user_name: Prilagođene ikone
   language: Jezik
   monday: ponedjeljak
   performance_mode:
@@ -423,6 +427,7 @@ weg:
       all: Sve
       label: Vidljivost otkvačenih stavki
       on_monitor: Na monitoru
+      on_workspace: Na radnom prostoru
   label: Pristanište/trag
   margin: Margina
   mode:

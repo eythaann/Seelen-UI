@@ -1,6 +1,15 @@
 # Changelog
 
-## [2.8.12-dev]
+## [2.8.13-dev]
+
+### fix
+
+- dock: plugin items drawn on a canvas (system tray arrow, keyboard layout) looking blurry with some dock sizes or
+  monitor scales.
+- toolbar/dock: the screen space reserved for the bars was lost after Explorer restarted, so maximized windows went
+  under them (#2055).
+
+## [2.8.12]
 
 ### breaking changes
 
@@ -11,13 +20,30 @@
 
 ### features
 
+- dock: new "On Workspace" unpinned items visibility, showing only the windows of the active workspace of the dock's
+  monitor.
+- task switcher: option to show only the apps of the active workspace.
 - window manager: the tiling layout is kept across app restarts within the same user session.
 - wallpaper manager: the native Windows wallpaper mirrors the wallpaper shown on the primary monitor (the image itself,
   or its thumbnail for videos/themed wallpapers, black if none), so system screens like the admin (UAC) prompt match
   Seelen UI. The user's own wallpaper (or slideshow) is restored when Seelen UI is closed or the wallpaper manager is
   disabled.
+- system tray: the pinned state and order of the icons are now stored by Seelen UI instead of the Windows registry, so
+  they also work on Windows 10. The current Windows settings are imported once.
+- toolbar plugins: `Image()` accepts `isMask` and `Button()` accepts `onDoubleClick`.
+- bluetooth popup: shows the battery level of connected devices that report it.
+- network popup: public networks that need a web sign-in (captive portals) show a "Sign in" button that opens the portal
+  page in the browser. Network adapters expose it as `captivePortal`.
 
 ### fix
+
+- settings: the active themes and icon packs are now listed from highest to lowest priority, with the base one (default
+  theme / system icon pack) pinned at the bottom, so reordering is intuitive and persists after saving (#1994).
+- icon packs: the user icon pack created by the "Edit Icon" option had no title nor description.
+- system tray: only one icon was shown for apps running several instances (e.g. QQ with several accounts) (#1989).
+- system tray: icon updates replacing the tooltip of the app with its name.
+- system tray: right click sent twice (and as middle click on the toolbar), double click not available on the toolbar,
+  and glyph icons invisible on the toolbar with light themes.
 
 - media popup: mixer only controlling one of the audio sessions of apps playing from several processes (e.g. Discord).
 - toolbar, dock and other always-on-top widgets going behind other windows after opening WinUI 3 apps (e.g. WhatsApp),
@@ -25,6 +51,8 @@
 
 ### refactors
 
+- core library (`@seelen-ui/lib`): dropped Deno, it is now built with Node + TypeScript (same ESM/CJS entry points) and
+  only published to npm, JSR is no longer updated.
 - api: the window identifiers are now named `id` instead of `hwnd` (`UserAppWindow.id`, `FocusedApp.id`/`ownerId`,
   `WindowPreviewTarget.id` and the window argument of commands). The old `hwnd` names are deprecated but still work.
 

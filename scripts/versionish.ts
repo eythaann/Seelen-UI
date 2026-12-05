@@ -39,7 +39,7 @@ function updateAllCargoVersions(version: string): void {
 function updateJsonVersion(filePath: string, version: string): void {
   const json = JSON.parse(fs.readFileSync(filePath, "utf-8"));
   json.version = version;
-  fs.writeFileSync(filePath, JSON.stringify(json, null, 2));
+  fs.writeFileSync(filePath, JSON.stringify(json, null, 2) + "\n");
 }
 
 function updateChangelog(version: string, forceUpdate = false): void {
@@ -76,7 +76,7 @@ function updateAllVersions(version: string, skipLockfiles = false): void {
   // Update all crate versions (workspace root + every member Cargo.toml)
   console.log("Updating Cargo.toml versions...");
   updateAllCargoVersions(version);
-  updateJsonVersion("./libs/core/deno.json", version);
+  updateJsonVersion("./libs/core/package.json", version);
   console.log("✓ Cargo.toml versions updated");
 
   // Update app versions
