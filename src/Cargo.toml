@@ -38,6 +38,7 @@ serde_yaml = { workspace = true }
 parking_lot = { workspace = true }
 log = { workspace = true }
 uuid = { workspace = true }
+tempfile = "3"
 image = { workspace = true, features = ["ico"] }
 widestring = { workspace = true }
 itertools = { workspace = true }
