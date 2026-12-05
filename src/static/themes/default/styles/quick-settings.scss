@@ -40,6 +40,12 @@
     gap: var(--spacing-xs);
   }
 
+  .quick-settings-device {
+    width: 100%;
+    min-width: 0;
+    text-overflow: ellipsis;
+  }
+
   .quick-settings-footer {
     display: flex;
     flex-direction: row;

@@ -2,6 +2,10 @@
 
 ## [2.8.13-dev]
 
+### features
+
+- quick settings: choose the default output and input devices from the volume sliders.
+
 ### fix
 
 - dock: plugin items drawn on a canvas (system tray arrow, keyboard layout) looking blurry with some dock sizes or

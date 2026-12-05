@@ -16,6 +16,15 @@
     });
   }, 100);
 
+  async function setDefaultDevice(id: string) {
+    try {
+      await invoke(SeelenCommand.MediaSetDefaultDevice, { id, role: "multimedia" });
+      await invoke(SeelenCommand.MediaSetDefaultDevice, { id, role: "console" });
+    } catch (e) {
+      console.error(e);
+    }
+  }
+
   function toggleMute(deviceId: string) {
     invoke(SeelenCommand.MediaToggleMute, { deviceId, sessionId: null });
   }
@@ -26,6 +35,18 @@
 {/if}
 
 {#if defaultOutput}
+  {#if state.mediaOutputs.length > 1}
+    <select
+      class="quick-settings-device"
+      data-skin="default"
+      value={defaultOutput.id}
+      onchange={(e) => setDefaultDevice(e.currentTarget.value)}
+    >
+      {#each state.mediaOutputs as device (device.id)}
+        <option value={device.id}>{device.name}</option>
+      {/each}
+    </select>
+  {/if}
   <div class="quick-settings-item">
     <button data-skin="transparent" onclick={() => toggleMute(defaultOutput!.id)}>
       <Icon iconName={defaultOutput.muted ? "IoVolumeMuteOutline" : "IoVolumeHighOutline"} />
@@ -48,6 +69,18 @@
 {/if}
 
 {#if defaultInput}
+  {#if state.mediaInputs.length > 1}
+    <select
+      class="quick-settings-device"
+      data-skin="default"
+      value={defaultInput.id}
+      onchange={(e) => setDefaultDevice(e.currentTarget.value)}
+    >
+      {#each state.mediaInputs as device (device.id)}
+        <option value={device.id}>{device.name}</option>
+      {/each}
+    </select>
+  {/if}
   <div class="quick-settings-item">
     <button data-skin="transparent" onclick={() => toggleMute(defaultInput!.id)}>
       <Icon iconName={defaultInput.muted ? "BiMicrophoneOff" : "BiMicrophone"} />
