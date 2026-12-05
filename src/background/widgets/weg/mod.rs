@@ -9,7 +9,12 @@ use self::windows as imp;
 use seelen_core::state::WegItemData;
 use slu_ipc::messages::SvcAction;
 
-use crate::{cli::ServicePipe, error::Result, platform::monitor::Monitor, state::FULL_STATE};
+use crate::{
+    cli::ServicePipe,
+    error::{Result, ResultLogExt},
+    platform::monitor::Monitor,
+    state::FULL_STATE,
+};
 
 pub struct SeelenWeg {}
 
@@ -38,8 +43,9 @@ impl SeelenWeg {
     }
 
     pub fn restore_native_taskbar() -> Result<()> {
+        // Best effort: the service detaches the guard again before restoring the taskbar.
         #[cfg(windows)]
-        imp::detach_taskbar_guard()?;
+        imp::detach_taskbar_guard().log_error();
         ServicePipe::request(SvcAction::RestoreNativeTaskbar)
     }
 
