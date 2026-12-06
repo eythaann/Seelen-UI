@@ -53,7 +53,7 @@ pub struct Widget {
     /// Widget metadata, as texts, tags, images, etc.
     pub metadata: ResourceMetadata,
 
-    /// Widget settings declaration, this is esentially a struct to be used by an
+    /// Widget settings declaration, this is essentially a struct to be used by an
     /// builder to create the widget settings UI on the Settings window.
     pub settings: WidgetSettingsDeclarationList,
     /// Widget configuration preset
@@ -68,7 +68,7 @@ pub struct Widget {
     /// If true, the memory leak of webview2 (https://github.com/tauri-apps/tauri/issues/4026)
     /// workaround, will be no applied for instances of this widget.
     pub no_memory_leak_workaround: bool,
-    /// will open dev tools inmediately when webview is created
+    /// will open dev tools immediately when webview is created
     pub debug: bool,
     /// ignores the user settings and force hardware acceleration for this widget
     pub force_hardware_acceleration: bool,
@@ -202,7 +202,7 @@ pub struct WidgetTriggerPayload {
     /// Popups triggered on [`TriggerSource::Hover`] stay open while the cursor is over it,
     /// the popup, or the gap between them.
     pub anchor_rect: Option<Rect>,
-    /// Custom arguments to be used by the widget recieving the trigger.
+    /// Custom arguments to be used by the widget receiving the trigger.
     /// this can be anything, and depends on the widget to evaluate them.
     pub custom_args: Option<HashMap<String, TsUnknown>>,
 }
