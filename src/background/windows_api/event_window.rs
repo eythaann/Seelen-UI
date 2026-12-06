@@ -138,7 +138,10 @@ impl BgWindowProc {
 
             // GetMessageW will run until PostQuitMessage(0) is called
             while GetMessageW(&mut msg, Some(hwnd), 0, 0).into() {
-                TranslateMessage(&msg).ok().filter_fake_error()?;
+                // The return value only tells whether a character message was posted, it is not an
+                // error: `FALSE` + a stale last error (left by any call on this thread) used to
+                // end this loop, silently killing every background window event.
+                let _ = TranslateMessage(&msg);
                 DispatchMessageW(&msg);
             }
             Ok(())
@@ -146,20 +149,22 @@ impl BgWindowProc {
     }
 
     fn refresh_interactive_state() {
-        let Some(active_session) = slu_ipc::app::current_interactive_session_id() else {
-            // no active session, assume lock screen
-            session::set_interactive(false);
-            return;
-        };
-
         let my_session = slu_ipc::app::current_session_id().unwrap_or(u32::MAX);
-        let is_interactive = active_session == my_session && !session::is_locked();
+        // `None` when no session is attached to the physical console
+        let console_session = slu_ipc::app::current_interactive_session_id();
+        // the session's own state, so Remote Desktop sessions count as interactive too
+        let connect_state = session::connect_state()
+            .inspect_err(|e| log::warn!("Failed to get the session connect state: {e}"))
+            .ok();
+
+        let is_interactive = session::resolve_interactive(
+            connect_state,
+            console_session == Some(my_session),
+            session::is_locked(),
+        );
 
         log::info!(
-            "Active session: {}, my session: {}, is interactive: {}",
-            active_session,
-            my_session,
-            is_interactive
+            "Console session: {console_session:?}, my session: {my_session}, connect state: {connect_state:?}, is interactive: {is_interactive}"
         );
 
         let previous = session::set_interactive(is_interactive);
