@@ -82,8 +82,8 @@ pub enum ThemeVariableDefinition {
     /// ```
     #[serde(rename = "<color>")]
     Color(ThemeVariable<String>),
-    /// This will allow to the user set any lenght in any unit. (px, %, vw, etc).
-    /// If you need force a specific unit, use Number instead lenght and on theme code makes the conversion.\
+    /// This will allow to the user set any length in any unit. (px, %, vw, etc).
+    /// If you need force a specific unit, use Number instead length and on theme code makes the conversion.\
     /// Css syntax: https://developer.mozilla.org/en-US/docs/Web/CSS/length \
     /// ### example:
     /// ```css
