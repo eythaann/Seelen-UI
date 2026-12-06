@@ -8,6 +8,10 @@
   monitor scales.
 - toolbar/dock: the screen space reserved for the bars was lost after Explorer restarted, so maximized windows went
   under them (#2055).
+- brightness: some external monitors periodically going black for a few seconds, caused by reading their brightness over
+  DDC/CI every 5 seconds. It is now only read when the monitors change.
+- brightness: laptop internal panels are no longer probed through DDC/CI (already controlled natively), which could
+  crash the system on some machines (#2052).
 
 ## [2.8.12]
 

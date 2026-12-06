@@ -50,7 +50,7 @@
     "unified": "^11.0.5"
   },
   "devDependencies": {
-    "@commitlint/cli": "^20.5.0",
+    "@commitlint/cli": "^21.3.0",
     "@commitlint/config-conventional": "^21.3.0",
     "@nyariv/sandboxjs": "^0.9.4",
     "@seelen-ui/lib": "file:./libs/core",
