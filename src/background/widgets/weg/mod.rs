@@ -5,8 +5,6 @@ mod windows;
 
 #[cfg(windows)]
 use self::windows as imp;
-#[cfg(windows)]
-pub use self::windows::listen_for_taskbar_changes;
 
 use seelen_core::state::WegItemData;
 use slu_ipc::messages::SvcAction;
@@ -49,6 +47,17 @@ impl SeelenWeg {
         #[cfg(windows)]
         imp::detach_taskbar_guard().log_error();
         ServicePipe::request(SvcAction::RestoreNativeTaskbar)
+    }
+
+    /// Hides the native taskbars again when explorer recreates them (explorer restart, display
+    /// changes): they can be created already visible, without a later show event.
+    pub fn listen_for_taskbar_changes() {
+        #[cfg(windows)]
+        imp::on_native_taskbars_recreated(|| {
+            if FULL_STATE.load().is_weg_enabled() {
+                Self::hide_native_taskbar();
+            }
+        });
     }
 
     /// Apps pinned to the native taskbar of the OS, used to import them on the first run.

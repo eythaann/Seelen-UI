@@ -42,7 +42,10 @@ use crate::{
 const DLL_NAME: &str = "sluhk.dll";
 const DLL_FOLDER: &str = "taskbar-guard";
 const SEND_TIMEOUT_MS: u32 = 1500;
-const MAX_ATTACH_RETRIES: u32 = 5;
+/// Checks run after every attach request, even if the first one succeeded: explorer can create
+/// some taskbars (secondary monitors) a while after `TaskbarCreated` / `WM_DISPLAYCHANGE`, and
+/// those must be guarded too. Cheap: already guarded taskbars are skipped.
+const ATTACH_FOLLOW_UP_CHECKS: u32 = 5;
 const ATTACH_RETRY_DELAY: Duration = Duration::from_secs(1);
 const MAX_DETACH_ATTEMPTS: u32 = 5;
 const DETACH_RETRY_DELAY: Duration = Duration::from_millis(300);
@@ -217,7 +220,8 @@ fn run_worker(rx: mpsc::Receiver<GuardCommand>) {
             RetryState::Attach(left) => match rx.recv_timeout(ATTACH_RETRY_DELAY) {
                 Ok(cmd) => cmd,
                 Err(mpsc::RecvTimeoutError::Timeout) => {
-                    retry = if attach_all(&mut injection, &mut load_logged_err) || left <= 1 {
+                    attach_all(&mut injection, &mut load_logged_err);
+                    retry = if left <= 1 {
                         RetryState::None
                     } else {
                         RetryState::Attach(left - 1)
@@ -248,11 +252,8 @@ fn run_worker(rx: mpsc::Receiver<GuardCommand>) {
 
         match cmd {
             GuardCommand::Attach => {
-                retry = if attach_all(&mut injection, &mut load_logged_err) {
-                    RetryState::None
-                } else {
-                    RetryState::Attach(MAX_ATTACH_RETRIES)
-                };
+                attach_all(&mut injection, &mut load_logged_err);
+                retry = RetryState::Attach(ATTACH_FOLLOW_UP_CHECKS);
             }
             GuardCommand::Detach(done) => {
                 let detached = detach_all(&mut injection);

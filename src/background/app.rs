@@ -92,8 +92,7 @@ impl SeelenUI {
         }
 
         WIDGET_MANAGER.reconcile()?;
-        #[cfg(windows)]
-        crate::widgets::weg::listen_for_taskbar_changes();
+        SeelenWeg::listen_for_taskbar_changes();
         platform::start()?;
         crate::widgets::webview::start_z_order_guard();
         crate::widgets::webview::listen_for_shell_restart();
