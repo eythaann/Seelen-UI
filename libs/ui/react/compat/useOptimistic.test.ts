@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { applyOptimistic, resolveOptimistic } from "./useOptimistic.ts";
+import { applyOptimistic, resolveOptimistic, settleOptimistic } from "./useOptimistic.ts";
 
 test("shows the real state when there is no optimistic value", () => {
   assert.equal(resolveOptimistic(null, 1), 1);
@@ -41,4 +41,18 @@ test("starts again from the real state once it changed", () => {
   const stale = applyOptimistic(null, [1], 2, add);
   const fresh = applyOptimistic(stale, [1, 2], 3, add);
   assert.deepEqual(resolveOptimistic(fresh, fresh.base), [1, 2, 3]);
+});
+
+test("keeps the optimistic entry while the real state did not change", () => {
+  const entry = applyOptimistic(null, 0, 5);
+  assert.equal(settleOptimistic(entry, 0), entry);
+});
+
+test("does not bring back an old optimistic value when the real state returns to its base", () => {
+  // real state 0 -> optimistic 5 -> real 2 -> real 0 again: shows 0, not the stale 5
+  let entry = settleOptimistic(applyOptimistic(null, 0, 5), 0);
+  entry = settleOptimistic(entry, 2);
+  assert.equal(entry, null);
+  entry = settleOptimistic(entry, 0);
+  assert.equal(resolveOptimistic(entry, 0), 0);
 });
