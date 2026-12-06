@@ -117,6 +117,8 @@ slu_events_declaration! {
 
     @queued()
     WidgetTriggered(WidgetTriggerPayload) as "widget::triggered",
+    @queued()
+    WidgetDismissed as "widget::dismissed",
 
     // Radios
     RadiosChanged(Vec<RadioDevice>) as "radio::changed",

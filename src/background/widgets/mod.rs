@@ -18,7 +18,7 @@ use std::{
 use seelen_core::{
     Rect,
     handlers::SeelenEvent,
-    resource::ResourceId,
+    resource::{ResourceId, WidgetId},
     state::{
         Alignment, WidgetDebugInfo, WidgetInstanceMode, WidgetStatus, WidgetTriggerPayload,
         context_menu::ContextMenu, dialog::Dialog,
@@ -97,17 +97,22 @@ fn trigger_widget_inner(
         Some(_) => {}
     }
 
-    if !WIDGET_MANAGER.is_ready(&label) {
-        log::trace!("Trigger postponed, because widget instance is not ready: {label}");
-        PENDING_TRIGGERS.upsert(label.clone(), payload);
+    let should_start_webview = PENDING_TRIGGERS.with_lock(|pending| -> Result<bool> {
+        if !WIDGET_MANAGER.is_ready(&label) {
+            log::trace!("Trigger postponed, because widget instance is not ready: {label}");
+            pending.insert(label.clone(), payload);
+            return Ok(true);
+        }
 
+        get_app_handle().emit_to(&label.raw, SeelenEvent::WidgetTriggered, &payload)?;
+        Ok(false)
+    })?;
+
+    if should_start_webview {
         WIDGET_MANAGER.deployments.get(&label.widget_id, |c| {
             c.start_webview(&label);
         });
-        return Ok(());
     }
-
-    get_app_handle().emit_to(label.raw, SeelenEvent::WidgetTriggered, &payload)?;
     Ok(())
 }
 
@@ -200,17 +205,32 @@ impl crate::tauri_handlers::Handlers {
         status: WidgetStatus,
     ) -> Result<()> {
         let label = WidgetWebviewLabel::try_from_raw(webview.label())?;
-        WIDGET_MANAGER.set_status(&label, status);
+        PENDING_TRIGGERS.with_lock(|pending| -> Result<()> {
+            WIDGET_MANAGER.set_status(&label, status);
 
-        if let Some(pending) = PENDING_TRIGGERS.remove(&label) {
-            log::info!("Emitting pending trigger for {label}");
-            get_app_handle().emit_to(label.raw, SeelenEvent::WidgetTriggered, &pending)?;
-        }
-        Ok(())
+            if status == WidgetStatus::Ready
+                && let Some(trigger) = pending.remove(&label)
+            {
+                log::info!("Emitting pending trigger for {label}");
+                get_app_handle().emit_to(&label.raw, SeelenEvent::WidgetTriggered, &trigger)?;
+            }
+            Ok(())
+        })
     }
 
     pub fn trigger_widget(payload: WidgetTriggerPayload) -> Result<()> {
         trigger_widget_inner(payload, None)
+    }
+
+    pub fn dismiss_widget(id: WidgetId) -> Result<()> {
+        let label = WidgetWebviewLabel::new(&id, None, None);
+        PENDING_TRIGGERS.with_lock(|pending| -> Result<()> {
+            pending.remove(&label);
+            if WIDGET_MANAGER.is_ready(&label) {
+                get_app_handle().emit_to(&label.raw, SeelenEvent::WidgetDismissed, ())?;
+            }
+            Ok(())
+        })
     }
 
     pub fn trigger_context_menu(
