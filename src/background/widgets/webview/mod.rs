@@ -138,6 +138,10 @@ pub fn start_z_order_guard() {
     imp::start_topmost_guard();
 }
 
+pub fn listen_for_shell_restart() {
+    imp::listen_for_shell_restart();
+}
+
 /// Native window of a webview, to use the generic window operations on it.
 pub fn native_window(webview: &tauri::WebviewWindow) -> Result<Window> {
     imp::native_window(webview)

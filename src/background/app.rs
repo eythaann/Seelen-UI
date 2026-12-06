@@ -96,6 +96,7 @@ impl SeelenUI {
         crate::widgets::weg::listen_for_taskbar_changes();
         platform::start()?;
         crate::widgets::webview::start_z_order_guard();
+        crate::widgets::webview::listen_for_shell_restart();
 
         std::thread::spawn(init_clipboard_manager);
 
@@ -128,16 +129,17 @@ impl SeelenUI {
             ServicePipe::request(SvcAction::SetShortcuts(resolved))?;
         }
 
-        if state.is_weg_enabled() {
+        let restore_result = if state.is_weg_enabled() {
             SeelenWeg::hide_native_taskbar();
+            Ok(())
         } else {
-            SeelenWeg::restore_native_taskbar()?;
-        }
+            SeelenWeg::restore_native_taskbar()
+        };
 
         // Re-emit user and session so streaming mode redaction takes effect immediately.
         reemit_user();
         reemit_session();
-        Ok(())
+        restore_result
     }
 
     pub fn is_auto_start_enabled() -> Result<bool> {
