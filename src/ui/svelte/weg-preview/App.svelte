@@ -164,7 +164,7 @@
 
   // Cards were added, removed or replaced: their rectangles moved.
   $effect(() => {
-    if (previewState.currentInteractables.length === 0) {
+    if (previewState.triggerCount && previewState.currentInteractables.length === 0) {
       widget.hide();
       return;
     }

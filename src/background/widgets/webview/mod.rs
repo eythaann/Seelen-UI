@@ -120,10 +120,6 @@ impl WidgetWebview {
         Ok(Self(window))
     }
 
-    pub fn reload(&self) {
-        self.0.reload().log_error();
-    }
-
     /// Handle to the underlying webview, cheap to clone, safe to hold outside
     /// this struct's lifetime (unlike `WidgetWebview` itself, which destroys the
     /// native window on drop).
