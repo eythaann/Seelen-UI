@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { type VirtualDesktops, WegTemporalItemsVisibility } from "@seelen-ui/lib/types";
-import { selectDockWindows } from "./dockWindows.ts";
+import { getWindowsForItem, selectDockWindows } from "./dockWindows.ts";
 
 function workspace(id: string, windows: string[]) {
   return { id, name: null, icon: null, wallpaper: null, windows };
@@ -63,4 +63,33 @@ test("OnWorkspace keeps pinned windows of the dock's monitor only", () => {
 
   const result = selectDockWindows(windows, WegTemporalItemsVisibility.OnWorkspace, "monitor-a", pinned);
   assert.deepEqual(ids(result), ["1", "2"]);
+});
+
+const EXPLORER = "C:\Windows\explorer.exe";
+const folder = { id: "folder", umid: null, process: { path: EXPLORER } };
+const runDialog = {
+  id: "run",
+  umid: "Microsoft.Windows.Shell.RunDialog",
+  process: { path: EXPLORER },
+};
+
+test("a window with umid only belongs to the item with that umid", () => {
+  const byPath = { umid: null, path: EXPLORER, relaunch: null };
+  const byUmid = { umid: runDialog.umid, path: EXPLORER, relaunch: null };
+  assert.deepEqual(ids(getWindowsForItem(byPath, [folder, runDialog])), ["folder"]);
+  assert.deepEqual(ids(getWindowsForItem(byUmid, [folder, runDialog])), ["run"]);
+});
+
+test("an item with umid does not take by its path the windows without umid", () => {
+  const item = { umid: runDialog.umid, path: EXPLORER, relaunch: null };
+  assert.deepEqual(getWindowsForItem(item, [folder]), []);
+});
+
+test("an item with umid takes the windows without umid of its relaunch command", () => {
+  const item = {
+    umid: "Microsoft.Windows.Explorer",
+    path: "C:\Pinned\File Explorer.lnk",
+    relaunch: { command: "C:\WINDOWS\explorer.exe", args: null, workingDir: null, icon: null },
+  };
+  assert.deepEqual(ids(getWindowsForItem(item, [folder, runDialog])), ["folder"]);
 });
