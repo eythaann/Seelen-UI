@@ -117,6 +117,9 @@ slu_events_declaration! {
 
     @queued()
     WidgetTriggered(WidgetTriggerPayload) as "widget::triggered",
+    // Sent to a popup widget to hide it and cancel its in-progress trigger (see `DismissWidget`).
+    @queued()
+    WidgetDismissed as "widget::dismissed",
 
     // Radios
     RadiosChanged(Vec<RadioDevice>) as "radio::changed",

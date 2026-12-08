@@ -2,6 +2,12 @@
 
 ## [2.8.13-dev]
 
+### features
+
+- dock: Ctrl+Click on an item with several windows cycles through them, like the native taskbar. A plain click also
+  cycles them when the window preview is disabled (#1757).
+- widgets: new `dismiss_widget` command to hide a popup widget and cancel its pending triggers.
+
 ### fix
 
 - dock: plugin items drawn on a canvas (system tray arrow, keyboard layout) looking blurry with some dock sizes or
