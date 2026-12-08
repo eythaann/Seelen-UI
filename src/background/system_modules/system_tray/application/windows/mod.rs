@@ -43,17 +43,19 @@ impl SystemTraySystem for WindowsSystemTray {
                 icons: SyncHashMap::new(),
                 owners: SyncHashMap::new(),
                 images: SyncHashMap::new(),
+                known_versions: SyncHashMap::new(),
                 on_event: OnceLock::new(),
             }),
             _loader: None,
         }
     }
 
-    fn init<F>(&mut self, on_event: F) -> Result<()>
+    fn init<F>(&mut self, known_versions: HashMap<String, u32>, on_event: F) -> Result<()>
     where
         F: Fn(SystemTrayEvent) + Send + Sync + 'static,
     {
         let _ = self.state.on_event.set(Box::new(on_event));
+        self.state.known_versions.replace(known_versions);
 
         // Explorer drops the icons of dead windows without notifying the
         // hook, so react to the owner window being destroyed instead.
@@ -114,6 +116,7 @@ impl SystemTraySystem for WindowsSystemTray {
             configs.push(TrayIconConfig {
                 key,
                 is_promoted: entry.is_promoted,
+                version: None,
             });
         }
         Ok(configs)
@@ -131,13 +134,20 @@ pub(super) struct TrayState {
     /// Apps like Task Manager switch between a few hidden icons on every update, so
     /// each `HICON` is converted and written only once.
     images: SyncHashMap<String, HashMap<isize, SavedIconImage>>,
+    /// Protocol version last negotiated by each icon key (see `TrayIconConfig::version`), to
+    /// restore it on icons found again through `NIM_MODIFY`.
+    known_versions: SyncHashMap<String, u32>,
     on_event: OnceLock<EventCallback>,
 }
 
 impl TrayState {
     fn notify_changed(&self) {
+        self.emit(SystemTrayEvent::Changed);
+    }
+
+    fn emit(&self, event: SystemTrayEvent) {
         if let Some(on_event) = self.on_event.get() {
-            on_event(SystemTrayEvent::Changed);
+            on_event(event);
         }
     }
 

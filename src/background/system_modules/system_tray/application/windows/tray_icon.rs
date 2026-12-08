@@ -21,7 +21,10 @@ use windows::Win32::{
 use crate::{
     error::ResultLogExt,
     platform::window::Window,
-    system_modules::system_tray::application::windows::{TrayState, util::Util},
+    system_modules::system_tray::{
+        application::windows::{TrayState, util::Util},
+        domain::{SystemTrayEvent, TrayIconConfig},
+    },
     utils::constants::SEELEN_COMMON,
     windows_api::{WindowsApi, icon::convert_hicon_to_rgba_image},
 };
@@ -84,6 +87,17 @@ impl TrayState {
         }
         self.release_unused_images();
         true
+    }
+
+    /// Remembers the version negotiated by an icon (`NIM_SETVERSION`) and reports it, so it
+    /// can be restored when the icon is found again in a later session.
+    fn remember_version(&self, key: Option<String>, version: u32) {
+        let Some(key) = key else {
+            return;
+        };
+        if self.known_versions.upsert(key.clone(), version) != Some(version) {
+            self.emit(SystemTrayEvent::VersionNegotiated { key, version });
+        }
     }
 
     /// Image of the icon handle, converted and written to disk only the first time
@@ -169,17 +183,35 @@ impl TrayState {
         if let Some(stored) = self.find_stored_icon(icon_data) {
             return self.update_stored_icon(stored, &TrayIconPatch::from(icon_data.clone()));
         }
-        self.store_new_icon(icon_data)
+        let executable_path = window_program_path(icon_data).unwrap_or_default();
+        self.store_new_icon(icon_data, executable_path)
     }
 
     /// `NIM_MODIFY` / `NIM_SETVERSION`: patches a known icon. An unknown icon was added
-    /// before the hook was installed (e.g. shell icons), so it is added as on `NIM_ADD`.
+    /// before the hook was installed (e.g. shell icons, or apps that ignore `TaskbarCreated`
+    /// when Seelen restarts), so it is added as on `NIM_ADD`, with the protocol version it
+    /// negotiated last time, as `NIM_MODIFY` doesn't carry it.
     fn process_nim_update(&self, patch: &TrayIconPatch) -> Option<SystrayEvent> {
-        let icon_data = &IconEventData::from(patch.clone());
-        if let Some(stored) = self.find_stored_icon(icon_data) {
+        let mut icon_data = IconEventData::from(patch.clone());
+        if let Some(stored) = self.find_stored_icon(&icon_data) {
+            if let Some(version) = patch.version {
+                let key = TrayIconConfig::key_for(
+                    &stored.executable_path,
+                    patch.uid.or(stored.uid),
+                    patch.guid.or(stored.guid),
+                );
+                self.remember_version(key, version);
+            }
             return self.update_stored_icon(stored, patch);
         }
-        self.store_new_icon(icon_data)
+
+        let executable_path = window_program_path(&icon_data).unwrap_or_default();
+        let key = TrayIconConfig::key_for(&executable_path, icon_data.uid, icon_data.guid);
+        match icon_data.version {
+            Some(version) => self.remember_version(key, version),
+            None => icon_data.version = key.and_then(|key| self.known_versions.get(&key, |v| *v)),
+        }
+        self.store_new_icon(&icon_data, executable_path)
     }
 
     /// `NIM_DELETE`: removes the icon.
@@ -263,10 +295,13 @@ impl TrayState {
     }
 
     /// Stores an icon seen for the first time.
-    fn store_new_icon(&self, icon_data: &IconEventData) -> Option<SystrayEvent> {
+    fn store_new_icon(
+        &self,
+        icon_data: &IconEventData,
+        executable_path: PathBuf,
+    ) -> Option<SystrayEvent> {
         // Skip icons that cannot be identified.
         let session_id = session_identity(icon_data)?;
-        let executable_path = window_program_path(icon_data).unwrap_or_default();
         log::trace!("Tray icon added: {session_id} ({executable_path:?})");
 
         let window_handle = icon_data.window_handle.map(|h| Window::from(h).id());
@@ -526,5 +561,134 @@ fn session_identity(data: &IconEventData) -> Option<String> {
         (Some(guid), _, _) => Some(guid.to_string()),
         (None, Some(handle), Some(uid)) => Some(format!("{handle:x}_{uid}")),
         _ => None,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::sync::{Arc, OnceLock};
+
+    use super::*;
+    use crate::utils::lock_free::{SyncHashMap, TracedMutex};
+
+    type Reported = Arc<TracedMutex<Vec<(String, u32)>>>;
+
+    /// State as left by a previous session that saw the given versions, collecting the
+    /// versions reported from now on.
+    fn tray_state(known_versions: &[(uuid::Uuid, u32)]) -> (TrayState, Reported) {
+        let reported: Reported = Arc::new(TracedMutex::new(Vec::new()));
+        let state = TrayState {
+            icons: SyncHashMap::new(),
+            owners: SyncHashMap::new(),
+            images: SyncHashMap::new(),
+            known_versions: SyncHashMap::new(),
+            on_event: OnceLock::new(),
+        };
+        state.known_versions.replace(
+            known_versions
+                .iter()
+                .map(|(guid, version)| (guid.to_string(), *version))
+                .collect(),
+        );
+        let sink = reported.clone();
+        let _ = state.on_event.set(Box::new(move |event| {
+            if let SystemTrayEvent::VersionNegotiated { key, version } = event {
+                sink.lock().push((key, version));
+            }
+        }));
+        (state, reported)
+    }
+
+    fn add(guid: uuid::Uuid) -> Win32TrayEvent {
+        Win32TrayEvent::IconAdd {
+            data: IconEventData {
+                uid: Some(0),
+                window_handle: None,
+                guid: Some(guid),
+                tooltip: Some("App".to_string()),
+                icon_handle: None,
+                callback_message: Some(0x8000),
+                version: None,
+                is_visible: Some(true),
+                shared_icon: None,
+            },
+        }
+    }
+
+    fn modify(guid: uuid::Uuid) -> Win32TrayEvent {
+        Win32TrayEvent::IconUpdate {
+            patch: TrayIconPatch {
+                uid: Some(0),
+                guid: Some(guid),
+                tooltip: Some("Updated".to_string()),
+                ..Default::default()
+            },
+        }
+    }
+
+    fn set_version(guid: uuid::Uuid, version: u32) -> Win32TrayEvent {
+        Win32TrayEvent::IconUpdate {
+            patch: TrayIconPatch {
+                guid: Some(guid),
+                version: Some(version),
+                ..Default::default()
+            },
+        }
+    }
+
+    fn version_of(event: Option<SystrayEvent>) -> Option<u32> {
+        match event {
+            Some(SystrayEvent::IconAdd(icon) | SystrayEvent::IconUpdate(icon)) => icon.version,
+            _ => None,
+        }
+    }
+
+    #[test]
+    fn reports_negotiated_versions_once() {
+        let guid = uuid::Uuid::from_u128(1);
+        let (state, reported) = tray_state(&[]);
+
+        assert_eq!(version_of(state.process_event(add(guid))), None);
+        assert_eq!(
+            version_of(state.process_event(set_version(guid, 4))),
+            Some(4)
+        );
+        state.process_event(set_version(guid, 4));
+
+        assert_eq!(*reported.lock(), [(guid.to_string(), 4)]);
+    }
+
+    #[test]
+    fn restores_known_version_only_on_icons_found_again() {
+        let found_again = uuid::Uuid::from_u128(1);
+        let re_added = uuid::Uuid::from_u128(2);
+        let (state, reported) = tray_state(&[(found_again, 4), (re_added, 3)]);
+
+        // added before Seelen started, only seen on its next `NIM_MODIFY`
+        let event = state.process_event(modify(found_again));
+        assert!(matches!(event, Some(SystrayEvent::IconAdd(_))));
+        assert_eq!(version_of(event), Some(4));
+
+        // a fresh `NIM_ADD` starts on the legacy protocol until its own `NIM_SETVERSION`
+        assert_eq!(version_of(state.process_event(add(re_added))), None);
+        state.process_event(modify(re_added));
+        assert_eq!(
+            state.icons.get(&re_added.to_string(), |icon| icon.version),
+            Some(None)
+        );
+
+        assert!(reported.lock().is_empty());
+    }
+
+    #[test]
+    fn icon_found_again_by_set_version_reports_it() {
+        let guid = uuid::Uuid::from_u128(1);
+        let (state, reported) = tray_state(&[(guid, 3)]);
+
+        assert_eq!(
+            version_of(state.process_event(set_version(guid, 4))),
+            Some(4)
+        );
+        assert_eq!(*reported.lock(), [(guid.to_string(), 4)]);
     }
 }
