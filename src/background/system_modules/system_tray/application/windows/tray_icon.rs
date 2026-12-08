@@ -165,6 +165,13 @@ impl TrayState {
         }
     }
 
+    /// (Re)starts the timer that ends the blink of the icon (see `TrayState::stop_blinking`).
+    fn delay_blink_end(&self, session_id: &str) {
+        if let Some(blink_end) = self.blink_end.get() {
+            blink_end.call(session_id.to_string());
+        }
+    }
+
     /// Handles an event from the `Systray`.
     ///
     /// Returns `None` if the event should be ignored (e.g. if an icon that
@@ -241,6 +248,11 @@ impl TrayState {
         }
         let icon_data = &icon_data;
 
+        // every real image received while blinking delays the end of the blink
+        if icon.is_blinking && icon_data.icon_handle.is_some_and(|handle| handle != 0) {
+            self.delay_blink_end(&icon.session_id);
+        }
+
         if !has_change(&icon, icon_data) {
             return None;
         }
@@ -264,8 +276,15 @@ impl TrayState {
             icon.tooltip = tooltip.clone();
         }
 
+        // A null image clears the icon to blink it, the last image is kept to be shown meanwhile.
+        if icon_data.icon_handle == Some(0) && !icon.is_blinking {
+            log::trace!("Tray icon started blinking: {}", icon.session_id);
+            icon.is_blinking = true;
+        }
+
         // Avoid re-reading the icon image if it's the same as the existing icon.
         if let Some(icon_handle) = icon_data.icon_handle
+            && icon_handle != 0
             && icon.icon_handle != Some(icon_handle)
             && let Some(image) = self.icon_image(
                 &image_owner_key(icon.window_handle, &icon.session_id),
@@ -305,7 +324,10 @@ impl TrayState {
         log::trace!("Tray icon added: {session_id} ({executable_path:?})");
 
         let window_handle = icon_data.window_handle.map(|h| Window::from(h).id());
-        let image = icon_data.icon_handle.and_then(|handle| {
+        // found again (`NIM_MODIFY`) while clearing its image to blink
+        let is_blinking = icon_data.icon_handle == Some(0);
+        let icon_handle = icon_data.icon_handle.filter(|handle| *handle != 0);
+        let image = icon_handle.and_then(|handle| {
             self.icon_image(&image_owner_key(window_handle, &session_id), handle)
         });
 
@@ -324,7 +346,7 @@ impl TrayState {
                 .filter(|tooltip| !tooltip.is_empty())
                 .or_else(|| app_name(icon_data.window_handle))
                 .unwrap_or_default(),
-            icon_handle: icon_data.icon_handle,
+            icon_handle,
             icon_image_hash: image.as_ref().map(|image| image.hash.clone()),
             icon_path: image.as_ref().map(|image| image.path.clone()),
             is_glyph: image.is_some_and(|image| image.is_glyph),
@@ -333,6 +355,7 @@ impl TrayState {
             // an icon added without state is visible
             is_visible: icon_data.is_visible.unwrap_or(true),
             is_promoted: false,
+            is_blinking,
         };
 
         if let Some(window_handle) = icon.window_handle {
@@ -542,9 +565,10 @@ fn has_change(icon: &SysTrayIcon, data: &TrayIconPatch) -> bool {
             .is_some_and(|handle| icon.window_handle.map(|w| w.handle) != Some(handle))
         || data.guid.is_some_and(|guid| icon.guid != Some(guid))
         || data.tooltip.as_ref().is_some_and(|t| &icon.tooltip != t)
-        || data
-            .icon_handle
-            .is_some_and(|handle| icon.icon_handle != Some(handle))
+        || data.icon_handle.is_some_and(|handle| match handle {
+            0 => !icon.is_blinking,
+            handle => icon.icon_handle != Some(handle),
+        })
         || data
             .callback_message
             .is_some_and(|msg| icon.callback_message != Some(msg))
@@ -569,7 +593,10 @@ mod tests {
     use std::sync::{Arc, OnceLock};
 
     use super::*;
-    use crate::utils::lock_free::{SyncHashMap, TracedMutex};
+    use crate::utils::{
+        keyed_debounce::KeyedDebounce,
+        lock_free::{SyncHashMap, TracedMutex},
+    };
 
     type Reported = Arc<TracedMutex<Vec<(String, u32)>>>;
 
@@ -583,6 +610,7 @@ mod tests {
             images: SyncHashMap::new(),
             known_versions: SyncHashMap::new(),
             on_event: OnceLock::new(),
+            blink_end: OnceLock::new(),
         };
         state.known_versions.replace(
             known_versions
@@ -678,6 +706,89 @@ mod tests {
         );
 
         assert!(reported.lock().is_empty());
+    }
+
+    fn set_icon(guid: uuid::Uuid, icon_handle: isize) -> Win32TrayEvent {
+        Win32TrayEvent::IconUpdate {
+            patch: TrayIconPatch {
+                guid: Some(guid),
+                icon_handle: Some(icon_handle),
+                ..Default::default()
+            },
+        }
+    }
+
+    fn is_blinking(state: &TrayState, guid: uuid::Uuid) -> Option<bool> {
+        state.icons.get(&guid.to_string(), |icon| icon.is_blinking)
+    }
+
+    #[test]
+    fn null_image_starts_blinking_once_keeping_the_image() {
+        let guid = uuid::Uuid::from_u128(1);
+        let (state, _) = tray_state(&[]);
+        state.process_event(add(guid));
+        state.icons.with_lock(|icons| {
+            let icon = icons.get_mut(&guid.to_string()).unwrap();
+            icon.icon_handle = Some(0x1234);
+            icon.icon_path = Some(PathBuf::from("icon.png"));
+        });
+
+        assert!(state.process_event(set_icon(guid, 0)).is_some());
+        assert_eq!(is_blinking(&state, guid), Some(true));
+        assert_eq!(
+            state.icons.get(&guid.to_string(), |icon| (
+                icon.icon_handle,
+                icon.icon_path.clone()
+            )),
+            Some((Some(0x1234), Some(PathBuf::from("icon.png"))))
+        );
+
+        // the same image as before and further clears don't change anything while blinking
+        assert!(state.process_event(set_icon(guid, 0x1234)).is_none());
+        assert!(state.process_event(set_icon(guid, 0)).is_none());
+        assert_eq!(is_blinking(&state, guid), Some(true));
+    }
+
+    #[test]
+    fn icon_found_again_while_blinking_has_no_image() {
+        let guid = uuid::Uuid::from_u128(1);
+        let (state, _) = tray_state(&[]);
+
+        let Some(SystrayEvent::IconAdd(icon)) = state.process_event(set_icon(guid, 0)) else {
+            panic!("icon should be added");
+        };
+        assert!(icon.is_blinking);
+        assert_eq!(icon.icon_handle, None);
+    }
+
+    #[test]
+    fn real_images_delay_the_end_of_the_blink() {
+        let guid = uuid::Uuid::from_u128(1);
+        let (state, _) = tray_state(&[]);
+        let delayed: Arc<TracedMutex<Vec<String>>> = Arc::new(TracedMutex::new(Vec::new()));
+        let sink = delayed.clone();
+        let _ = state.blink_end.set(KeyedDebounce::new(
+            std::time::Duration::ZERO,
+            move |session_id| sink.lock().push(session_id),
+        ));
+
+        state.process_event(add(guid));
+        state.icons.with_lock(|icons| {
+            icons.get_mut(&guid.to_string()).unwrap().icon_handle = Some(0x1234);
+        });
+
+        // an image received while not blinking doesn't delay anything
+        state.process_event(set_icon(guid, 0x1234));
+        std::thread::sleep(std::time::Duration::from_millis(200));
+        assert!(delayed.lock().is_empty());
+
+        state.process_event(set_icon(guid, 0));
+        state.process_event(set_icon(guid, 0x1234));
+        std::thread::sleep(std::time::Duration::from_millis(200));
+        assert_eq!(*delayed.lock(), [guid.to_string()]);
+
+        state.stop_blinking(&guid.to_string());
+        assert_eq!(is_blinking(&state, guid), Some(false));
     }
 
     #[test]

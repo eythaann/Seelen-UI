@@ -3,6 +3,7 @@ pub mod constants;
 pub mod discord;
 pub mod event_manager;
 pub mod integrity;
+pub mod keyed_debounce;
 pub mod lock_free;
 pub mod updater;
 

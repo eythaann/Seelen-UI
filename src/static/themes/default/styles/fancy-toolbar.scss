@@ -16,6 +16,15 @@
   }
 }
 
+@keyframes ft-item-blinking {
+  from {
+    opacity: 0.2;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
 .ft-bar {
   background-color: oklch(from var(--slu-std-bg-color) l c h / 0.9);
 
@@ -44,6 +53,11 @@
 }
 
 .ft-bar-item-content {
+  // e.g. system tray icons requesting attention
+  button[data-blinking="true"] {
+    animation: ft-item-blinking 0.5s ease-in-out infinite alternate;
+  }
+
   img {
     border-radius: calc(var(--config-item-size) * 0.3);
   }

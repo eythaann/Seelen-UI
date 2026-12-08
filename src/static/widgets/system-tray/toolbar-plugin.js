@@ -33,6 +33,7 @@ const items = trayIcons
       onDoubleClick,
       onAuxClick,
       onContextMenu,
+      blinking: icon.isBlinking,
       content: Image({
         path: icon.iconPath,
         version: icon.iconImageHash,

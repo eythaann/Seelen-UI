@@ -7,6 +7,8 @@
 - dock: Ctrl+Click on an item with several windows cycles through them, like the native taskbar. A plain click also
   cycles them when the window preview is disabled (#1757).
 - widgets: new `dismiss_widget` command to hide a popup widget and cancel its pending triggers.
+- system tray: icons blinking to request attention (e.g. unread messages) now blink on the toolbar and the tray popup
+  instead of being ignored (#2045).
 
 ### fix
 

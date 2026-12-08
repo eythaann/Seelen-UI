@@ -44,6 +44,8 @@ const EvaluatedButtonPropsSchema = z.object({
   onDoubleClick: z.string().nullish(),
   onAuxClick: z.string().nullish(),
   onContextMenu: z.string().nullish(),
+  /** the button is requesting attention, exposed to themes as `data-blinking` */
+  blinking: z.boolean().nullish(),
 });
 
 export type EvaluatedGroupProps = z.infer<typeof EvaluatedGroupPropsSchema>;

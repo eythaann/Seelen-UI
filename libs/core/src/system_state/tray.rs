@@ -77,6 +77,12 @@ pub struct SysTrayIcon {
     /// Whether the icon is shown directly on the toolbar, otherwise it is only shown in
     /// the tray popup. Stored by Seelen per `key`, always `false` for icons without key.
     pub is_promoted: bool,
+
+    /// Whether the icon is blinking to request attention. Apps blink their icon by
+    /// alternating it with a null `HICON` (shown empty by Explorer); Seelen keeps showing
+    /// the last image instead and exposes the blink through this flag.
+    #[serde(default)]
+    pub is_blinking: bool,
 }
 
 /// Actions that can be performed on a `SystrayIcon`.
