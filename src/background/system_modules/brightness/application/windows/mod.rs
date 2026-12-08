@@ -1,7 +1,7 @@
 mod ddcci;
 mod wmi_types;
 
-use std::{sync::Arc, time::Duration};
+use std::sync::Arc;
 
 use seelen_core::system_state::MonitorId;
 use wmi::WMIConnection;
@@ -24,12 +24,7 @@ use self::{
 /// `WBEM_E_NOT_SUPPORTED`: the provider has no instances to offer on this hardware.
 const WBEM_E_NOT_SUPPORTED: i32 = 0x8004100C_u32 as i32;
 
-/// DDC/CI has no change notifications, so external monitors are polled at this interval to
-/// pick up changes made from the monitor's own OSD. Each read costs one I2C round trip
-/// (~60 ms on a healthy monitor) on a background thread.
-const DDCCI_POLL_INTERVAL: Duration = Duration::from_secs(5);
-
-/// Serializes every DDC/CI transaction (polling and writes) *together with* the publication
+/// Serializes every DDC/CI transaction (reads and writes) *together with* the publication
 /// of its result into `Panels::ddcci`. Holding the lock across both steps means a
 /// read that started before a write can never overwrite the written value afterwards.
 /// Concurrent transactions over the same I2C bus can also corrupt each other.
@@ -185,10 +180,15 @@ impl Panels {
         known
     }
 
-    /// Background loop: pairs the panels with the monitors on demand and polls the DDC/CI ones.
+    /// Background loop: pairs the panels with the monitors on demand.
+    ///
+    /// DDC/CI is intentionally never polled: some monitors reset their signal and go black for
+    /// a few seconds under periodic DDC/CI traffic. Panels are only read on (re)scans and
+    /// written on user request, so changes made from the monitor's own OSD are picked up on
+    /// the next rescan.
     fn worker(&self, rx: crossbeam_channel::Receiver<WorkerMessage>) {
         loop {
-            match rx.recv_timeout(DDCCI_POLL_INTERVAL) {
+            match rx.recv() {
                 Ok(WorkerMessage::Rescan) => {
                     // collapse bursts of display events into a single scan
                     let mut stop = false;
@@ -200,9 +200,7 @@ impl Panels {
                     }
                     self.scan();
                 }
-                Ok(WorkerMessage::Stop) => return,
-                Err(crossbeam_channel::RecvTimeoutError::Timeout) => self.ddcci_poll(),
-                Err(crossbeam_channel::RecvTimeoutError::Disconnected) => return,
+                Ok(WorkerMessage::Stop) | Err(_) => return,
             }
         }
     }
@@ -247,10 +245,24 @@ impl Panels {
 
     /// Returns whether the known DDC/CI panels changed.
     fn ddcci_scan(&self, targets: &[ScanTarget]) -> bool {
+        // Panels controlled through WMI (laptop internal panels) are never probed through
+        // DDC/CI: it is useless for them, and on some machines the kernel crashes inside
+        // `win32kfull!CPhysicalMonitorHandle::DdcciGetVCPFeature` (#2052).
+        let wmi_ids: Vec<MonitorId> = self
+            .wmi
+            .to_vec()
+            .into_iter()
+            .map(|p| p.monitor_id)
+            .collect();
+
         let _guard = DDCCI_LOCK.lock();
         let mut found = Vec::new();
         for target in targets {
             let ScanTarget { monitor, id, name } = target;
+            if wmi_ids.contains(id) {
+                log::debug!("Skipping DDC/CI on {name} ({id}): controlled through WMI");
+                continue;
+            }
             let Ok(panels) = ddcci::physical_monitors(monitor) else {
                 continue;
             };
@@ -286,32 +298,6 @@ impl Panels {
                 .any(|(a, b)| a.monitor_id != b.monitor_id || a.values != b.values);
         self.ddcci.replace(found);
         changed
-    }
-
-    /// Re-reads the known DDC/CI panels to catch changes made from the monitor's OSD.
-    /// A failed read (monitor asleep or unplugged) keeps the last known value; hotplug is
-    /// handled by the rescan requested on monitor changes.
-    fn ddcci_poll(&self) {
-        let guard = DDCCI_LOCK.lock();
-        let mut changed = false;
-        for known in self.ddcci.to_vec() {
-            let Ok(values) = ddcci_read(&known.handle) else {
-                continue;
-            };
-            if values != known.values {
-                changed = true;
-                self.ddcci.for_each(|panel| {
-                    if Arc::ptr_eq(&panel.handle, &known.handle) {
-                        panel.values = values;
-                    }
-                });
-            }
-        }
-        drop(guard);
-
-        if changed {
-            self.emit_changed();
-        }
     }
 
     /// Returns whether the monitor has any DDC/CI panel.

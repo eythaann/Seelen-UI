@@ -9,7 +9,7 @@ msixherocli.exe newcert --directory .\.cert --name Seelen --password Seelen --su
 ## Usage
 
 In this directory, you will find the self-signed certificates used in the development environment. You can add it to
-your system to trust nighly msix packages.
+your system to trust nightly msix packages.
 
 1. Download Seelen.pfx
 2. Open a powershell terminal as administrator

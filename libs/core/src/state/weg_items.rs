@@ -243,11 +243,11 @@ pub struct OldWegItemData {
     pub relaunch_program: String,
     /// arguments to be passed to the relaunch program
     pub relaunch_args: Option<RelaunchArguments>,
-    /// path where ejecute the relaunch command
+    /// path where execute the relaunch command
     pub relaunch_in: Option<PathBuf>,
     /// display name of the item
     pub display_name: String,
-    /// This intention is to prevent pinned state change, when this is neccesary
+    /// This intention is to prevent pinned state change, when this is necessary
     #[serde(skip_deserializing)]
     pub pin_disabled: bool,
 }

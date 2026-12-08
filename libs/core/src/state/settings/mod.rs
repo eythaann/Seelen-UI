@@ -128,7 +128,7 @@ pub enum HideMode {
     Never,
     /// auto-hide always on
     Always,
-    /// auto-hide only if is overlaped by the focused window
+    /// auto-hide only if is overlapped by the focused window
     #[serde(alias = "On-Overlap")]
     OnOverlap,
 }
@@ -287,7 +287,7 @@ pub struct WindowManagerSettings {
 pub enum WmDragBehavior {
     /// While dragging the windows on the layout will be sorted.
     Sort,
-    /// On drag end the dragged and the overlaped will be swapped.
+    /// On drag end the dragged and the overlapped will be swapped.
     Swap,
 }
 
