@@ -9,6 +9,7 @@
 - widgets: new `dismiss_widget` command to hide a popup widget and cancel its pending triggers.
 - system tray: icons blinking to request attention (e.g. unread messages) now blink on the toolbar and the tray popup
   instead of being ignored (#2045).
+- flyouts: the volume flyout is now also shown when the default output device is muted or unmuted.
 
 ### fix
 

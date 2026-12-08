@@ -55,6 +55,7 @@
   let notificationId = $derived(notification?.id);
   let isDnd = $derived(gState.notificationsMode !== NotificationsMode.All);
   let volume = $derived(output?.volume || 0);
+  let muted = $derived(output?.muted ?? false);
   let playingTitle = $derived(recomendedPlayer?.title);
   let brightnessLevels = $derived(
     new Map(RendererState.all.filter((m) => m.brightness != null).map((m) => [m.id, m.brightness])),
@@ -71,6 +72,7 @@
   // svelte-ignore state_referenced_locally
   const prev = {
     volume,
+    muted,
     playingTitle,
     brightnessLevels,
     activeWorkspace,
@@ -90,7 +92,7 @@
     // Guard with `output` so we never show an empty flyout when the device is removed.
     if (
       ConfigState.config.showVolumeChange &&
-      prev.volume.toFixed(2) !== volume.toFixed(2) &&
+      (prev.volume.toFixed(2) !== volume.toFixed(2) || prev.muted !== muted) &&
       output
     ) {
       lastChanged = "mediaDevices";
@@ -161,6 +163,7 @@
     }
 
     prev.volume = volume;
+    prev.muted = muted;
     prev.playingTitle = playingTitle;
     prev.brightnessLevels = brightnessLevels;
     prev.activeWorkspace = activeWorkspace;
