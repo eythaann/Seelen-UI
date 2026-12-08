@@ -24,6 +24,8 @@ fn get_manager() -> &'static SystemTrayManager {
                     SystemTrayManager::instance().icons(),
                 );
             }
+            // stored by the manager, nothing changes for the webviews
+            SystemTrayEvent::VersionNegotiated { .. } => {}
         });
     });
     SystemTrayManager::instance()
