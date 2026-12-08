@@ -23,7 +23,7 @@ use seelen_core::{
         Alignment, WidgetDebugInfo, WidgetInstanceMode, WidgetStatus, WidgetTriggerPayload,
         context_menu::ContextMenu, dialog::Dialog,
     },
-    system_state::{AppBarEdge, WindowHandle, WindowIdentity, ZOrder},
+    system_state::{AppBarEdge, MonitorId, WindowHandle, WindowIdentity, ZOrder},
 };
 use tauri::{Emitter, Manager};
 
@@ -61,24 +61,20 @@ fn trigger_widget_inner(
         payload.instance_id.as_ref(),
     );
 
-    match widget.instances {
-        WidgetInstanceMode::Single => {}
-        WidgetInstanceMode::ReplicaByMonitor => {
-            if payload.monitor_id.is_none() {
-                return Err("Monitor id is required for replica by monitor widgets".into());
-            }
-        }
-        WidgetInstanceMode::Multiple => {
-            let Some(instance_id) = &payload.instance_id else {
-                return Err("Instance id is required for multiple instance widgets".into());
-            };
+    validate_instance_args(
+        &widget.instances,
+        payload.monitor_id.as_ref(),
+        payload.instance_id.as_ref(),
+    )?;
 
-            WIDGET_MANAGER.deployments.get(&payload.id, |container| {
-                if !container.pods.contains_key(&label) {
-                    container.create_runtime_instance(instance_id, owner_hwnd);
-                }
-            });
-        }
+    if let (WidgetInstanceMode::Multiple, Some(instance_id)) =
+        (&widget.instances, &payload.instance_id)
+    {
+        WIDGET_MANAGER.deployments.get(&payload.id, |container| {
+            if !container.pods.contains_key(&label) {
+                container.create_runtime_instance(instance_id, owner_hwnd);
+            }
+        });
     }
 
     match &mut payload.desired_position {
@@ -112,6 +108,28 @@ fn trigger_widget_inner(
         WIDGET_MANAGER.deployments.get(&label.widget_id, |c| {
             c.start_webview(&label);
         });
+    }
+    Ok(())
+}
+
+/// Ensures the ids needed to address a widget instance are present, according to its instance mode.
+fn validate_instance_args(
+    mode: &WidgetInstanceMode,
+    monitor_id: Option<&MonitorId>,
+    instance_id: Option<&uuid::Uuid>,
+) -> Result<()> {
+    match mode {
+        WidgetInstanceMode::Single => {}
+        WidgetInstanceMode::ReplicaByMonitor => {
+            if monitor_id.is_none() {
+                return Err("Monitor id is required for replica by monitor widgets".into());
+            }
+        }
+        WidgetInstanceMode::Multiple => {
+            if instance_id.is_none() {
+                return Err("Instance id is required for multiple instance widgets".into());
+            }
+        }
     }
     Ok(())
 }
@@ -222,8 +240,19 @@ impl crate::tauri_handlers::Handlers {
         trigger_widget_inner(payload, None)
     }
 
-    pub fn dismiss_widget(id: WidgetId) -> Result<()> {
-        let label = WidgetWebviewLabel::new(&id, None, None);
+    pub fn dismiss_widget(
+        id: WidgetId,
+        monitor_id: Option<MonitorId>,
+        instance_id: Option<uuid::Uuid>,
+    ) -> Result<()> {
+        let instances = RESOURCES
+            .widgets
+            .read_sync(&id, |_, w| w.instances)
+            .ok_or("Widget not found")?;
+        validate_instance_args(&instances, monitor_id.as_ref(), instance_id.as_ref())?;
+
+        let monitor_id = monitor_id.as_ref().map(|id| id.to_string());
+        let label = WidgetWebviewLabel::new(&id, monitor_id.as_deref(), instance_id.as_ref());
         PENDING_TRIGGERS.with_lock(|pending| -> Result<()> {
             pending.remove(&label);
             if WIDGET_MANAGER.is_ready(&label) {

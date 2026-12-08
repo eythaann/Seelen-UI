@@ -1,9 +1,8 @@
 import { invoke, SeelenCommand, Widget } from "@seelen-ui/lib";
-import { Alignment, SeelenWegSide, TriggerSource, type UserAppWindow, type WidgetId } from "@seelen-ui/lib/types";
+import { Alignment, SeelenWegSide, TriggerSource, type UserAppWindow } from "@seelen-ui/lib/types";
 import { PreviewRequestTracker } from "./previewRequest.ts";
-import { settingsState } from "./state/settings.svelte.ts";
+import { PREVIEW_WIDGET_ID, settingsState } from "./state/settings.svelte.ts";
 
-const PREVIEW_WIDGET_ID = "@seelen/weg-preview" as WidgetId;
 const previewRequests = new PreviewRequestTracker(() => invoke(SeelenCommand.DismissWidget, { id: PREVIEW_WIDGET_ID }));
 
 /** Hover time on a dock item before its preview opens. */

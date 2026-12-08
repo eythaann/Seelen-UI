@@ -8,14 +8,14 @@ import { settings as _settings } from "./getters.svelte.ts";
 import { dateState } from "libs/ui/svelte/runes/date.svelte.ts";
 import { rootEffectAsync } from "libs/ui/svelte/utils/RootEffect.svelte.ts";
 
-const PREVIEW_WIDGET_ID = "@seelen/weg-preview" as WidgetId;
+export const PREVIEW_WIDGET_ID = "@seelen/weg-preview" as WidgetId;
 
 let isWidgetReady = $state(false);
 const settings = $derived(_settings.value.byWidget["@seelen/weg"]);
 const _isPreviewWidgetEnabled = $derived.by(() => {
   const globalEnabled = _settings.value.byWidget[PREVIEW_WIDGET_ID]?.enabled !== false;
-  const monitorEnabled = (_settings.value.monitorsV3[systemState.currentMonitor.id] as any)
-    ?.byWidget?.[PREVIEW_WIDGET_ID]?.enabled !== false;
+  const monitorEnabled = _settings.value.monitorsV3[systemState.currentMonitor.id]
+    ?.byWidget[PREVIEW_WIDGET_ID]?.enabled !== false;
   return globalEnabled && monitorEnabled;
 });
 
