@@ -4,7 +4,10 @@ import esbuild from "esbuild";
 import CssModulesPlugin from "esbuild-css-modules-plugin";
 import { createCopyPublicPlugin, createLoggerPlugin } from "../plugins/index.ts";
 import type { BuildArgs } from "../types.ts";
+import path from "path";
 import { DIST_DIR, NODE_MODULES_DIR, UI_DIR } from "../config.ts";
+
+const REACT_SHIM = "./scripts/build/shims/react.js";
 
 /**
  * Creates esbuild configuration for React/Preact applications
@@ -39,6 +42,14 @@ export function createReactBuildConfig(
         targets: {}, // this disables the transpilation of features.
       }),
       createCopyPublicPlugin(appFolders),
+      {
+        // bare `react` goes to a shim that fills the React 19 gaps of preact/compat.
+        // Plugins resolve before `alias`, so `react/*` subpaths still use the alias below.
+        name: "react-shim",
+        setup(build) {
+          build.onResolve({ filter: /^react$/ }, () => ({ path: path.resolve(REACT_SHIM) }));
+        },
+      },
     ],
     alias: {
       // `preact/compat` + the React APIs it lacks, see the module

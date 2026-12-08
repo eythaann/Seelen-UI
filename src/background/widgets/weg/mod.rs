@@ -9,7 +9,12 @@ use self::windows as imp;
 use seelen_core::state::WegItemData;
 use slu_ipc::messages::SvcAction;
 
-use crate::{cli::ServicePipe, error::Result, platform::monitor::Monitor, state::FULL_STATE};
+use crate::{
+    cli::ServicePipe,
+    error::{Result, ResultLogExt},
+    platform::monitor::Monitor,
+    state::FULL_STATE,
+};
 
 pub struct SeelenWeg {}
 
@@ -32,11 +37,27 @@ impl SeelenWeg {
     // requests the action via IPC.
 
     pub fn hide_native_taskbar() {
+        #[cfg(windows)]
+        imp::attach_taskbar_guard();
         let _ = ServicePipe::request(SvcAction::HideNativeTaskbar);
     }
 
     pub fn restore_native_taskbar() -> Result<()> {
+        // Best effort: the service detaches the guard again before restoring the taskbar.
+        #[cfg(windows)]
+        imp::detach_taskbar_guard().log_error();
         ServicePipe::request(SvcAction::RestoreNativeTaskbar)
+    }
+
+    /// Hides the native taskbars again when explorer recreates them (explorer restart, display
+    /// changes): they can be created already visible, without a later show event.
+    pub fn listen_for_taskbar_changes() {
+        #[cfg(windows)]
+        imp::on_native_taskbars_recreated(|| {
+            if FULL_STATE.load().is_weg_enabled() {
+                Self::hide_native_taskbar();
+            }
+        });
     }
 
     /// Apps pinned to the native taskbar of the OS, used to import them on the first run.
