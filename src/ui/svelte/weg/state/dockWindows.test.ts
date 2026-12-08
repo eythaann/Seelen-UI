@@ -65,7 +65,7 @@ test("OnWorkspace keeps pinned windows of the dock's monitor only", () => {
   assert.deepEqual(ids(result), ["1", "2"]);
 });
 
-const EXPLORER = "C:\Windows\explorer.exe";
+const EXPLORER = String.raw`C:\Windows\explorer.exe`;
 const folder = { id: "folder", umid: null, process: { path: EXPLORER } };
 const runDialog = {
   id: "run",
@@ -88,8 +88,8 @@ test("an item with umid does not take by its path the windows without umid", () 
 test("an item with umid takes the windows without umid of its relaunch command", () => {
   const item = {
     umid: "Microsoft.Windows.Explorer",
-    path: "C:\Pinned\File Explorer.lnk",
-    relaunch: { command: "C:\WINDOWS\explorer.exe", args: null, workingDir: null, icon: null },
+    path: String.raw`C:\Pinned\File Explorer.lnk`,
+    relaunch: { command: String.raw`C:\WINDOWS\explorer.exe`, args: null, workingDir: null, icon: null },
   };
   assert.deepEqual(ids(getWindowsForItem(item, [folder, runDialog])), ["folder"]);
 });
