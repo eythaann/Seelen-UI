@@ -217,8 +217,10 @@ impl VdManager {
     fn add_to_current_workspace(&self, window: &Window) {
         let window_id = window.handle();
         // Win32 calls are done before taking the lock
-        if !window.is_window() {
-            return; // already destroyed
+        // already destroyed, or the UAC prompt: it belongs to no workspace and restoring it
+        // would open the prompt
+        if !window.is_window() || window.is_uac_prompt() {
+            return;
         }
         let identity = window.id();
         let monitor_id = window.monitor().stable_id();

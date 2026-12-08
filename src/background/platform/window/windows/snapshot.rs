@@ -59,7 +59,8 @@ impl NativeWindow {
             is_fullscreen: self.is_fullscreen(),
             umid: umid.map(|umid| umid.to_string()),
             process: self.process().snapshot(),
-            prevent_pinning: prevent_pinning.unwrap_or(false),
+            // the UAC prompt (consent.exe) can not be launched
+            prevent_pinning: prevent_pinning.unwrap_or(false) || self.is_uac_prompt(),
             relaunch,
             rect: self.inner_rect().ok(),
             last_foreground_at: 0,

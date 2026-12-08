@@ -13,6 +13,8 @@
 
 ### fix
 
+- dock: admin (UAC) prompts requested from the background (installers, updaters) are now shown as a dock item that opens
+  the prompt, instead of waiting unseen behind the hidden native taskbar (#1980).
 - dock: plugin items drawn on a canvas (system tray arrow, keyboard layout) looking blurry with some dock sizes or
   monitor scales.
 - toolbar/dock: the screen space reserved for the bars was lost after Explorer restarted, so maximized windows went

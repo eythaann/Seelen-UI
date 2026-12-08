@@ -252,7 +252,8 @@ fn window_change(event: WindowEvent, window: &Window) -> Option<WindowChange> {
                 app_name: window.app_display_name().unwrap_or_default(),
                 umid: umid.map(|umid| umid.to_string()),
                 relaunch,
-                prevent_pinning: prevent_pinning.unwrap_or(false),
+                // the UAC prompt (consent.exe) can not be launched
+                prevent_pinning: prevent_pinning.unwrap_or(false) || window.is_uac_prompt(),
             })
         }
         WindowEvent::RectChanged => Some(WindowChange::Placement {

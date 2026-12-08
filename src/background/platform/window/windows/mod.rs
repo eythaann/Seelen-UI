@@ -44,11 +44,16 @@ use crate::{
 
 use super::{Window, WindowState};
 
-static APP_FRAME_HOST_PATH: LazyLock<PathBuf> = LazyLock::new(|| {
-    WindowsApi::known_folder(FOLDERID_System)
-        .expect("Failed to get system folder")
-        .join("ApplicationFrameHost.exe")
+/// Taskbar stand-in that UAC creates instead of the prompt when the requesting app is in the
+/// background, the prompt is shown once the stand-in is activated (#1980).
+const UAC_PROMPT_CLASS: &str = "$$$Secure UAP Dummy Window Class For Interim Dialog";
+
+static SYSTEM_DIR: LazyLock<PathBuf> = LazyLock::new(|| {
+    WindowsApi::known_folder(FOLDERID_System).expect("Failed to get system folder")
 });
+static APP_FRAME_HOST_PATH: LazyLock<PathBuf> =
+    LazyLock::new(|| SYSTEM_DIR.join("ApplicationFrameHost.exe"));
+static CONSENT_PATH: LazyLock<PathBuf> = LazyLock::new(|| SYSTEM_DIR.join("consent.exe"));
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub struct NativeWindow(HWND);
@@ -173,6 +178,25 @@ impl NativeWindow {
                     })
             }
         }
+    }
+
+    /// UAC prompt waiting on the taskbar. The exe is checked too, as any app can register the class.
+    pub fn is_uac_prompt(&self) -> bool {
+        self.class() == UAC_PROMPT_CLASS
+            && self.process().exe_path().is_ok_and(|path| {
+                path.as_os_str()
+                    .eq_ignore_ascii_case(CONSENT_PATH.as_os_str())
+            })
+    }
+
+    pub fn unminimize(&self) -> Result<()> {
+        // consent.exe runs as SYSTEM so UIPI denies `ShowWindow`; activating the stand-in like
+        // Alt+Tab does is what opens the prompt.
+        if self.is_uac_prompt() {
+            slu_utils::windows::switch_to_window(self.0.0 as isize);
+            return Ok(());
+        }
+        self.set_state(WindowState::Restored)
     }
 
     pub fn set_state(&self, state: WindowState) -> Result<()> {
