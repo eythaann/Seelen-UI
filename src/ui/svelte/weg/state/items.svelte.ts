@@ -1,5 +1,5 @@
 import { invoke, SeelenCommand, SeelenEvent, subscribe } from "@seelen-ui/lib";
-import type { PluginId, WegItem, WegItems } from "@seelen-ui/lib/types";
+import type { PluginId, UserAppWindow, WegItem, WegItems } from "@seelen-ui/lib/types";
 import { debounce } from "lodash";
 import { emit, listen } from "@tauri-apps/api/event";
 import type { AppOrFileWegItem, SeparatorWegItem } from "../types.ts";
@@ -295,6 +295,12 @@ $effect.root(() => {
       (w) => !remainingItems.some((item) => getWindowsForItem(item, [w]).length > 0),
     );
 
+    const syncedItems = new Map<string, AppOrFileWegItem>();
+    for (const item of remainingItems) {
+      const synced = syncItemWithWindows(item, getWindowsForItem(item, windows));
+      if (synced) syncedItems.set(item.id, synced);
+    }
+
     const seen = new Set<string>();
     const newItems: AppOrFileWegItem[] = [];
 
@@ -316,9 +322,11 @@ $effect.root(() => {
       });
     }
 
-    if (itemsToRemove.size === 0 && newItems.length === 0) return;
+    if (itemsToRemove.size === 0 && newItems.length === 0 && syncedItems.size === 0) return;
 
-    const filteredItems = state.items.filter((item) => !itemsToRemove.has(item.id));
+    const filteredItems = state.items
+      .filter((item) => !itemsToRemove.has(item.id))
+      .map((item) => syncedItems.get(item.id) ?? item);
     const separatorRightIdx = filteredItems.findIndex((i) => i.id === HARDCODED_SEPARATOR_RIGHT.id);
     _dockState = {
       ...state,
@@ -330,3 +338,29 @@ $effect.root(() => {
     };
   });
 });
+
+/**
+ * Apps like Chrome web apps set their relaunch command and display name after the window is
+ * created, so items created from the first window snapshot would keep stale data.
+ */
+function syncItemWithWindows(
+  item: AppOrFileWegItem,
+  windows: UserAppWindow[],
+): AppOrFileWegItem | null {
+  // only windows identified by the item's umid, path-matched windows may belong to another app
+  const sameApp = windows.filter((w) => item.umid && w.umid === item.umid);
+  const win = sameApp.find((w) => w.relaunch) ?? sameApp[0];
+  if (!win) return null;
+
+  if (item.pinned) {
+    return !item.relaunch && win.relaunch ? { ...item, relaunch: win.relaunch } : null;
+  }
+
+  const relaunch = win.relaunch ?? null;
+  const unchanged = item.displayName === win.appName &&
+    item.preventPinning === win.preventPinning &&
+    JSON.stringify(item.relaunch) === JSON.stringify(relaunch);
+  if (unchanged) return null;
+
+  return { ...item, displayName: win.appName, preventPinning: win.preventPinning, relaunch };
+}
