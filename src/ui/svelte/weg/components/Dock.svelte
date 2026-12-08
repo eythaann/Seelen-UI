@@ -71,6 +71,25 @@
     });
   }
 
+  function preventAutoscroll(e: MouseEvent) {
+    if (e.button === 1) e.preventDefault();
+  }
+
+  function onWheel(e: WheelEvent & { currentTarget: HTMLElement }) {
+    const container = e.currentTarget;
+    // the scrollbar is hidden, so map the vertical wheel to horizontal scroll; leave touchpad
+    // horizontal swipes and vertical docks to the native behavior
+    if (!isHorizontal || e.deltaY === 0 || Math.abs(e.deltaX) >= Math.abs(e.deltaY)) return;
+    if (container.scrollWidth <= container.clientWidth) return;
+    e.preventDefault();
+    const unit = e.deltaMode === WheelEvent.DOM_DELTA_LINE
+      ? 16
+      : e.deltaMode === WheelEvent.DOM_DELTA_PAGE
+      ? container.clientWidth
+      : 1;
+    container.scrollLeft += e.deltaY * unit;
+  }
+
   function handleDragOver(event: any) {
     const temp = dockState.items.map((item) => item.id);
     const newIds = move(temp, event);
@@ -96,9 +115,10 @@
   class:vertical={!isHorizontal}
   class:hidden={dockShouldBeHidden.value}
   oncontextmenu={onContextMenu}
+  onmousedown={preventAutoscroll}
 >
   <BackgroundByLayers />
-  <div class="weg-items-container">
+  <div class="weg-items-container" onwheel={onWheel}>
     <DragDropProvider
       {manager}
       onDragStart={handleDragStart}

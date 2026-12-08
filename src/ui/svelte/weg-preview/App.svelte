@@ -116,6 +116,10 @@
     invoke(SeelenCommand.WegCloseApp, { id: hwnd });
   }
 
+  function preventAutoscroll(e: MouseEvent): void {
+    if (e.button === 1) e.preventDefault();
+  }
+
   function onAuxClickPreview(e: MouseEvent, hwnd: string): void {
     if (e.button === 1) invoke(SeelenCommand.WegCloseApp, { id: hwnd });
   }
@@ -176,7 +180,12 @@
   });
 </script>
 
-<div bind:this={container} class="weg-item-preview-container slu-std-popover">
+<!-- svelte-ignore a11y_no_static_element_interactions -->
+<div
+  bind:this={container}
+  class="weg-item-preview-container slu-std-popover"
+  onmousedown={preventAutoscroll}
+>
   <div bind:this={list} class="weg-item-preview-list" onscroll={invalidate}>
     {#each previewState.currentInteractables as win (win.id)}
       {@const preview = previewState.previews.value[win.id]}
