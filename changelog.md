@@ -23,6 +23,8 @@
   DDC/CI every 5 seconds. It is now only read when the monitors change.
 - brightness: laptop internal panels are no longer probed through DDC/CI (already controlled natively), which could
   crash the system on some machines (#2052).
+- dock: an item created by a window with its own app id (e.g. the Run dialog) kept showing the other windows of the same
+  process after that window was closed, duplicating them (e.g. the File Explorer ones).
 
 ## [2.8.12]
 
