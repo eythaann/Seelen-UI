@@ -2,7 +2,7 @@
   import type { ContextMenuCallbackPayload, ContextMenuItem } from "@seelen-ui/lib/types";
   import { Icon } from "libs/ui/svelte/components/Icon";
   import { emitTo } from "@tauri-apps/api/event";
-  import { closeContextMenuChain, isAssetIcon, state as gState } from "./state.svelte";
+  import { closeContextMenuChain, state as gState } from "./state.svelte";
 
   interface MenuItemProps {
     item: Extract<ContextMenuItem, { type: "Item" }>;
@@ -17,65 +17,55 @@
     internalChecked = !!item.checked;
   });
 
-  function handleClick() {
-    const target = gState.forwardTo || gState.owner;
+  function emit(callbackEvent: string, payload: Omit<ContextMenuCallbackPayload, "meta">): boolean {
+    let target = gState.forwardTo || gState.owner;
+
     if (!target) {
       console.warn("Context menu has no target to emit to");
-      return;
+      return false;
     }
 
     if (item.disabled) {
+      return false;
+    }
+
+    emitTo<ContextMenuCallbackPayload>(target, callbackEvent, { ...payload, meta: gState.data?.meta });
+    return true;
+  }
+
+  function handleClick() {
+    const checked = item.checked !== null ? !internalChecked : null;
+    if (!emit(item.callbackEvent, { key: item.key, value: item.value, checked })) {
       return;
     }
 
-    const hasCheckbox = typeof item.checked === "boolean";
-    if (hasCheckbox) {
+    if (checked !== null) {
       // Toggle optimistic state
-      internalChecked = !internalChecked;
-    }
-
-    emitTo<ContextMenuCallbackPayload>(target, item.callbackEvent, {
-      key: item.key,
-      value: item.value ?? null,
-      checked: hasCheckbox ? internalChecked : null,
-      meta: gState.data?.meta ?? null,
-    });
-
-    if (!hasCheckbox) {
+      internalChecked = checked;
+    } else {
       closeContextMenuChain();
     }
   }
 
-  function handleSecondaryClick(e: MouseEvent) {
-    e.stopPropagation();
-    const action = item.secondaryAction;
-    const target = gState.forwardTo || gState.owner;
-    if (!action || !target || item.disabled) {
-      return;
-    }
-
-    emitTo<ContextMenuCallbackPayload>(target, action.callbackEvent, {
-      key: action.key,
-      value: action.value ?? null,
-      checked: null,
-      meta: gState.data?.meta ?? null,
-    });
+  function handleSecondaryClick() {
+    const action = item.secondaryAction!;
+    emit(action.callbackEvent, { key: action.key, value: action.value, checked: null });
   }
 </script>
 
-{#snippet menuButton()}
+{#snippet button()}
   <button
     class="menu-item"
-    class:danger={Boolean(item.danger)}
-    disabled={Boolean(item.disabled)}
-    title={item.tooltip ?? undefined}
+    class:danger={item.danger}
+    disabled={item.disabled}
+    title={item.tooltip}
     data-skin="transparent"
     onclick={handleClick}
   >
-    {#if typeof item.checked === "boolean"}
+    {#if item.checked !== null}
       <input type="checkbox" data-skin="default" checked={internalChecked} />
     {/if}
-    {#if isAssetIcon(item.icon)}
+    {#if item.icon?.startsWith("http://asset.localhost")}
       <img class="menu-item-img-icon" src={item.icon} alt="" />
     {:else}
       <Icon iconName={item.icon as any} />
@@ -85,21 +75,18 @@
 {/snippet}
 
 {#if item.secondaryAction}
-  {@const secondary = item.secondaryAction}
-  <div class="menu-item-row" data-disabled={item.disabled || undefined}>
-    {@render menuButton()}
+  <div class="menu-item-row">
+    {@render button()}
     <button
-      type="button"
       class="menu-item-secondary"
+      disabled={item.disabled}
+      title={item.secondaryAction.tooltip}
       data-skin="transparent"
-      title={secondary.tooltip ?? undefined}
-      aria-label={secondary.tooltip ?? secondary.key}
-      disabled={Boolean(item.disabled)}
       onclick={handleSecondaryClick}
     >
-      <Icon iconName={secondary.icon as any} />
+      <Icon iconName={item.secondaryAction.icon as any} />
     </button>
   </div>
 {:else}
-  {@render menuButton()}
+  {@render button()}
 {/if}

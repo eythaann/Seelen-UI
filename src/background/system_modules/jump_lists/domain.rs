@@ -18,5 +18,5 @@ pub trait JumpListsSystem: Sized + Send + Sync {
         app_umid: Option<&str>,
     ) -> Result<()>;
 
-    fn remove_entry(&self, entry: &JumpListEntry) -> Result<bool>;
+    fn remove_entry(&self, entry: &JumpListEntry) -> Result<()>;
 }

@@ -599,7 +599,7 @@ slu_commands_declaration! {
         ),
     RemoveJumpListEntry =
         @fallible()
-        remove_jump_list_entry(entry: JumpListEntry) -> bool,
+        remove_jump_list_entry(entry: JumpListEntry),
 
     // Windows Manager
     WmGetRenderTree = wm_get_render_tree() -> TwmGlobalRuntimeTree,

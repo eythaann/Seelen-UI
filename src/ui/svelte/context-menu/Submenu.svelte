@@ -2,7 +2,7 @@
   import { invoke, SeelenCommand } from "@seelen-ui/lib";
   import { Alignment, type ContextMenuItem } from "@seelen-ui/lib/types";
   import { Icon } from "libs/ui/svelte/components/Icon";
-  import { isAssetIcon, state } from "./state.svelte";
+  import { state } from "./state.svelte";
 
   interface SubmenuProps {
     item: Extract<ContextMenuItem, { type: "Submenu" }>;
@@ -25,7 +25,7 @@
 </script>
 
 <button class="menu-item" data-skin="transparent" onclick={handleClick}>
-  {#if isAssetIcon(item.icon)}
+  {#if item.icon?.startsWith("http://asset.localhost")}
     <img class="menu-item-img-icon" src={item.icon} alt="" />
   {:else}
     <Icon iconName={item.icon as any} />

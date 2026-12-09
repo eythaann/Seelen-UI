@@ -6,8 +6,6 @@ use std::path::PathBuf;
 #[cfg_attr(all(feature = "gen-binds", not(feature = "salvo")), ts(export, optional_fields = nullable))]
 pub struct AppJumpList {
     #[serde(default)]
-    pub app_id: Option<String>,
-    #[serde(default)]
     pub categories: Vec<JumpListCategory>,
 }
 
@@ -17,7 +15,7 @@ pub struct AppJumpList {
 #[cfg_attr(all(feature = "gen-binds", not(feature = "salvo")), ts(export, optional_fields = nullable))]
 pub struct JumpListCategory {
     pub kind: JumpListCategoryKind,
-    #[serde(default)]
+    /// Only set for `Custom` categories.
     pub title: Option<String>,
     #[serde(default)]
     pub items: Vec<JumpListEntry>,
@@ -41,18 +39,11 @@ pub enum JumpListCategoryKind {
 pub struct JumpListEntry {
     pub id: String,
     pub title: String,
-    #[serde(default)]
     pub description: Option<String>,
-    #[serde(default)]
     pub target_path: Option<String>,
-    #[serde(default)]
     pub arguments: Option<String>,
-    #[serde(default)]
     pub working_dir: Option<String>,
-    #[serde(default)]
     pub icon_path: Option<PathBuf>,
-    #[serde(default)]
-    pub removable: bool,
     pub source: JumpListEntrySource,
 }
 
@@ -61,15 +52,8 @@ pub struct JumpListEntry {
 #[cfg_attr(all(feature = "gen-binds", not(feature = "salvo")), derive(ts_rs::TS))]
 #[cfg_attr(all(feature = "gen-binds", not(feature = "salvo")), ts(export, optional_fields = nullable))]
 pub enum JumpListEntrySource {
-    Automatic {
-        app_id: String,
-        #[serde(default)]
-        stream_name: Option<String>,
-        entry_path: String,
-    },
-    Custom {
-        app_id: String,
-        category_index: u32,
-        item_index: u32,
-    },
+    /// Pinned/Recent/Frequent entries managed by Windows; the user can remove them.
+    Automatic { app_id: String, stream_name: String },
+    /// Entries declared by the app itself (Tasks and custom categories).
+    Custom { app_id: String },
 }

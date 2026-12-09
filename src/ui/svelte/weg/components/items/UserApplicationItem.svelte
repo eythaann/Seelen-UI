@@ -6,14 +6,7 @@
   import type { AppOrFileWegItem } from "../../types.ts";
   import { settingsState } from "../../state/settings.svelte.ts";
   import { focused, windowsState } from "../../state/windows.svelte.ts";
-  import {
-    beginAppContextMenuRequest,
-    cancelAppContextMenuRequest,
-    getUserApplicationContextMenu,
-    isCurrentAppContextMenuRequest,
-    launchItem,
-    updateAppContextMenuJumpList,
-  } from "../../appMenu.ts";
+  import { launchItem, openUserApplicationContextMenu } from "../../appMenu.ts";
   import {
     dismissPreviewWidget,
     hoverPreviewDelay,
@@ -62,12 +55,7 @@
     cancelHover();
     if (itemEl) onHoverPreviewItemLeave(itemEl);
   }
-  onDestroy(() => {
-    cancelHover();
-    if (lastContextMenuSeq !== null) {
-      cancelAppContextMenuRequest(lastContextMenuSeq);
-    }
-  });
+  onDestroy(cancelHover);
 
   const RAPID_CYCLE_MS = 600;
   let lastCycled: { id: string; at: number } | null = null;
@@ -117,49 +105,15 @@
     }
   }
 
-  const FAST_JUMP_LIST_MS = 120;
-  let lastContextMenuSeq: number | null = null;
-
-  async function onContextMenu(e: MouseEvent) {
+  function onContextMenu(e: MouseEvent) {
     e.stopPropagation();
-    const seq = beginAppContextMenuRequest();
-    lastContextMenuSeq = seq;
-    const alignX = settingsState.popupAlignX;
-    const alignY = settingsState.popupAlignY;
-    const targetPath = item.relaunch?.command || item.path || null;
-
-    const jumpListPromise = invoke(SeelenCommand.GetAppJumpList, {
-      path: targetPath,
-      umid: item.umid,
-    }).catch(() => null);
-
-    const quick = await Promise.race([
-      jumpListPromise.then((jumpList) => ({ timedOut: false as const, jumpList })),
-      new Promise<{ timedOut: true }>((resolve) => setTimeout(() => resolve({ timedOut: true }), FAST_JUMP_LIST_MS)),
-    ]);
-
-    if (!isCurrentAppContextMenuRequest(seq)) return;
-
-    const menu = getUserApplicationContextMenu(
-      $t,
+    openUserApplicationContextMenu({
+      t: $t,
       item,
       windows,
-      quick.timedOut ? null : quick.jumpList,
-      alignX,
-      alignY,
-    );
-    invoke(SeelenCommand.TriggerContextMenu, {
-      menu,
-      forwardTo: null,
-    }).catch(console.error);
-
-    if (quick.timedOut) {
-      jumpListPromise.then((jumpList) => {
-        if (isCurrentAppContextMenuRequest(seq) && jumpList?.categories.length) {
-          updateAppContextMenuJumpList(menu.identifier, jumpList);
-        }
-      });
-    }
+      alignX: settingsState.popupAlignX,
+      alignY: settingsState.popupAlignY,
+    });
   }
 </script>
 

@@ -34,7 +34,7 @@ impl crate::tauri_handlers::Handlers {
         )
     }
 
-    pub fn remove_jump_list_entry(entry: JumpListEntry) -> Result<bool> {
+    pub fn remove_jump_list_entry(entry: JumpListEntry) -> Result<()> {
         JumpListsManager::instance().remove_entry(&entry)
     }
 }

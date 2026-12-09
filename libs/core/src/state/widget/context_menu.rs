@@ -31,7 +31,6 @@ pub enum ContextMenuItem {
         icon: Option<String>,
         label: String,
         /// Optional hover tooltip text for the menu item.
-        #[serde(default, skip_serializing_if = "Option::is_none")]
         tooltip: Option<String>,
         /// event name to be emitted on click, `key` will be sent as payload
         callback_event: String,
@@ -41,7 +40,6 @@ pub enum ContextMenuItem {
         disabled: Option<bool>,
         danger: Option<bool>,
         /// Optional inline secondary action button (e.g. unpin/remove from Jump List).
-        #[serde(default, skip_serializing_if = "Option::is_none")]
         secondary_action: Option<ContextMenuSecondaryAction>,
     },
     Submenu {
@@ -58,10 +56,8 @@ pub enum ContextMenuItem {
 #[cfg_attr(all(feature = "gen-binds", not(feature = "salvo")), ts(export, optional_fields = nullable))]
 pub struct ContextMenuSecondaryAction {
     pub key: String,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub value: Option<TsUnknown>,
     pub icon: String,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub tooltip: Option<String>,
     pub callback_event: String,
 }

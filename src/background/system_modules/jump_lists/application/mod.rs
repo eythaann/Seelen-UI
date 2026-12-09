@@ -43,7 +43,7 @@ impl JumpListsManager {
             .launch_entry(entry, app_path, app_args, app_umid)
     }
 
-    pub fn remove_entry(&self, entry: &JumpListEntry) -> Result<bool> {
+    pub fn remove_entry(&self, entry: &JumpListEntry) -> Result<()> {
         self.platform.remove_entry(entry)
     }
 }
