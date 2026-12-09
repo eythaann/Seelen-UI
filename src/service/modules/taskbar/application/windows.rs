@@ -1,13 +1,21 @@
+use slu_ipc::taskbar_guard::DETACH_MESSAGE;
 use slu_utils::windows::{AppBarData, AppBarDataState, WindowEnumerator};
-use windows::Win32::{
-    Foundation::HWND,
-    UI::WindowsAndMessaging::{SW_HIDE, SW_SHOWNORMAL},
+use windows::{
+    Win32::{
+        Foundation::{HWND, LPARAM, WPARAM},
+        UI::WindowsAndMessaging::{
+            RegisterWindowMessageW, SMTO_ABORTIFHUNG, SMTO_NORMAL, SW_HIDE, SW_SHOWNORMAL,
+            SendMessageTimeoutW,
+        },
+    },
+    core::HSTRING,
 };
 
 use crate::{error::Result, modules::taskbar::domain::TaskbarSystem, windows_api::WindowsApi};
 
 const PRIMARY_TASKBAR_CLASS: &str = "Shell_TrayWnd";
 const SECONDARY_TASKBAR_CLASS: &str = "Shell_SecondaryTrayWnd";
+const GUARD_DETACH_TIMEOUT_MS: u32 = 1500;
 
 pub struct WindowsTaskbar;
 
@@ -70,10 +78,40 @@ impl TaskbarSystem for WindowsTaskbar {
 
     fn restore(&self) -> Result<()> {
         for hwnd in get_taskbars_handles()? {
+            // The guard injected by the app turns any show into a hide while the app is alive
+            // (e.g. on quit the app asks the service to stop before exiting), so release it first.
+            detach_taskbar_guard(hwnd);
             AppBarData::from_handle(hwnd).set_state(AppBarDataState::AlwaysOnTop);
             WindowsApi::show_window_async(hwnd.0 as isize, SW_SHOWNORMAL.0)?;
         }
         Ok(())
+    }
+}
+
+/// Asks the taskbar guard of `sluhk.dll` (if attached) to remove its subclass and uncloak the
+/// taskbar. The message is handled by the subclass itself, so it works from any process and is a
+/// no-op when no guard is attached.
+fn detach_taskbar_guard(hwnd: HWND) {
+    let message = unsafe { RegisterWindowMessageW(&HSTRING::from(DETACH_MESSAGE)) };
+    if message == 0 {
+        return;
+    }
+    let delivered = unsafe {
+        SendMessageTimeoutW(
+            hwnd,
+            message,
+            WPARAM(0),
+            LPARAM(0),
+            SMTO_NORMAL | SMTO_ABORTIFHUNG,
+            GUARD_DETACH_TIMEOUT_MS,
+            None,
+        )
+    };
+    if delivered.0 == 0 {
+        log::warn!(
+            "Native taskbar {:?} did not acknowledge the guard detach",
+            hwnd.0
+        );
     }
 }
 

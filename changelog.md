@@ -2,6 +2,28 @@
 
 ## [2.8.13-dev]
 
+### features
+
+- dock: Ctrl+Click on an item with several windows cycles through them, like the native taskbar. A plain click also
+  cycles them when the window preview is disabled (#1757).
+- widgets: new `dismiss_widget` command to hide a popup widget and cancel its pending triggers.
+- system tray: icons blinking to request attention (e.g. unread messages) now blink on the toolbar and the tray popup
+  instead of being ignored (#2045).
+- flyouts: the volume flyout is now also shown when the default output device is muted or unmuted.
+
+### fix
+
+- dock: admin (UAC) prompts requested from the background (installers, updaters) are now shown as a dock item that opens
+  the prompt, instead of waiting unseen behind the hidden native taskbar (#1980).
+- dock: plugin items drawn on a canvas (system tray arrow, keyboard layout) looking blurry with some dock sizes or
+  monitor scales.
+- toolbar/dock: the screen space reserved for the bars was lost after Explorer restarted, so maximized windows went
+  under them (#2055).
+- brightness: some external monitors periodically going black for a few seconds, caused by reading their brightness over
+  DDC/CI every 5 seconds. It is now only read when the monitors change.
+- brightness: laptop internal panels are no longer probed through DDC/CI (already controlled natively), which could
+  crash the system on some machines (#2052).
+
 ## [2.8.12]
 
 ### breaking changes

@@ -15,6 +15,7 @@
     onDoubleClick,
     onAuxClick,
     onContextMenu,
+    blinking,
   }: EvaluatedButtonProps & { parentId: string } = $props();
 
   let styleString = $derived(styleToString(style));
@@ -27,6 +28,7 @@
 
 <button
   data-skin="transparent"
+  data-blinking={!!blinking}
   data-tooltip={tooltip}
   data-tooltip-align-x="Center"
   data-tooltip-align-y={settingsState.popupAlignY}

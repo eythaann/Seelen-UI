@@ -1,11 +1,9 @@
+mod power;
 #[cfg(windows)]
 mod windows;
 
 use std::{
-    sync::{
-        LazyLock,
-        atomic::{AtomicBool, Ordering},
-    },
+    sync::{LazyLock, atomic::Ordering},
     time::{Duration, Instant},
 };
 
@@ -14,6 +12,7 @@ use slu_ipc::{AppIpc, IPC};
 use crate::{error::Result, exit, log_error};
 
 use super::domain::AppManagementSystem;
+use power::PowerState;
 
 #[cfg(windows)]
 type Platform = windows::WindowsAppManagement;
@@ -31,9 +30,7 @@ const MAX_CRASHES: u32 = if cfg!(debug_assertions) { 0 } else { 5 };
 
 pub struct AppManager {
     platform: Platform,
-    /// Set to `true` while the system is suspended; cleared on resume.
-    /// Written by the lifecycle listener, read by the app monitoring thread.
-    system_suspended: AtomicBool,
+    power: PowerState,
 }
 
 impl AppManager {
@@ -45,7 +42,7 @@ impl AppManager {
     fn create() -> Self {
         Self {
             platform: Platform::create(),
-            system_suspended: AtomicBool::new(false),
+            power: PowerState::default(),
         }
     }
 
@@ -61,12 +58,12 @@ impl AppManager {
 
     pub fn on_system_suspend(&self) {
         log::info!("System suspending — pausing app health checks.");
-        self.system_suspended.store(true, Ordering::SeqCst);
+        self.power.suspend();
     }
 
     pub fn on_system_resume(&self) {
         log::info!("System resuming — will restore app health checks after grace window.");
-        self.system_suspended.store(false, Ordering::SeqCst);
+        self.power.resume();
     }
 
     /// Starts monitoring the Seelen UI app for the current session and restarts it automatically
@@ -84,7 +81,7 @@ impl AppManager {
         // Absolute deadline until which IPC failures are ignored (startup / resume grace).
         let mut grace_until: Option<Instant> =
             app_just_launched.then(|| Instant::now() + STARTUP_TIMEOUT);
-        let mut was_suspended = false;
+        let mut last_awake = 0;
 
         loop {
             std::thread::sleep(Duration::from_secs(1));
@@ -95,15 +92,14 @@ impl AppManager {
 
             // ── Suspend / resume handling ─────────────────────────────────────────────
 
-            if self.system_suspended.load(Ordering::SeqCst) {
-                was_suspended = true;
+            let Some(awake) = self.power.awake_generation() else {
                 continue;
-            }
+            };
 
-            if was_suspended {
+            if last_awake != awake {
                 // First iteration after waking up: reset failure state and grant a generous
                 // grace window so the app has time to restore its IPC pipe.
-                was_suspended = false;
+                last_awake = awake;
                 crash_count = 0;
                 app_was_connected = true;
                 grace_until = Some(Instant::now() + RESUME_GRACE);
@@ -136,6 +132,10 @@ impl AppManager {
 
             // Failure: either the app was connected and just disappeared (runtime crash),
             // or a grace window expired without the app establishing IPC.
+            // IPC can time out after the suspend callback has already run.
+            if !self.power.still_awake(awake) {
+                continue;
+            }
             app_was_connected = false;
             crash_count += 1;
             log::warn!("Seelen UI is not running (failure #{crash_count}/{MAX_CRASHES}).");
@@ -151,6 +151,9 @@ impl AppManager {
             let backoff = Duration::from_millis(500 * crash_count as u64);
             log::info!("Restarting Seelen UI in {}ms…", backoff.as_millis());
             std::thread::sleep(backoff);
+            if !self.power.still_awake(awake) {
+                continue;
+            }
             log_error!(self.launch_app());
             grace_until = Some(Instant::now() + STARTUP_TIMEOUT);
         }

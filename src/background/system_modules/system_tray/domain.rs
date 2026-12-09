@@ -13,7 +13,10 @@ pub trait SystemTraySystem: Sized + Send + Sync {
 
     /// Starts tracking the icons, reporting changes through `on_event`.
     /// Called once; the tracking lives as long as `self`.
-    fn init<F>(&mut self, on_event: F) -> Result<()>
+    ///
+    /// `known_versions` are the protocol versions negotiated in previous sessions, by icon key
+    /// (see `TrayIconConfig::version`).
+    fn init<F>(&mut self, known_versions: HashMap<String, u32>, on_event: F) -> Result<()>
     where
         F: Fn(SystemTrayEvent) + Send + Sync + 'static;
 
@@ -37,6 +40,12 @@ pub trait SystemTraySystem: Sized + Send + Sync {
 #[derive(Debug, Clone)]
 pub enum SystemTrayEvent {
     Changed,
+    /// An icon negotiated its protocol version (`NIM_SETVERSION`), to be remembered for the
+    /// next sessions (see `TrayIconConfig::version`).
+    VersionNegotiated {
+        key: String,
+        version: u32,
+    },
 }
 
 /// User settings of an icon, persisted by Seelen. The position of the config in the
@@ -49,6 +58,11 @@ pub struct TrayIconConfig {
     /// Shown directly on the toolbar, otherwise only in the tray popup.
     #[serde(default)]
     pub is_promoted: bool,
+    /// Protocol version (`NIM_SETVERSION`) the icon negotiated with the shell last time.
+    /// Apps that ignore `TaskbarCreated` don't register their icons again when Seelen
+    /// restarts: they are only found again on their next `NIM_MODIFY`, which doesn't carry
+    /// the version, so it is restored from here.
+    pub version: Option<u32>,
 }
 
 impl TrayIconConfig {
@@ -117,7 +131,28 @@ pub fn set_promoted(configs: &mut Vec<TrayIconConfig>, key: &str, promoted: bool
         None => configs.push(TrayIconConfig {
             key: key.to_string(),
             is_promoted: promoted,
+            version: None,
         }),
+    }
+}
+
+/// Remembers the protocol version of the key, adding its config at the end if missing.
+/// Returns `false` if it was already stored.
+pub fn set_version(configs: &mut Vec<TrayIconConfig>, key: &str, version: u32) -> bool {
+    match configs.iter_mut().find(|config| config.key == key) {
+        Some(config) if config.version == Some(version) => false,
+        Some(config) => {
+            config.version = Some(version);
+            true
+        }
+        None => {
+            configs.push(TrayIconConfig {
+                key: key.to_string(),
+                is_promoted: false,
+                version: Some(version),
+            });
+            true
+        }
     }
 }
 
@@ -137,6 +172,7 @@ pub fn reorder_configs(configs: &mut Vec<TrayIconConfig>, keys: &[String]) {
             configs.push(TrayIconConfig {
                 key: key.to_string(),
                 is_promoted: false,
+                version: None,
             });
         }
     }
@@ -169,6 +205,7 @@ mod tests {
             .map(|(key, is_promoted)| TrayIconConfig {
                 key: key.to_string(),
                 is_promoted: *is_promoted,
+                version: None,
             })
             .collect()
     }
@@ -194,6 +231,7 @@ mod tests {
             version: None,
             is_visible: true,
             is_promoted: false,
+            is_blinking: false,
         }
     }
 
@@ -241,6 +279,26 @@ mod tests {
         set_promoted(&mut list, "a", true);
         set_promoted(&mut list, "b", true);
         assert_eq!(list, configs(&[("a", true), ("b", true)]));
+    }
+
+    #[test]
+    fn sets_version_adding_missing_config() {
+        let mut list = configs(&[("a", true)]);
+        assert!(set_version(&mut list, "a", 4));
+        assert!(!set_version(&mut list, "a", 4));
+        assert!(set_version(&mut list, "b", 3));
+        let stored: Vec<_> = list
+            .iter()
+            .map(|c| (c.key.as_str(), c.is_promoted, c.version))
+            .collect();
+        assert_eq!(stored, [("a", true, Some(4)), ("b", false, Some(3))]);
+    }
+
+    #[test]
+    fn reads_configs_stored_without_version() -> crate::Result<()> {
+        let list: Vec<TrayIconConfig> = serde_json::from_str(r#"[{"key":"a","isPromoted":true}]"#)?;
+        assert_eq!(list[0].version, None);
+        Ok(())
     }
 
     #[test]

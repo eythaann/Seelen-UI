@@ -224,9 +224,14 @@ impl Window {
         self.0.is_always_on_top()
     }
 
+    /// UAC prompt waiting on the taskbar, unminimizing it opens the prompt.
+    pub fn is_uac_prompt(&self) -> bool {
+        self.0.is_uac_prompt()
+    }
+
     pub fn unminimize(&self) -> Result<()> {
         if self.is_minimized() {
-            self.set_state(WindowState::Restored)?;
+            self.0.unminimize()?;
         }
         Ok(())
     }

@@ -11,3 +11,8 @@ device:
 input_devices: Input devices
 output_devices: Output devices
 players: Media Players
+media:
+  previous: Previous track
+  play: Play
+  pause: Pause
+  next: Next track

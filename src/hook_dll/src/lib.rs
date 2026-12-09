@@ -1,3 +1,5 @@
+mod taskbar_guard;
+
 use slu_ipc::{
     AppIpc,
     messages::{AppMessage, IconEventData, TrayIconPatch, Win32TaskbarButtonEvent, Win32TrayEvent},
@@ -104,6 +106,13 @@ impl NotifyIconData {
             .then_some(self.icon_handle as isize)
     }
 
+    /// `NIF_ICON`, including a null `HICON` (`Some(0)`) which clears the icon (used to blink it).
+    fn modify_icon_handle(&self) -> Option<isize> {
+        self.flags
+            .contains(NIF_ICON)
+            .then_some(self.icon_handle as isize)
+    }
+
     /// `NIF_MESSAGE`
     fn callback_message(&self) -> Option<u32> {
         self.flags
@@ -131,7 +140,7 @@ impl NotifyIconData {
             window_handle,
             guid,
             tooltip: self.tooltip(),
-            icon_handle: self.icon_handle(),
+            icon_handle: self.modify_icon_handle(),
             callback_message: self.callback_message(),
             version: None,
             is_visible: self.state_bit(NIS_HIDDEN).map(|hidden| !hidden),

@@ -1,3 +1,12 @@
+@keyframes system-tray-item-blinking {
+  from {
+    opacity: 0.2;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
 .system-tray {
   width: 300px;
   display: flex;
@@ -14,6 +23,11 @@
       min-width: 0;
       gap: var(--spacing-xs);
       padding: var(--spacing-xs);
+
+      // the icon is requesting attention, only the icon blinks (the label stays legible)
+      &[data-blinking="true"] .system-tray-item-icon-box {
+        animation: system-tray-item-blinking 0.5s ease-in-out infinite alternate;
+      }
 
       .system-tray-item-icon-box {
         .system-tray-item-icon {

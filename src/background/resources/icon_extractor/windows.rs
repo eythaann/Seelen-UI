@@ -11,8 +11,9 @@ use windows::Win32::{
     UI::{
         Controls::{IImageList, ILD_TRANSPARENT},
         Shell::{
-            ExtractIconExW, SHFILEINFOW, SHGFI_SYSICONINDEX, SHGetFileInfoW, SHGetImageList,
-            SHIL_JUMBO,
+            ExtractIconExW, SHFILEINFOW, SHGFI_SYSICONINDEX, SHGSI_SYSICONINDEX, SHGetFileInfoW,
+            SHGetImageList, SHGetStockIconInfo, SHIL_JUMBO, SHSTOCKICONID, SHSTOCKICONINFO,
+            SIID_SHIELD,
         },
         WindowsAndMessaging::HICON,
     },
@@ -51,6 +52,31 @@ fn extract_icon_from_module(path: &Path, index: i32) -> Result<RgbaImage> {
     }
 }
 
+/// Icon of the system stock icon `id` (e.g. the UAC shield), as provided by the current Windows version.
+fn get_stock_icon(id: SHSTOCKICONID) -> Result<RgbaImage> {
+    let mut info = SHSTOCKICONINFO {
+        cbSize: std::mem::size_of::<SHSTOCKICONINFO>() as u32,
+        ..Default::default()
+    };
+    unsafe { SHGetStockIconInfo(id, SHGSI_SYSICONINDEX, &mut info)? };
+    get_jumbo_icon(info.iSysImageIndex)
+}
+
+/// Icon at `index` of the system image list, at the biggest size available (up to 256x256).
+fn get_jumbo_icon(index: i32) -> Result<RgbaImage> {
+    unsafe {
+        let image_list: IImageList = SHGetImageList(SHIL_JUMBO as i32)?;
+        // if 256x256 icon is not available, will use the icons with the most color depth and size
+        // this is useful for some icons where color depth is less than 32,
+        // example: icon of 124x124 16bits and other 64x64 32bits this will return the 32bits icon
+        // color depth is prioritized over size
+        let icon = Owned::new(image_list.GetIcon(index, ILD_TRANSPARENT.0)?);
+        Ok(crop_transparent_borders(&convert_hicon_to_rgba_image(
+            &icon,
+        )?))
+    }
+}
+
 fn get_shell_icon(path: &Path) -> Result<RgbaImage> {
     unsafe {
         let normalized = path
@@ -79,14 +105,7 @@ fn get_shell_icon(path: &Path) -> Result<RgbaImage> {
             return Err("Icon index is 0".into());
         }
 
-        let image_list: IImageList = SHGetImageList(SHIL_JUMBO as i32)?;
-        // if 256x256 icon is not available, will use the icons with the most color depth and size
-        // this is useful for some icons where color depth is less than 32,
-        // example: icon of 124x124 16bits and other 64x64 32bits this will return the 32bits icon
-        // color depth is prioritized over size
-        let icon = Owned::new(image_list.GetIcon(file_info.iIcon, ILD_TRANSPARENT.0)?);
-        let image = crop_transparent_borders(&convert_hicon_to_rgba_image(&icon)?);
-        Ok(image)
+        get_jumbo_icon(file_info.iIcon)
     }
 }
 
@@ -243,8 +262,13 @@ pub fn extract_from_file(origin: &Path) -> Result<()> {
         }
     }
 
-    // try get the icon directly from the file
-    let icon = get_shell_icon(origin)?;
+    // consent.exe has no icon, the native taskbar shows the UAC shield for its prompts (#1980)
+    let icon = if is_exe_file && file_name.eq_ignore_ascii_case("consent.exe") {
+        get_stock_icon(SIID_SHIELD)?
+    } else {
+        // try get the icon directly from the file
+        get_shell_icon(origin)?
+    };
     gen_icon.is_aproximately_square = is_aproximately_a_square(&icon);
 
     if is_exe_file || is_lnk_file {

@@ -55,6 +55,11 @@ pub(in crate::platform::window) fn is_interactable_window(window: &Window) -> bo
         }
     }
 
+    // consent.exe runs as SYSTEM, so it would fail the checks below
+    if window.is_uac_prompt() {
+        return true;
+    }
+
     let process = window.process();
     // unmanageable window, these probably are system processes
     if process.open_limited_handle().is_err() {

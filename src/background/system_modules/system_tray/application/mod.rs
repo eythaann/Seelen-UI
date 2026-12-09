@@ -14,7 +14,8 @@ use crate::{
 };
 
 use super::domain::{
-    SystemTrayEvent, SystemTraySystem, TrayIconConfig, apply_configs, reorder_configs, set_promoted,
+    SystemTrayEvent, SystemTraySystem, TrayIconConfig, apply_configs, reorder_configs,
+    set_promoted, set_version,
 };
 
 #[cfg(windows)]
@@ -48,8 +49,27 @@ impl SystemTrayManager {
     }
 
     fn init(&mut self) -> Result<()> {
-        *self.configs.lock() = self.load_configs();
-        self.platform.init(Self::send)
+        let configs = self.load_configs();
+        let known_versions = configs
+            .iter()
+            .filter_map(|config| Some((config.key.clone(), config.version?)))
+            .collect();
+        *self.configs.lock() = configs;
+        self.platform.init(known_versions, |event| match event {
+            // only reported once the manager exists: the icons come later through the IPC
+            SystemTrayEvent::VersionNegotiated { key, version } => {
+                Self::instance().remember_version(&key, version);
+            }
+            event => Self::send(event),
+        })
+    }
+
+    /// Stores the protocol version negotiated by an icon, to restore it on the next sessions.
+    fn remember_version(&self, key: &str, version: u32) {
+        let mut configs = self.configs.lock();
+        if set_version(&mut configs, key, version) {
+            storage::save(&configs).log_error();
+        }
     }
 
     /// Stored settings, imported from the OS the first time.

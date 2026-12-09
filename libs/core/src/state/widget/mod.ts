@@ -19,6 +19,7 @@ import { disableAnimationsOnPerformanceMode } from "./performance.ts";
 import { subscribe } from "../../handlers/mod.ts";
 import { WidgetBasics } from "./abstractions/mod.ts";
 import { getCurrentWebview } from "@tauri-apps/api/webview";
+import { cursorPosition } from "@tauri-apps/api/window";
 import { OPTIMISTIC_FRAME } from "./abstractions/3_autosize.ts";
 import { HoverDismissal } from "./hover.ts";
 
@@ -106,14 +107,35 @@ export class Widget extends WidgetBasics {
     const hoverDismissal = new HoverDismissal(
       () => this.rect,
       () => this.hide(),
+      {
+        subscribe: (onMove): Promise<() => void> =>
+          subscribe(SeelenEvent.GlobalMouseMove, ({ payload: [x, y] }) => onMove(x, y)),
+        position: cursorPosition,
+      },
     );
     let focusable = true;
+    let triggerToken = 0;
 
     this.onVisibilityChange((visible) => {
       if (!visible) hoverDismissal.stop();
     });
 
+    this.preReadyTasks.push(
+      getCurrentWebview()
+        .listen(SeelenEvent.WidgetDismissed, () => {
+          triggerToken++;
+          hoverDismissal.stop();
+          if (this.visible) {
+            this.hide().catch(console.error);
+          }
+        })
+        .then(() => {}),
+    );
+
     this.onTrigger(async ({ desiredPosition, alignX, alignY, source, anchorRect }) => {
+      const token = ++triggerToken;
+      let visToken = this.visibilityToken;
+      const isCancelled = (): boolean => token !== triggerToken || visToken !== this.visibilityToken;
       const hover = source === TriggerSource.Hover;
       // Hovering again (e.g. another anchor) updates the popup instead of closing it.
       if (toggleOnTrigger && !hover && this.visible) {
@@ -123,6 +145,7 @@ export class Widget extends WidgetBasics {
 
       if (desiredPosition) {
         await this.adjustAndSetPosition(desiredPosition.x, desiredPosition.y, alignX, alignY);
+        if (isCancelled()) return;
       }
 
       // On Windows `show()` also activates a focusable window: a hovered popup must leave the focus
@@ -130,14 +153,22 @@ export class Widget extends WidgetBasics {
       if (focusable === hover) {
         focusable = !hover;
         await this.window.setFocusable(focusable);
+        if (isCancelled()) return;
       }
-      await this.show();
+
+      const showPromise = this.show();
+      // `show()` synchronously advances `_visibilityToken`; track its token so a `hide()` called
+      // while `window.show()` is awaiting still cancels focus/hover setup below.
+      visToken = this.visibilityToken;
+      await showPromise;
+      if (isCancelled()) return;
 
       if (hover) {
         hoverDismissal.start(anchorRect ?? null);
       } else {
         hoverDismissal.stop();
         await this.focus();
+        if (isCancelled()) return;
       }
 
       // After positioning, re-run the autosizer to correct any size discrepancy. The trigger

@@ -407,6 +407,17 @@ slu_commands_declaration! {
     TriggerWidget =
         @fallible()
         trigger_widget(payload: WidgetTriggerPayload),
+    // Hides a popup widget and cancels its pending/in-progress triggers, without destroying its
+    // webview nor starting it if unloaded. Identify the instance like on `TriggerWidget`.
+    DismissWidget =
+        @fallible()
+        dismiss_widget(
+        id: WidgetId,
+        #[cfg_attr(feature = "gen-binds", ts(optional = nullable))]
+        monitor_id: Option<MonitorId>,
+        #[cfg_attr(feature = "gen-binds", ts(optional = nullable))]
+        instance_id: Option<uuid::Uuid>
+    ),
     TriggerContextMenu =
         @webview()
         @fallible()

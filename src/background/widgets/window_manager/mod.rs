@@ -24,7 +24,10 @@ impl WindowManagerV2 {
     }
 
     fn should_be_managed_impl(window: &Window, check_minimized: bool) -> bool {
-        if !window.is_interactable_and_not_hidden() || (check_minimized && window.is_minimized()) {
+        if !window.is_interactable_and_not_hidden()
+            || (check_minimized && window.is_minimized())
+            || window.is_uac_prompt()
+        {
             return false;
         }
 

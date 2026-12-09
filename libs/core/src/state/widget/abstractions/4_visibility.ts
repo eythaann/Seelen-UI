@@ -22,6 +22,10 @@ export class Widget_4 extends Widget_3 {
   private _visibilityToken = 0;
   protected _visible = false;
 
+  protected get visibilityToken(): number {
+    return this._visibilityToken;
+  }
+
   /**
    * Cached visibility, updated synchronously on `show()`/`hide()` calls (a hide in progress counts as hidden).
    * Windows shown/hidden directly via `window.show()`/`window.hide()` are not tracked.

@@ -10,6 +10,7 @@ use windows::Win32::{
         },
         WindowsAndMessaging::{
             BringWindowToTop, GetForegroundWindow, GetWindowThreadProcessId, SetForegroundWindow,
+            SwitchToThisWindow,
         },
     },
 };
@@ -162,4 +163,14 @@ pub fn set_foreground(hwnd: isize) -> Result<(), String> {
     }
 
     Err("Failed to set foreground window".to_string())
+}
+
+/// Activates `hwnd` as Alt+Tab does, restoring it if minimized. Unlike [`set_foreground`] it
+/// works on windows protected by UIPI (e.g. the UAC prompt stand-in, owned by SYSTEM), but
+/// whether it worked can't be checked.
+pub fn switch_to_window(hwnd: isize) {
+    let foreground_thread = unsafe { GetWindowThreadProcessId(GetForegroundWindow(), None) };
+    with_attached_thread_input(foreground_thread, || unsafe {
+        SwitchToThisWindow(HWND(hwnd as _), true)
+    });
 }
