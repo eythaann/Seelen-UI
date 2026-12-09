@@ -2,8 +2,6 @@ mod power;
 #[cfg(windows)]
 mod windows;
 
-use self::power::PowerState;
-
 use std::{
     sync::{LazyLock, atomic::Ordering},
     time::{Duration, Instant},
@@ -14,6 +12,7 @@ use slu_ipc::{AppIpc, IPC};
 use crate::{error::Result, exit, log_error};
 
 use super::domain::AppManagementSystem;
+use power::PowerState;
 
 #[cfg(windows)]
 type Platform = windows::WindowsAppManagement;

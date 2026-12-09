@@ -11,11 +11,12 @@ impl PowerState {
     }
 
     pub(super) fn resume(&self) {
-        self.0
+        // Infallible: the closure always returns `Some`.
+        let _ = self
+            .0
             .fetch_update(Ordering::SeqCst, Ordering::SeqCst, |n| {
                 Some((n | 1).wrapping_add(1))
-            })
-            .expect("resume always supplies a new generation");
+            });
     }
 
     pub(super) fn awake_generation(&self) -> Option<u64> {
