@@ -109,6 +109,16 @@ pub fn request_icon_extraction_from_umid(app_id: &str) {
     IconExtractor::instance().request(IconExtractorRequest::AppUMID(app_id.to_owned()));
 }
 
+/// Icon at `index` of an icon resource file (`.ico`, `.exe`, `.dll`...), synchronously.
+pub fn icon_from_module(path: &Path, index: i32) -> Result<RgbaImage> {
+    imp::extract_icon_from_module(path, index)
+}
+
+/// Icon the shell shows for a file or folder, synchronously.
+pub fn icon_from_file(path: &Path) -> Result<RgbaImage> {
+    imp::get_shell_icon(path)
+}
+
 pub fn is_aproximately_a_square(rgba_image: &RgbaImage) -> bool {
     let (width, height) = rgba_image.dimensions();
 

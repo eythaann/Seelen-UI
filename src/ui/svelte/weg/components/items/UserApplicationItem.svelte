@@ -6,7 +6,8 @@
   import type { AppOrFileWegItem } from "../../types.ts";
   import { settingsState } from "../../state/settings.svelte.ts";
   import { focused, windowsState } from "../../state/windows.svelte.ts";
-  import { getUserApplicationContextMenu, launchItem } from "../../appMenu.ts";
+  import { launchItem, openUserApplicationContextMenu } from "../../appMenu.ts";
+  import { jumpListsState } from "../../state/jumpLists.ts";
   import {
     dismissPreviewWidget,
     hoverPreviewDelay,
@@ -25,6 +26,8 @@
   }
 
   let { item, windows }: Props = $props();
+
+  $effect(() => jumpListsState.load(item));
 
   const settings = $derived(settingsState.value as any);
 
@@ -107,11 +110,12 @@
 
   function onContextMenu(e: MouseEvent) {
     e.stopPropagation();
-    const alignX = settingsState.popupAlignX;
-    const alignY = settingsState.popupAlignY;
-    invoke(SeelenCommand.TriggerContextMenu, {
-      menu: { ...getUserApplicationContextMenu($t, item, windows), alignX, alignY },
-      forwardTo: null,
+    openUserApplicationContextMenu({
+      t: $t,
+      item,
+      windows,
+      alignX: settingsState.popupAlignX,
+      alignY: settingsState.popupAlignY,
     });
   }
 </script>

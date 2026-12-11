@@ -141,6 +141,9 @@ slu_events_declaration! {
     WegAddItem(WegItemData) as "weg::add-item",
     WegItemsChanged(WegItems) as "weg::items-changed",
 
+    // Jump Lists
+    JumpListsChanged as "jump-lists::changed",
+
     // Trash Bin
     TrashBinChanged(TrashBinInfo) as "trash-bin::changed",
 

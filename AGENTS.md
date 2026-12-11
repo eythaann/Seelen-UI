@@ -486,6 +486,11 @@ Rust files must always declare their items in this order (after the `use` import
 
 Reference: `src/background/windows_api/wpn_service.rs`.
 
+## Rust Types: Option Fields (Serde)
+
+Never add `#[serde(default)]` to `Option<T>` fields: it is redundant, serde already deserializes a missing `Option`
+field as `None`.
+
 ## Rust Types: Tagged Enums (Serde)
 
 Avoid tuple variants for internally tagged enums.

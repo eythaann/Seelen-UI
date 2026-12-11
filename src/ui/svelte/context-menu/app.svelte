@@ -13,6 +13,8 @@
   {#each state.data?.items || [] as item}
     {#if item.type === "Separator"}
       <hr />
+    {:else if item.type === "Header"}
+      <div class="menu-header">{item.label}</div>
     {:else if item.type === "Item"}
       <MenuItem {item} />
     {:else if item.type === "Submenu"}

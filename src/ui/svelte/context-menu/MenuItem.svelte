@@ -17,50 +17,76 @@
     internalChecked = !!item.checked;
   });
 
-  function handleClick() {
+  function emit(callbackEvent: string, payload: Omit<ContextMenuCallbackPayload, "meta">): boolean {
     let target = gState.forwardTo || gState.owner;
 
     if (!target) {
       console.warn("Context menu has no target to emit to");
-      return;
+      return false;
     }
 
     if (item.disabled) {
+      return false;
+    }
+
+    emitTo<ContextMenuCallbackPayload>(target, callbackEvent, { ...payload, meta: gState.data?.meta });
+    return true;
+  }
+
+  function handleClick() {
+    const checked = item.checked !== null ? !internalChecked : null;
+    if (!emit(item.callbackEvent, { key: item.key, value: item.value, checked })) {
       return;
     }
 
-    if (item.checked !== null) {
+    if (checked !== null) {
       // Toggle optimistic state
-      internalChecked = !internalChecked;
-    }
-
-    emitTo<ContextMenuCallbackPayload>(target, item.callbackEvent, {
-      key: item.key,
-      value: item.value,
-      checked: item.checked !== null ? internalChecked : null,
-      meta: gState.data?.meta,
-    });
-
-    if (item.checked === null) {
+      internalChecked = checked;
+    } else {
       closeContextMenuChain();
     }
   }
+
+  function handleSecondaryClick() {
+    const action = item.secondaryAction!;
+    emit(action.callbackEvent, { key: action.key, value: action.value, checked: null });
+  }
 </script>
 
-<button
-  class="menu-item"
-  class:danger={item.danger}
-  disabled={item.disabled}
-  data-skin="transparent"
-  onclick={handleClick}
->
-  {#if item.checked !== null}
-    <input type="checkbox" data-skin="default" checked={internalChecked} />
-  {/if}
-  {#if item.icon?.startsWith("http://asset.localhost")}
-    <img class="menu-item-img-icon" src={item.icon} alt="" />
-  {:else}
-    <Icon iconName={item.icon as any} />
-  {/if}
-  <span class="menu-item-label">{item.label}</span>
-</button>
+{#snippet button()}
+  <button
+    class="menu-item"
+    class:danger={item.danger}
+    disabled={item.disabled}
+    title={item.tooltip}
+    data-skin="transparent"
+    onclick={handleClick}
+  >
+    {#if item.checked !== null}
+      <input type="checkbox" data-skin="default" checked={internalChecked} />
+    {/if}
+    {#if item.icon?.startsWith("http://asset.localhost")}
+      <img class="menu-item-img-icon" src={item.icon} alt="" />
+    {:else}
+      <Icon iconName={item.icon as any} />
+    {/if}
+    <span class="menu-item-label">{item.label}</span>
+  </button>
+{/snippet}
+
+{#if item.secondaryAction}
+  <div class="menu-item-row">
+    {@render button()}
+    <button
+      class="menu-item-secondary"
+      disabled={item.disabled}
+      title={item.secondaryAction.tooltip}
+      data-skin="transparent"
+      onclick={handleSecondaryClick}
+    >
+      <Icon iconName={item.secondaryAction.icon as any} />
+    </button>
+  </div>
+{:else}
+  {@render button()}
+{/if}

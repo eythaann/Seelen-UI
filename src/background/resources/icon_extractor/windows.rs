@@ -37,7 +37,7 @@ pub fn depends_on_start_menu(app_id: &str) -> bool {
     AppUserModelId::from(app_id.to_owned()).is_property_store()
 }
 
-fn extract_icon_from_module(path: &Path, index: i32) -> Result<RgbaImage> {
+pub(super) fn extract_icon_from_module(path: &Path, index: i32) -> Result<RgbaImage> {
     let path = WindowsString::from(path);
     unsafe {
         let mut hicon = HICON::default();
@@ -77,7 +77,7 @@ fn get_jumbo_icon(index: i32) -> Result<RgbaImage> {
     }
 }
 
-fn get_shell_icon(path: &Path) -> Result<RgbaImage> {
+pub(super) fn get_shell_icon(path: &Path) -> Result<RgbaImage> {
     unsafe {
         let normalized = path
             .canonicalize()?

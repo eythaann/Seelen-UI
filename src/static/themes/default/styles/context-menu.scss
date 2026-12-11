@@ -6,6 +6,12 @@
 
   width: fit-content;
   min-width: 200px;
+  max-width: 280px;
+
+  &::-webkit-scrollbar {
+    width: 4px;
+    height: 4px;
+  }
 
   .menu-item {
     display: flex;
@@ -40,6 +46,39 @@
       text-overflow: ellipsis;
       white-space: nowrap;
       text-align: left;
+    }
+  }
+
+  .menu-header {
+    padding: var(--spacing-2xs) var(--spacing-xs) 0;
+    font-size: 0.75rem;
+    font-weight: 600;
+    color: var(--slu-std-fg-muted-color);
+  }
+
+  .menu-item-row {
+    display: flex;
+
+    > .menu-item {
+      flex: 1;
+      min-width: 0;
+    }
+
+    .menu-item-secondary {
+      padding: var(--spacing-xs);
+      visibility: hidden;
+
+      .svg-icon {
+        height: 1rem;
+        color: var(--slu-std-fg-muted-color);
+      }
+    }
+
+    &:hover,
+    &:focus-within {
+      .menu-item-secondary {
+        visibility: visible;
+      }
     }
   }
 }
