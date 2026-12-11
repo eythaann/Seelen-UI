@@ -2,34 +2,31 @@
 
 use std::path::{Path, PathBuf};
 
-use windows::Win32::UI::Shell::{
-    FOLDERID_LocalAppData, FOLDERID_ProgramFiles, FOLDERID_ProgramFilesX86,
-    FOLDERID_RoamingAppData, FOLDERID_System, FOLDERID_Windows,
+use windows::{
+    Win32::UI::Shell::{
+        FOLDERID_LocalAppData, FOLDERID_ProgramFilesX64, FOLDERID_ProgramFilesX86,
+        FOLDERID_RoamingAppData, FOLDERID_System, FOLDERID_Windows,
+    },
+    core::GUID,
 };
 
 use crate::{system_modules::start::StartMenuManager, windows_api::WindowsApi};
 
+/// ECMA-182 polynomial (reflected) used by the shell to hash AppIDs.
 const CRC64_POLY: u64 = 0x92C6_4265_D321_39A4;
+/// Explicit AppID Explorer sets on its windows (and its `File Explorer` shortcut, which points to a
+/// shell namespace, not to the exe), so it can't be derived from `explorer.exe`.
+const EXPLORER_APP_ID: &str = "Microsoft.Windows.Explorer";
+const EXPLORER_EXE: &str = "explorer.exe";
 
-const KNOWN_FOLDERS: &[(windows::core::GUID, &str)] = &[
-    (FOLDERID_System, "1AC14E77-02E7-4E5D-B744-2EB1AE5198B7"),
-    (
-        FOLDERID_ProgramFilesX86,
-        "7C5A40EF-A0FB-4BFC-874A-C0F2E0B9FA8E",
-    ),
-    (
-        FOLDERID_ProgramFiles,
-        "6D809377-6AF0-444b-8957-A3773F02200E",
-    ),
-    (FOLDERID_Windows, "F38BF404-1D43-42F2-9305-67DE0B28FC23"),
-    (
-        FOLDERID_LocalAppData,
-        "F1B32785-6FBA-4FCF-9D55-7B8E7F157091",
-    ),
-    (
-        FOLDERID_RoamingAppData,
-        "3EB685DB-65F9-4CF6-A03A-E3EF65729F3D",
-    ),
+/// Folders the shell replaces by `{FOLDERID}` when deriving an AppID from an exe path.
+const KNOWN_FOLDERS: &[GUID] = &[
+    FOLDERID_System,
+    FOLDERID_ProgramFilesX86,
+    FOLDERID_ProgramFilesX64,
+    FOLDERID_Windows,
+    FOLDERID_LocalAppData,
+    FOLDERID_RoamingAppData,
 ];
 
 /// Computes the 16-char lowercase hex hash Windows uses for `.automaticDestinations-ms`
@@ -87,6 +84,9 @@ pub fn candidate_app_ids(path: Option<&Path>, umid: Option<&str>) -> Vec<String>
     exe_paths.push(path.to_path_buf());
 
     for exe in &exe_paths {
+        if is_system_explorer(exe) {
+            push_unique(&mut candidates, EXPLORER_APP_ID.to_owned());
+        }
         if let Some(item) = StartMenuManager::instance().get_by_target(exe)
             && let Some(start_umid) = &item.umid
         {
@@ -123,16 +123,27 @@ const fn build_crc64_table() -> [u64; 256] {
 
 fn known_folder_app_id(path: &Path) -> Option<String> {
     let normalized = path.to_string_lossy().replace('/', "\\");
-    for (folder_id, guid_str) in KNOWN_FOLDERS {
+    for folder_id in KNOWN_FOLDERS {
         let Ok(folder) = WindowsApi::known_folder(*folder_id) else {
             continue;
         };
         let base = folder.to_string_lossy().replace('/', "\\");
         if let Some(rel) = strip_prefix_ignore_case(&normalized, &base) {
-            return Some(format!("{{{guid_str}}}\\{rel}"));
+            // `GUID`'s Debug is the registry format without braces: `XXXXXXXX-XXXX-...`
+            return Some(format!("{{{folder_id:?}}}\\{rel}"));
         }
     }
     None
+}
+
+fn is_system_explorer(path: &Path) -> bool {
+    WindowsApi::known_folder(FOLDERID_Windows)
+        .is_ok_and(|windows| is_same_path(path, &windows.join(EXPLORER_EXE)))
+}
+
+fn is_same_path(a: &Path, b: &Path) -> bool {
+    let normalize = |p: &Path| p.to_string_lossy().replace('/', "\\");
+    normalize(a).eq_ignore_ascii_case(&normalize(b))
 }
 
 fn strip_prefix_ignore_case<'a>(full: &'a str, base: &str) -> Option<&'a str> {
@@ -162,7 +173,24 @@ fn push_unique(out: &mut Vec<String>, candidate: String) {
 
 #[cfg(test)]
 mod tests {
-    use super::{crc64_app_id, strip_prefix_ignore_case};
+    use super::{KNOWN_FOLDERS, crc64_app_id, strip_prefix_ignore_case};
+
+    /// The `{FOLDERID}` prefixes the shell writes in AppIDs (Program Files is the X64 one).
+    #[test]
+    fn known_folders_format_like_the_shell_app_id() {
+        let formatted: Vec<_> = KNOWN_FOLDERS.iter().map(|id| format!("{id:?}")).collect();
+        assert_eq!(
+            formatted,
+            [
+                "1AC14E77-02E7-4E5D-B744-2EB1AE5198B7",
+                "7C5A40EF-A0FB-4BFC-874A-C0F2E0B9FA8E",
+                "6D809377-6AF0-444B-8957-A3773F02200E",
+                "F38BF404-1D43-42F2-9305-67DE0B28FC23",
+                "F1B32785-6FBA-4FCF-9D55-7B8E7F157091",
+                "3EB685DB-65F9-4CF6-A03A-E3EF65729F3D",
+            ]
+        );
+    }
 
     #[test]
     fn crc64_matches_known_windows_jump_list_ids() {

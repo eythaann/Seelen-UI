@@ -3,8 +3,6 @@ import type { ContextMenu } from "@seelen-ui/lib/types";
 import { emitTo } from "@tauri-apps/api/event";
 
 const CLOSE_CONTEXT_MENU_CHAIN_EVENT = "close-context-menu-chain";
-/** Replaces the open menu in place (e.g. items loaded asynchronously by the owner). */
-const UPDATE_CONTEXT_MENU_EVENT = "context-menu::update";
 
 let data = $state<ContextMenu | null>(null);
 let owner = $state<string | null>(null);
@@ -14,12 +12,6 @@ Widget.self.onTrigger(({ customArgs }) => {
   data = (customArgs?.menu as any) || null;
   owner = (customArgs?.owner as any) || null;
   forwardTo = (customArgs?.forwardTo as any) || null;
-});
-
-Widget.self.webview.listen<ContextMenu>(UPDATE_CONTEXT_MENU_EVENT, ({ payload }) => {
-  if (data && data.identifier === payload.identifier) {
-    data = payload;
-  }
 });
 
 /** Closes this menu and, if this menu was opened as a submenu, cascades the close up to its parents. */

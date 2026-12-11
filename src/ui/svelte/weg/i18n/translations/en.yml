@@ -4,10 +4,12 @@ app_menu:
   copy_handles: Copy Handles
   edit_app_icon: Edit App Icon
   jump_list_frequent: Frequent
+  jump_list_pin: Pin to this list
   jump_list_pinned: Pinned
   jump_list_recent: Recent
   jump_list_remove: Remove from this list
   jump_list_tasks: Tasks
+  jump_list_unpin: Unpin from this list
   kill: Kill Process
   kill_multiple: Kill All Processes
   open_file_location: Open File Location

@@ -262,11 +262,11 @@ slu_commands_declaration! {
     GetIcon =
         @fallible()
         get_icon(
-        #[cfg_attr(feature = "gen-binds", ts(optional = nullable))]
-        path: Option<std::path::PathBuf>,
-        #[cfg_attr(feature = "gen-binds", ts(optional = nullable))]
-        umid: Option<String>
-    ),
+            #[cfg_attr(feature = "gen-binds", ts(optional = nullable))]
+            path: Option<std::path::PathBuf>,
+            #[cfg_attr(feature = "gen-binds", ts(optional = nullable))]
+            umid: Option<String>
+        ),
     ShowDesktop =
         @webview()
         @fallible()
@@ -412,12 +412,12 @@ slu_commands_declaration! {
     DismissWidget =
         @fallible()
         dismiss_widget(
-        id: WidgetId,
-        #[cfg_attr(feature = "gen-binds", ts(optional = nullable))]
-        monitor_id: Option<MonitorId>,
-        #[cfg_attr(feature = "gen-binds", ts(optional = nullable))]
-        instance_id: Option<uuid::Uuid>
-    ),
+            id: WidgetId,
+            #[cfg_attr(feature = "gen-binds", ts(optional = nullable))]
+            monitor_id: Option<MonitorId>,
+            #[cfg_attr(feature = "gen-binds", ts(optional = nullable))]
+            instance_id: Option<uuid::Uuid>
+        ),
     TriggerContextMenu =
         @webview()
         @fallible()
@@ -528,15 +528,15 @@ slu_commands_declaration! {
     Restart =
         @fallible()
         restart(
-        #[cfg_attr(feature = "gen-binds", ts(optional = nullable))]
-        install_updates: Option<bool>
-    ),
+            #[cfg_attr(feature = "gen-binds", ts(optional = nullable))]
+            install_updates: Option<bool>
+        ),
     Shutdown =
         @fallible()
         shutdown(
-        #[cfg_attr(feature = "gen-binds", ts(optional = nullable))]
-        install_updates: Option<bool>
-    ),
+            #[cfg_attr(feature = "gen-binds", ts(optional = nullable))]
+            install_updates: Option<bool>
+        ),
     Lock =
         @fallible()
         lock(),
@@ -568,11 +568,11 @@ slu_commands_declaration! {
         @webview()
         @fallible()
         weg_pin_item(
-        path: std::path::PathBuf,
-        /// packaged apps have no path, so they are pinned by umid
-        #[cfg_attr(feature = "gen-binds", ts(optional = nullable))]
-        umid: Option<String>
-    ),
+            path: std::path::PathBuf,
+            /// packaged apps have no path, so they are pinned by umid
+            #[cfg_attr(feature = "gen-binds", ts(optional = nullable))]
+            umid: Option<String>
+        ),
     WegImportPinnedTaskbarItems =
         @webview()
         @fallible()
@@ -580,26 +580,23 @@ slu_commands_declaration! {
     GetAppJumpList =
         @fallible()
         get_app_jump_list(
-        #[cfg_attr(feature = "gen-binds", ts(optional = nullable))]
-        path: Option<std::path::PathBuf>,
-        #[cfg_attr(feature = "gen-binds", ts(optional = nullable))]
-        umid: Option<String>
-    ) -> AppJumpList,
+            #[cfg_attr(feature = "gen-binds", ts(optional = nullable))]
+            path: Option<std::path::PathBuf>,
+            #[cfg_attr(feature = "gen-binds", ts(optional = nullable))]
+            umid: Option<String>,
+            #[cfg_attr(feature = "gen-binds", ts(optional = nullable))]
+            relaunch: Option<Relaunch>
+        ) -> AppJumpList,
     LaunchJumpListEntry =
         @webview()
         @fallible()
-        launch_jump_list_entry(
-            entry: JumpListEntry,
-            #[cfg_attr(feature = "gen-binds", ts(optional = nullable))]
-            app_path: Option<std::path::PathBuf>,
-            #[cfg_attr(feature = "gen-binds", ts(optional = nullable))]
-            app_args: Option<RelaunchArguments>,
-            #[cfg_attr(feature = "gen-binds", ts(optional = nullable))]
-            app_umid: Option<String>
-        ),
+        launch_jump_list_entry(entry_id: String),
     RemoveJumpListEntry =
         @fallible()
-        remove_jump_list_entry(entry: JumpListEntry),
+        remove_jump_list_entry(entry_id: String),
+    SetJumpListEntryPinned =
+        @fallible()
+        set_jump_list_entry_pinned(entry_id: String, pinned: bool),
 
     // Windows Manager
     WmGetRenderTree = wm_get_render_tree() -> TwmGlobalRuntimeTree,
@@ -662,12 +659,12 @@ slu_commands_declaration! {
     ActivateNotification =
         @fallible()
         activate_notification(
-        id: u32,
-        umid: String,
-        args: Option<String>,
-        activation_type: ToastActionActivationType,
-        input_data: std::collections::HashMap<String, String>
-    ),
+            id: u32,
+            umid: String,
+            args: Option<String>,
+            activation_type: ToastActionActivationType,
+            input_data: std::collections::HashMap<String, String>
+        ),
 
     // Radios
     GetRadios = get_radios() -> Vec<RadioDevice>,

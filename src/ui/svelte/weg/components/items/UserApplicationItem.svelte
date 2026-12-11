@@ -7,6 +7,7 @@
   import { settingsState } from "../../state/settings.svelte.ts";
   import { focused, windowsState } from "../../state/windows.svelte.ts";
   import { launchItem, openUserApplicationContextMenu } from "../../appMenu.ts";
+  import { jumpListsState } from "../../state/jumpLists.ts";
   import {
     dismissPreviewWidget,
     hoverPreviewDelay,
@@ -25,6 +26,8 @@
   }
 
   let { item, windows }: Props = $props();
+
+  $effect(() => jumpListsState.load(item));
 
   const settings = $derived(settingsState.value as any);
 

@@ -1,27 +1,22 @@
 import { invoke, SeelenCommand, Widget } from "@seelen-ui/lib";
 import {
   type Alignment,
-  type AppJumpList,
   type ContextMenu,
   type ContextMenuItem,
   JumpListCategoryKind,
-  type JumpListEntry,
   type UserAppWindow,
   type WidgetId,
 } from "@seelen-ui/lib/types";
 import { convertFileSrc } from "@tauri-apps/api/core";
-import { emit } from "@tauri-apps/api/event";
 import type { AppOrFileWegItem } from "./types.ts";
 import { dockStateActions } from "./state/items.svelte.ts";
 import { fullSettings } from "./state/settings.svelte.ts";
+import { jumpListsState } from "./state/jumpLists.ts";
 import { iconPackManager } from "libs/ui/svelte/components/Icon/index.ts";
 import { prefersDarkColorScheme } from "libs/ui/svelte/runes/DarkMode.svelte.ts";
 
 const identifier = crypto.randomUUID();
 const onAppMenuClick = "weg::app_menu_click";
-const UPDATE_CONTEXT_MENU_EVENT = "context-menu::update";
-/** Max time to wait for the Jump List before opening the menu without it (it is added once ready). */
-const JUMP_LIST_WAIT_MS = 120;
 
 interface MenuArgs {
   t: (key: string) => string;
@@ -29,16 +24,15 @@ interface MenuArgs {
   windows: UserAppWindow[];
   alignX?: Alignment;
   alignY?: Alignment;
-  jumpList: AppJumpList | null;
 }
 
 let current: MenuArgs | null = null;
-let requestId = 0;
 
-Widget.self.webview.listen(onAppMenuClick, async ({ payload }) => {
-  const { key, value } = payload as { key: string; value?: unknown };
+Widget.self.webview.listen(onAppMenuClick, ({ payload }) => {
+  const { key, value } = payload as { key: string; value?: string };
   if (!current) return;
-  const { item, windows } = current;
+  const args = current;
+  const { item, windows } = args;
 
   if (key === "unpin") {
     if (windows.length) {
@@ -69,80 +63,67 @@ Widget.self.webview.listen(onAppMenuClick, async ({ payload }) => {
       },
     });
   } else if (key === "jump_list_launch") {
-    invoke(SeelenCommand.LaunchJumpListEntry, {
-      entry: value as JumpListEntry,
-      appPath: item.relaunch?.command || item.path || null,
-      appArgs: item.relaunch?.args ?? null,
-      appUmid: item.umid ?? null,
-    });
+    invoke(SeelenCommand.LaunchJumpListEntry, { entryId: value! }).catch(console.error);
   } else if (key === "jump_list_remove") {
-    const entry = value as JumpListEntry;
-    const menu = current;
-    const removed = await invoke(SeelenCommand.RemoveJumpListEntry, { entry }).then(() => true, console.error);
-    if (!removed || current !== menu || !menu.jumpList) return;
-    menu.jumpList = {
-      ...menu.jumpList,
-      categories: menu.jumpList.categories.map((c) => ({
-        ...c,
-        items: c.items.filter((e) => e.id !== entry.id),
-      })),
-    };
-    emit(UPDATE_CONTEXT_MENU_EVENT, buildUserApplicationContextMenu(menu));
+    invoke(SeelenCommand.RemoveJumpListEntry, { entryId: value! })
+      .then(() => refreshOpenMenu(args))
+      .catch(console.error);
+  } else if (key === "jump_list_pin" || key === "jump_list_unpin") {
+    invoke(SeelenCommand.SetJumpListEntryPinned, {
+      entryId: value!,
+      pinned: key === "jump_list_pin",
+    })
+      .then(() => refreshOpenMenu(args))
+      .catch(console.error);
   }
 });
 
-/**
- * Opens the dock app context menu. The Jump List is included if it loads fast enough,
- * otherwise the menu opens right away and is updated in place once the Jump List is ready.
- */
-export async function openUserApplicationContextMenu(args: Omit<MenuArgs, "jumpList">) {
-  const request = ++requestId;
-  const jumpListPromise = invoke(SeelenCommand.GetAppJumpList, {
-    path: args.item.relaunch?.command || args.item.path || null,
-    umid: args.item.umid,
-  }).catch(() => null);
-  const timeout = new Promise<undefined>((resolve) => setTimeout(resolve, JUMP_LIST_WAIT_MS));
-  const jumpList = await Promise.race([jumpListPromise, timeout]);
-  if (request !== requestId) return;
-
-  const menu: MenuArgs = { ...args, jumpList: jumpList ?? null };
-  current = menu;
-  invoke(SeelenCommand.TriggerContextMenu, {
-    menu: buildUserApplicationContextMenu(menu),
-    forwardTo: null,
-  }).catch(console.error);
-
-  if (jumpList === undefined) {
-    menu.jumpList = await jumpListPromise;
-    if (current === menu && menu.jumpList?.categories.length) {
-      emit(UPDATE_CONTEXT_MENU_EVENT, buildUserApplicationContextMenu(menu));
-    }
-  }
+/** Secondary actions keep the menu open: trigger it again once its Jump List is reloaded. */
+async function refreshOpenMenu(args: MenuArgs) {
+  await jumpListsState.reload(args.item);
+  openUserApplicationContextMenu(args);
 }
 
-function buildUserApplicationContextMenu({ t, item, windows, alignX, alignY, jumpList }: MenuArgs): ContextMenu {
+export function openUserApplicationContextMenu(args: MenuArgs) {
+  current = args;
+  invoke(SeelenCommand.TriggerContextMenu, {
+    menu: buildUserApplicationContextMenu(args),
+    forwardTo: null,
+  }).catch(console.error);
+}
+
+function buildUserApplicationContextMenu({ t, item, windows, alignX, alignY }: MenuArgs): ContextMenu {
   const items: ContextMenuItem[] = [];
 
-  for (const category of jumpList?.categories ?? []) {
+  for (const category of jumpListsState.get(item)?.categories ?? []) {
     if (!category.items.length) continue;
     items.push({ type: "Header", label: category.title || t(JUMP_LIST_LABELS[category.kind]) });
     for (const entry of category.items) {
       items.push({
         type: "Item",
         key: "jump_list_launch",
-        value: entry,
+        value: entry.id,
         icon: entry.iconPath ? convertFileSrc(entry.iconPath) : JUMP_LIST_ICONS[category.kind],
         label: entry.title,
         tooltip: entry.description || entry.targetPath || entry.title,
         callbackEvent: onAppMenuClick,
-        secondaryAction: entry.source.type === "Automatic"
-          ? {
-            key: "jump_list_remove",
-            value: entry,
-            icon: "IoClose",
-            tooltip: t("app_menu.jump_list_remove"),
-            callbackEvent: onAppMenuClick,
-          }
+        // like the native taskbar: every destination can be pinned / unpinned, tasks can't
+        secondaryAction: category.kind !== JumpListCategoryKind.Tasks
+          ? category.kind === JumpListCategoryKind.Pinned
+            ? {
+              key: "jump_list_unpin",
+              value: entry.id,
+              icon: "RiUnpinLine",
+              tooltip: t("app_menu.jump_list_unpin"),
+              callbackEvent: onAppMenuClick,
+            }
+            : {
+              key: "jump_list_pin",
+              value: entry.id,
+              icon: "RiPushpinLine",
+              tooltip: t("app_menu.jump_list_pin"),
+              callbackEvent: onAppMenuClick,
+            }
           : null,
       });
     }
@@ -185,16 +166,16 @@ function buildUserApplicationContextMenu({ t, item, windows, alignX, alignY, jum
     },
     {
       type: "Item",
-      key: "open_location",
-      icon: "MdOutlineMyLocation",
-      label: t("app_menu.open_file_location"),
+      key: "run_as",
+      icon: "MdOutlineAdminPanelSettings",
+      label: t("app_menu.run_as"),
       callbackEvent: onAppMenuClick,
     },
     {
       type: "Item",
-      key: "run_as",
-      icon: "MdOutlineAdminPanelSettings",
-      label: t("app_menu.run_as"),
+      key: "open_location",
+      icon: "MdOutlineMyLocation",
+      label: t("app_menu.open_file_location"),
       callbackEvent: onAppMenuClick,
     },
     {

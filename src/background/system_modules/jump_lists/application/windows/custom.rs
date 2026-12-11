@@ -10,18 +10,30 @@ use windows::{
     Win32::{
         Storage::EnhancedStorage::PKEY_AppUserModel_IsDestListSeparator,
         System::Com::{IPersistStream, IStream},
-        UI::Shell::{IShellLinkW, PropertiesSystem::IPropertyStore, SHCreateMemStream, ShellLink},
+        UI::Shell::{
+            IShellLinkW, KDC_FREQUENT, KDC_RECENT, KNOWNDESTCATEGORY,
+            PropertiesSystem::IPropertyStore, SHCreateMemStream, ShellLink,
+        },
     },
     core::{GUID, Interface},
 };
 
 use crate::{error::Result, windows_api::WindowsApi};
 
-use super::extract_shell_link_entry;
+use super::{extract_shell_link_entry, is_same_destination, pinning::AutomaticDestinationList};
 
-const CUSTOM_DEST_FOOTER: u32 = 0xBABF_FBAB;
+// `.customDestinations-ms` layout (undocumented, no SDK constants exist for it).
+const CUSTOM_DEST_VERSION: u32 = 2;
 const CUSTOM_HEADER_LEN: usize = 12;
-const MAX_ITEMS_PER_CATEGORY: usize = 10;
+const CUSTOM_HEADER_VERSION_OFFSET: usize = 0;
+const CUSTOM_HEADER_CATEGORY_COUNT_OFFSET: usize = 4;
+const CUSTOM_DEST_FOOTER: u32 = 0xBABF_FBAB;
+/// Category written by `ICustomDestinationList::AppendCategory`.
+const CATEGORY_TYPE_CUSTOM: u32 = 0;
+/// Category written by `ICustomDestinationList::AppendKnownCategory`, followed by its `KNOWNDESTCATEGORY`.
+const CATEGORY_TYPE_KNOWN: u32 = 1;
+/// Category written by `ICustomDestinationList::AddUserTasks`.
+const CATEGORY_TYPE_TASKS: u32 = 2;
 
 pub struct CustomJumpList {
     pub categories: Vec<JumpListCategory>,
@@ -29,62 +41,114 @@ pub struct CustomJumpList {
     pub known_category: Option<JumpListCategoryKind>,
 }
 
-/// File layout: header, then per category a `u32` type, its data and a footer.
+/// Custom Jump List as stored, with the raw links of each category.
+struct RawCustomList {
+    categories: Vec<RawCategory>,
+    known_category: Option<JumpListCategoryKind>,
+}
+
+struct RawCategory {
+    /// `Custom` or `Tasks`.
+    kind: JumpListCategoryKind,
+    title: Option<String>,
+    /// Separators already skipped.
+    links: Vec<IShellLinkW>,
+}
+
 pub fn read_custom_destinations(app_id: &str, path: &Path) -> Result<CustomJumpList> {
+    Com::run_with_context(|| {
+        let raw = read_raw_custom_list(path)?;
+        let categories = raw
+            .categories
+            .into_iter()
+            .filter_map(|category| {
+                let items: Vec<_> = category
+                    .links
+                    .iter()
+                    .enumerate()
+                    .filter_map(|(idx, link)| to_entry(app_id, idx, link))
+                    .collect();
+                (!items.is_empty()).then_some(JumpListCategory {
+                    kind: category.kind,
+                    title: category.title,
+                    items,
+                })
+            })
+            .collect();
+        Ok(CustomJumpList {
+            categories,
+            known_category: raw.known_category,
+        })
+    })
+}
+
+/// Pins `entry`, an item of a custom category, to the automatic list of `app_id` (as the taskbar
+/// does, the pinned copy then lives in the automatic file).
+pub fn pin_custom_entry(app_id: &str, path: &Path, entry: &JumpListEntry) -> Result<()> {
+    Com::run_with_context(|| {
+        let link = read_raw_custom_list(path)?
+            .categories
+            .into_iter()
+            .filter(|c| c.kind == JumpListCategoryKind::Custom)
+            .flat_map(|c| c.links)
+            .find(|link| {
+                extract_shell_link_entry(link, None).is_some_and(|e| is_same_destination(&e, entry))
+            })
+            .ok_or("Jump List entry no longer exists")?;
+        AutomaticDestinationList::open(app_id)?.set_pinned(&link.cast()?, true)
+    })
+}
+
+/// File layout: header, then per category a `u32` type, its data and a footer. Must run in a COM
+/// context.
+fn read_raw_custom_list(path: &Path) -> Result<RawCustomList> {
     let bytes = std::fs::read(path)?;
     let category_count = parse_custom_header(&bytes)?;
+    let stream = unsafe { SHCreateMemStream(Some(&bytes[CUSTOM_HEADER_LEN..])) }
+        .ok_or("Failed to create memory stream for customDestinations-ms")?;
 
-    Com::run_with_context(|| {
-        let stream = unsafe { SHCreateMemStream(Some(&bytes[CUSTOM_HEADER_LEN..])) }
-            .ok_or("Failed to create memory stream for customDestinations-ms")?;
+    let mut list = RawCustomList {
+        categories: Vec::new(),
+        known_category: None,
+    };
 
-        let mut list = CustomJumpList {
-            categories: Vec::new(),
-            known_category: None,
-        };
-
-        for _ in 0..category_count {
-            let (kind, title) = match read_u32(&stream)? {
-                // custom category: u16 char count + UTF-16 title, then the items
-                0 => {
-                    let len = read_u16(&stream)?;
-                    let title: Vec<u16> =
-                        (0..len).map(|_| read_u16(&stream)).collect::<Result<_>>()?;
-                    let title = String::from_utf16_lossy(&title);
-                    let title = WindowsApi::resolve_indirect_string(&title).unwrap_or(title);
-                    (JumpListCategoryKind::Custom, Some(title))
-                }
-                // known category: u32 (1 = Frequent, 2 = Recent), no items
-                1 => {
-                    list.known_category = match read_u32(&stream)? {
-                        1 => Some(JumpListCategoryKind::Frequent),
-                        2 => Some(JumpListCategoryKind::Recent),
-                        _ => list.known_category,
-                    };
-                    (JumpListCategoryKind::Recent, None)
-                }
-                2 => (JumpListCategoryKind::Tasks, None),
-                other => {
-                    log::debug!("Unknown customDestinations-ms category type {other}");
-                    break;
-                }
-            };
-
-            if kind != JumpListCategoryKind::Recent {
-                let items = read_category_items(&stream, app_id)?;
-                if !items.is_empty() {
-                    list.categories
-                        .push(JumpListCategory { kind, title, items });
-                }
+    for _ in 0..category_count {
+        let category = match read_u32(&stream)? {
+            // u16 char count + UTF-16 title, then the items
+            CATEGORY_TYPE_CUSTOM => {
+                let len = read_u16(&stream)?;
+                let title: Vec<u16> = (0..len).map(|_| read_u16(&stream)).collect::<Result<_>>()?;
+                let title = String::from_utf16_lossy(&title);
+                let title = WindowsApi::resolve_indirect_string(&title).unwrap_or(title);
+                Some((JumpListCategoryKind::Custom, Some(title)))
             }
-
-            if read_u32(&stream)? != CUSTOM_DEST_FOOTER {
-                log::debug!("Unexpected customDestinations-ms category footer");
+            // `KNOWNDESTCATEGORY` as u32, no items (they live in the automatic file)
+            CATEGORY_TYPE_KNOWN => {
+                list.known_category = match KNOWNDESTCATEGORY(read_u32(&stream)? as i32) {
+                    KDC_FREQUENT => Some(JumpListCategoryKind::Frequent),
+                    KDC_RECENT => Some(JumpListCategoryKind::Recent),
+                    _ => list.known_category,
+                };
+                None
+            }
+            CATEGORY_TYPE_TASKS => Some((JumpListCategoryKind::Tasks, None)),
+            other => {
+                log::debug!("Unknown customDestinations-ms category type {other}");
                 break;
             }
+        };
+
+        if let Some((kind, title)) = category {
+            let links = read_category_links(&stream)?;
+            list.categories.push(RawCategory { kind, title, links });
         }
-        Ok(list)
-    })
+
+        if read_u32(&stream)? != CUSTOM_DEST_FOOTER {
+            log::debug!("Unexpected customDestinations-ms category footer");
+            break;
+        }
+    }
+    Ok(list)
 }
 
 /// Validates a `.customDestinations-ms` header and returns its category count.
@@ -92,20 +156,27 @@ fn parse_custom_header(bytes: &[u8]) -> Result<u32> {
     let header = bytes
         .get(..CUSTOM_HEADER_LEN)
         .ok_or("customDestinations-ms file too short")?;
-    let version = u32::from_le_bytes(header[0..4].try_into()?);
-    if version != 2 {
+    let version = header_u32(header, CUSTOM_HEADER_VERSION_OFFSET)?;
+    if version != CUSTOM_DEST_VERSION {
         return Err(format!("Unsupported customDestinations-ms version: {version}").into());
     }
-    Ok(u32::from_le_bytes(header[4..8].try_into()?))
+    header_u32(header, CUSTOM_HEADER_CATEGORY_COUNT_OFFSET)
 }
 
-/// `u32` item count followed by serialized shell links (CLSID + link data).
-fn read_category_items(stream: &IStream, app_id: &str) -> Result<Vec<JumpListEntry>> {
+fn header_u32(header: &[u8], offset: usize) -> Result<u32> {
+    let bytes = header
+        .get(offset..offset + size_of::<u32>())
+        .ok_or("customDestinations-ms header read out of bounds")?;
+    Ok(u32::from_le_bytes(bytes.try_into()?))
+}
+
+/// `u32` item count followed by serialized shell links (CLSID + link data), separators skipped.
+fn read_category_links(stream: &IStream) -> Result<Vec<IShellLinkW>> {
     let count = read_u32(stream)?;
-    let mut entries = Vec::new();
-    for idx in 0..count {
-        // every link must be read to advance the stream, even the ones not shown
-        let b = read_bytes::<16>(stream)?;
+    let mut links = Vec::new();
+    for _ in 0..count {
+        // every link must be read to advance the stream, even the separators
+        let b = read_bytes::<{ size_of::<GUID>() }>(stream)?;
         let clsid = GUID::from_values(
             u32::from_le_bytes([b[0], b[1], b[2], b[3]]),
             u16::from_le_bytes([b[4], b[5]]),
@@ -118,26 +189,27 @@ fn read_category_items(stream: &IStream, app_id: &str) -> Result<Vec<JumpListEnt
         let link: IShellLinkW = Com::create_instance(&ShellLink)?;
         unsafe { link.cast::<IPersistStream>()?.Load(stream)? };
 
-        if entries.len() >= MAX_ITEMS_PER_CATEGORY || is_separator(&link) {
-            continue;
+        if !is_separator(&link) {
+            links.push(link);
         }
-        let Some(extracted) = extract_shell_link_entry(&link, None) else {
-            continue;
-        };
-        entries.push(JumpListEntry {
-            id: format!("custom:{app_id}:{}:{idx}", extracted.title),
-            title: extracted.title,
-            description: extracted.description,
-            target_path: extracted.target_path,
-            arguments: extracted.arguments,
-            working_dir: extracted.working_dir,
-            icon_path: extracted.icon_path,
-            source: JumpListEntrySource::Custom {
-                app_id: app_id.to_owned(),
-            },
-        });
     }
-    Ok(entries)
+    Ok(links)
+}
+
+fn to_entry(app_id: &str, idx: usize, link: &IShellLinkW) -> Option<JumpListEntry> {
+    let extracted = extract_shell_link_entry(link, None)?;
+    Some(JumpListEntry {
+        id: format!("custom:{app_id}:{}:{idx}", extracted.title),
+        title: extracted.title,
+        description: extracted.description,
+        target_path: extracted.target_path,
+        arguments: extracted.arguments,
+        working_dir: extracted.working_dir,
+        icon_path: extracted.icon_path,
+        source: JumpListEntrySource::Custom {
+            app_id: app_id.to_owned(),
+        },
+    })
 }
 
 fn is_separator(link: &IShellLinkW) -> bool {
@@ -166,17 +238,21 @@ fn read_u32(stream: &IStream) -> Result<u32> {
 
 #[cfg(test)]
 mod tests {
-    use super::parse_custom_header;
+    use super::*;
+
+    fn write_u32(buf: &mut [u8], offset: usize, value: u32) {
+        buf[offset..offset + size_of::<u32>()].copy_from_slice(&value.to_le_bytes());
+    }
 
     #[test]
     fn parses_custom_header() {
-        let mut data = [0u8; 12];
-        data[0..4].copy_from_slice(&2u32.to_le_bytes());
-        data[4..8].copy_from_slice(&3u32.to_le_bytes());
+        let mut data = [0u8; CUSTOM_HEADER_LEN];
+        write_u32(&mut data, CUSTOM_HEADER_VERSION_OFFSET, CUSTOM_DEST_VERSION);
+        write_u32(&mut data, CUSTOM_HEADER_CATEGORY_COUNT_OFFSET, 3);
         assert_eq!(parse_custom_header(&data).unwrap(), 3);
 
-        assert!(parse_custom_header(&[2, 0, 0, 0]).is_err());
-        data[0..4].copy_from_slice(&99u32.to_le_bytes());
+        assert!(parse_custom_header(&CUSTOM_DEST_VERSION.to_le_bytes()).is_err());
+        write_u32(&mut data, CUSTOM_HEADER_VERSION_OFFSET, 99);
         assert!(parse_custom_header(&data).is_err());
     }
 }

@@ -1,11 +1,18 @@
 mod app_id;
 mod automatic;
 mod custom;
+mod pinning;
 
 use std::{
     collections::HashSet,
     hash::{DefaultHasher, Hash, Hasher},
     path::{Path, PathBuf},
+    time::Duration,
+};
+
+use notify_debouncer_full::{
+    DebounceEventResult, Debouncer, FileIdMap, new_debouncer,
+    notify::{ReadDirectoryChangesWatcher, RecursiveMode},
 };
 
 use seelen_core::system_state::{
@@ -16,51 +23,83 @@ use windows::{
     Win32::{
         Storage::{EnhancedStorage::PKEY_Title, FileSystem::WIN32_FIND_DATAW},
         System::Com::CoTaskMemFree,
+        UI::Controls::INFOTIPSIZE,
         UI::Shell::{
-            ApplicationActivationManager, FOLDERID_RoamingAppData, IApplicationActivationManager,
-            IShellItemArray, IShellLinkW, PropertiesSystem::IPropertyStore,
+            ApplicationActivationManager, Common::IObjectArray, DestinationList,
+            FOLDERID_RoamingAppData, IApplicationActivationManager, ICustomDestinationList,
+            IShellItem, IShellItemArray, IShellLinkW, PropertiesSystem::IPropertyStore,
             SHCreateShellItemArrayFromShellItem, SHGetNameFromIDList, SIGDN,
             SIGDN_DESKTOPABSOLUTEPARSING, SIGDN_NORMALDISPLAY, SLGP_RAWPATH,
         },
     },
-    core::Interface,
+    core::{IUnknown, Interface},
 };
 
 use crate::{
     error::Result,
     platform::shell,
     resources::icon_extractor::{icon_from_file, icon_from_module},
-    system_modules::jump_lists::domain::JumpListsSystem,
+    system_modules::jump_lists::domain::{JumpListApp, JumpListsEvent, JumpListsSystem},
     utils::constants::SEELEN_COMMON,
     windows_api::WindowsApi,
 };
 
 use self::{
     app_id::{candidate_app_ids, crc64_app_id},
-    automatic::{read_automatic_destinations, remove_automatic_entry},
-    custom::read_custom_destinations,
+    automatic::{read_automatic_destinations, remove_automatic_entry, set_automatic_entry_pinned},
+    custom::{pin_custom_entry, read_custom_destinations},
 };
 
 const ICON_CACHE_DIR: &str = "jump-list-icons";
+const WATCHER_DEBOUNCE: Duration = Duration::from_secs(1);
+/// Used when the shell can't be asked for its Jump List slots.
+const DEFAULT_SLOTS: u32 = 10;
 
-pub struct WindowsJumpLists;
+pub struct WindowsJumpLists {
+    /// Watches the Jump List folders, dropping it stops the watching.
+    watcher: Option<Debouncer<ReadDirectoryChangesWatcher, FileIdMap>>,
+}
 
 impl JumpListsSystem for WindowsJumpLists {
     fn create() -> Self {
-        Self
+        Self { watcher: None }
     }
 
-    fn get_jump_list(&self, path: Option<&Path>, umid: Option<&str>) -> Result<AppJumpList> {
-        for app_id in candidate_app_ids(path, umid) {
+    fn init<F>(&mut self, on_event: F) -> Result<()>
+    where
+        F: Fn(JumpListsEvent) + Send + Sync + 'static,
+    {
+        let mut watcher = new_debouncer(
+            WATCHER_DEBOUNCE,
+            None,
+            move |result: DebounceEventResult| match result {
+                Ok(_) => on_event(JumpListsEvent::Changed),
+                Err(errors) => log::error!("Jump List watcher error: {errors:?}"),
+            },
+        )?;
+        let recent = recent_folder()?;
+        // Windows creates these lazily, so they may not exist yet
+        for folder in ["AutomaticDestinations", "CustomDestinations"] {
+            let path = recent.join(folder);
+            std::fs::create_dir_all(&path)?;
+            if let Err(err) = watcher.watch(&path, RecursiveMode::NonRecursive) {
+                log::error!("Failed to watch {path:?}: {err:?}");
+            }
+        }
+        self.watcher = Some(watcher);
+        Ok(())
+    }
+
+    fn get_jump_list(&self, app: &JumpListApp) -> Result<AppJumpList> {
+        let slots = shell_slots();
+        for app_id in candidate_app_ids(app.program(), app.umid.as_deref()) {
             let (custom_path, auto_path) = destination_files(&app_id)?;
             let custom = read_custom_destinations(&app_id, &custom_path).ok();
-            let known_kind = custom
-                .as_ref()
-                .and_then(|c| c.known_category)
-                .unwrap_or(JumpListCategoryKind::Recent);
-            let automatic = read_automatic_destinations(&app_id, &auto_path, known_kind).ok();
+            let known_kind = known_category_kind(custom.as_ref());
+            let automatic =
+                read_automatic_destinations(&app_id, &auto_path, known_kind, slots).ok();
 
-            let categories = merge_categories(custom, automatic);
+            let categories = apply_slot_budget(merge_categories(custom, automatic), slots as usize);
             if !categories.is_empty() {
                 return Ok(AppJumpList { categories });
             }
@@ -68,15 +107,10 @@ impl JumpListsSystem for WindowsJumpLists {
         Ok(AppJumpList::default())
     }
 
-    fn launch_entry(
-        &self,
-        entry: &JumpListEntry,
-        app_path: Option<&Path>,
-        app_args: Option<&str>,
-        app_umid: Option<&str>,
-    ) -> Result<()> {
-        let originating_app = resolve_originating_app(app_path, app_args, entry);
-        match plan_entry_launch(entry, originating_app.as_ref(), app_umid)
+    fn launch_entry(&self, entry: &JumpListEntry, app: &JumpListApp) -> Result<()> {
+        let app_args = app.args();
+        let originating_app = resolve_originating_app(app.program(), app_args.as_deref(), entry);
+        match plan_entry_launch(entry, originating_app.as_ref(), app.umid.as_deref())
             .ok_or("Jump List entry has no target")?
         {
             LaunchPlan::Execute {
@@ -97,15 +131,28 @@ impl JumpListsSystem for WindowsJumpLists {
     }
 
     fn remove_entry(&self, entry: &JumpListEntry) -> Result<()> {
-        let JumpListEntrySource::Automatic {
-            app_id,
-            stream_name,
-        } = &entry.source
-        else {
+        let JumpListEntrySource::Automatic { app_id } = &entry.source else {
             return Err("Only automatic Jump List entries can be removed".into());
         };
         let (_, auto_path) = destination_files(app_id)?;
-        remove_automatic_entry(&auto_path, app_id, stream_name)
+        remove_automatic_entry(app_id, &auto_path, entry)
+    }
+
+    fn set_entry_pinned(&self, entry: &JumpListEntry, pinned: bool) -> Result<()> {
+        match &entry.source {
+            JumpListEntrySource::Automatic { app_id } => {
+                let (_, auto_path) = destination_files(app_id)?;
+                set_automatic_entry_pinned(app_id, &auto_path, entry, pinned)
+            }
+            // once pinned, the entry is read back as an automatic one, so it's only unpinned there
+            JumpListEntrySource::Custom { app_id } if pinned => {
+                let (custom_path, _) = destination_files(app_id)?;
+                pin_custom_entry(app_id, &custom_path, entry)
+            }
+            JumpListEntrySource::Custom { .. } => {
+                Err("Custom Jump List entries can't be unpinned".into())
+            }
+        }
     }
 }
 
@@ -140,10 +187,13 @@ struct OriginatingApp {
     args: Option<String>,
 }
 
+fn recent_folder() -> Result<PathBuf> {
+    Ok(WindowsApi::known_folder(FOLDERID_RoamingAppData)?.join(r"Microsoft\Windows\Recent"))
+}
+
 /// `(customDestinations-ms, automaticDestinations-ms)` files where Windows stores `app_id`'s Jump List.
 fn destination_files(app_id: &str) -> Result<(PathBuf, PathBuf)> {
-    let recent =
-        WindowsApi::known_folder(FOLDERID_RoamingAppData)?.join(r"Microsoft\Windows\Recent");
+    let recent = recent_folder()?;
     let hash = crc64_app_id(app_id);
     Ok((
         recent.join(format!(r"CustomDestinations\{hash}.customDestinations-ms")),
@@ -151,6 +201,109 @@ fn destination_files(app_id: &str) -> Result<(PathBuf, PathBuf)> {
             r"AutomaticDestinations\{hash}.automaticDestinations-ms"
         )),
     ))
+}
+
+/// Destinations the shell shows in a Jump List, from `ICustomDestinationList::BeginList`. The list
+/// is aborted, so nothing is written.
+fn shell_slots() -> u32 {
+    let slots = Com::run_with_context(|| -> Result<u32> {
+        let list: ICustomDestinationList = Com::create_instance(&DestinationList)?;
+        let mut slots = 0u32;
+        let _removed: IObjectArray = unsafe { list.BeginList(&mut slots)? };
+        unsafe { list.AbortList()? };
+        Ok(slots)
+    });
+    match slots {
+        Ok(slots) if slots > 0 => slots,
+        other => {
+            log::debug!("Using default Jump List slots, BeginList gave {other:?}");
+            DEFAULT_SLOTS
+        }
+    }
+}
+
+/// The automatic category the shell shows: Recent for apps without a custom list, otherwise only
+/// the one the app declared through `AppendKnownCategory` (none if it didn't).
+fn known_category_kind(custom: Option<&custom::CustomJumpList>) -> Option<JumpListCategoryKind> {
+    match custom {
+        Some(custom) => custom.known_category,
+        None => Some(JumpListCategoryKind::Recent),
+    }
+}
+
+/// Fits the destinations into the shell's `slots`. Pinned entries (chosen by the user) and tasks
+/// (not destinations) are always shown and don't count; the slots are shared fairly by the other
+/// categories, so a long one can't hide the next ones.
+fn apply_slot_budget(mut categories: Vec<JumpListCategory>, slots: usize) -> Vec<JumpListCategory> {
+    let is_limited = |cat: &JumpListCategory| {
+        !matches!(
+            cat.kind,
+            JumpListCategoryKind::Pinned | JumpListCategoryKind::Tasks
+        )
+    };
+    let sizes: Vec<_> = categories
+        .iter()
+        .filter(|cat| is_limited(cat))
+        .map(|cat| cat.items.len())
+        .collect();
+    let mut shares = fair_shares(&sizes, slots).into_iter();
+
+    for cat in categories.iter_mut().filter(|cat| is_limited(cat)) {
+        cat.items.truncate(shares.next().unwrap_or(0));
+    }
+    categories.retain(|cat| !cat.items.is_empty());
+    categories
+}
+
+/// Splits `slots` between sections of `sizes` items, one at a time in turns. Every non-empty
+/// section gets at least one item, even past `slots`.
+fn fair_shares(sizes: &[usize], slots: usize) -> Vec<usize> {
+    let mut shares: Vec<usize> = sizes.iter().map(|&size| size.min(1)).collect();
+    let mut remaining = slots.saturating_sub(shares.iter().sum());
+    while remaining > 0 {
+        let mut progressed = false;
+        for (share, &size) in shares.iter_mut().zip(sizes) {
+            if remaining > 0 && *share < size {
+                *share += 1;
+                remaining -= 1;
+                progressed = true;
+            }
+        }
+        if !progressed {
+            break;
+        }
+    }
+    shares
+}
+
+/// A destination returned by the shell, either an `IShellLinkW` or an `IShellItem`.
+pub(super) fn extract_destination(object: &IUnknown) -> Option<ExtractedLink> {
+    if let Ok(link) = object.cast::<IShellLinkW>() {
+        return extract_shell_link_entry(&link, None);
+    }
+    let item = object.cast::<IShellItem>().ok()?;
+    let target_path = shell_item_name(&item, SIGDN_DESKTOPABSOLUTEPARSING);
+    let title = shell_item_name(&item, SIGDN_NORMALDISPLAY)
+        .or_else(|| target_path.as_deref().and_then(derive_title_from_path))?;
+    Some(ExtractedLink {
+        title,
+        description: None,
+        icon_path: extract_entry_icon(None, target_path.as_deref()),
+        target_path,
+        arguments: None,
+        working_dir: None,
+    })
+}
+
+/// Whether `extracted` is the destination `entry` was read from (same target and arguments).
+pub(super) fn is_same_destination(extracted: &ExtractedLink, entry: &JumpListEntry) -> bool {
+    destination_key(&extracted.target_path, &extracted.arguments)
+        == destination_key(&entry.target_path, &entry.arguments)
+}
+
+/// Identifies a destination, which has no stable id: its target and arguments, normalized.
+pub(super) fn destination_key(target: &Option<String>, arguments: &Option<String>) -> [String; 2] {
+    [target, arguments].map(|v| v.as_deref().unwrap_or("").trim().to_lowercase())
 }
 
 pub(super) fn extract_shell_link_entry(
@@ -214,31 +367,31 @@ fn resolve_originating_app(
     app_args: Option<&str>,
     entry: &JumpListEntry,
 ) -> Option<OriginatingApp> {
-    let explicit_args = non_empty_trimmed(app_args);
+    let app_args = non_empty_trimmed(app_args);
     let is_valid = |app: &OriginatingApp| is_launchable_win32_exe(&app.exe) && app.exe.is_file();
 
     let from_dock_item = app_path.and_then(|path| {
-        if has_extension(path, "lnk") {
-            let (exe, lnk_args, _) = WindowsApi::resolve_lnk_target(path).ok()?;
-            let args = explicit_args
-                .clone()
-                .or_else(|| non_empty_trimmed(lnk_args.to_str()));
-            Some(OriginatingApp { exe, args })
-        } else {
-            Some(OriginatingApp {
+        if !has_extension(path, "lnk") {
+            return Some(OriginatingApp {
                 exe: path.to_path_buf(),
-                args: explicit_args.clone(),
-            })
+                args: app_args.clone(),
+            });
         }
-    });
-
-    from_dock_item.filter(is_valid).or_else(|| {
+        let (exe, lnk_args, _) = WindowsApi::resolve_lnk_target(path).ok()?;
         Some(OriginatingApp {
-            exe: PathBuf::from(entry_source_app_id(entry)),
-            args: explicit_args,
+            exe,
+            args: app_args
+                .clone()
+                .or_else(|| non_empty_trimmed(lnk_args.to_str())),
         })
+    });
+    let from_source = OriginatingApp {
+        exe: PathBuf::from(entry_source_app_id(entry)),
+        args: app_args,
+    };
+    from_dock_item
         .filter(is_valid)
-    })
+        .or_else(|| Some(from_source).filter(is_valid))
 }
 
 /// Pure launch decision: tasks/executables run as-is, documents open with the owning app.
@@ -303,13 +456,13 @@ fn merge_categories(
         .unwrap_or_default()
         .into_iter()
         .partition(|cat| cat.kind != JumpListCategoryKind::Tasks);
-    let (pinned, recent) = automatic.map_or((None, None), |a| (a.pinned, a.recent));
+    let (pinned, known) = automatic.map_or((None, None), |a| (a.pinned, a.known));
 
     let mut seen = HashSet::new();
     pinned
         .into_iter()
         .chain(named)
-        .chain(recent)
+        .chain(known)
         .chain(tasks)
         .filter_map(|mut cat| {
             cat.items.retain(|entry| {
@@ -333,9 +486,10 @@ fn read_link_title(link: &IShellLinkW) -> Option<String> {
     resolve_link_string(&prop.to_string())
 }
 
-/// Reads a string of a shell link through `get`, which fills the given buffer.
+/// Reads a string of a shell link through `get`, which fills the given buffer (sized for the
+/// longest field, description and arguments are capped at `INFOTIPSIZE`).
 fn link_string(get: impl FnOnce(&mut [u16]) -> windows::core::Result<()>) -> Option<String> {
-    let mut buf = WindowsString::new_to_fill(1024);
+    let mut buf = WindowsString::new_to_fill(INFOTIPSIZE as usize);
     get(buf.as_mut_slice()).ok()?;
     let expanded = WindowsApi::resolve_environment_variables(&buf).unwrap_or(buf);
     resolve_link_string(&expanded.to_string())
@@ -360,6 +514,13 @@ fn idlist_name(link: &IShellLinkW, sigdn: SIGDN) -> Option<String> {
     let name = unsafe { SHGetNameFromIDList(pidl, sigdn) };
     unsafe { CoTaskMemFree(Some(pidl as *const _)) };
     let name = name.ok()?;
+    let value = unsafe { name.to_string() }.ok();
+    unsafe { CoTaskMemFree(Some(name.0 as *const _)) };
+    non_empty_trimmed(value.as_deref())
+}
+
+fn shell_item_name(item: &IShellItem, sigdn: SIGDN) -> Option<String> {
+    let name = unsafe { item.GetDisplayName(sigdn) }.ok()?;
     let value = unsafe { name.to_string() }.ok();
     unsafe { CoTaskMemFree(Some(name.0 as *const _)) };
     non_empty_trimmed(value.as_deref())
@@ -486,7 +647,7 @@ mod tests {
                 title: None,
                 items: vec![make_entry("p1", "Spec", r"c:\work\spec.docx")],
             }),
-            recent: Some(JumpListCategory {
+            known: Some(JumpListCategory {
                 kind: JumpListCategoryKind::Frequent,
                 title: None,
                 items: vec![
@@ -507,6 +668,71 @@ mod tests {
         assert_eq!(merged[2].items.len(), 1);
         assert_eq!(merged[2].items[0].title, "Notes");
         assert_eq!(merged[3].kind, JumpListCategoryKind::Tasks);
+    }
+
+    fn make_category(kind: JumpListCategoryKind, count: usize) -> JumpListCategory {
+        JumpListCategory {
+            kind,
+            title: None,
+            items: (0..count)
+                .map(|i| make_entry(&format!("{kind:?}{i}"), "item", &format!(r"C:\{i}.txt")))
+                .collect(),
+        }
+    }
+
+    fn sizes(categories: &[JumpListCategory]) -> Vec<(JumpListCategoryKind, usize)> {
+        categories.iter().map(|c| (c.kind, c.items.len())).collect()
+    }
+
+    #[test]
+    fn slot_budget_is_shared_fairly_and_skips_pinned_and_tasks() {
+        use JumpListCategoryKind::*;
+
+        // VSCode: the custom category can't hide Recent
+        let categories = vec![
+            make_category(Pinned, 2),
+            make_category(Custom, 8),
+            make_category(Recent, 10),
+            make_category(Tasks, 1),
+        ];
+        assert_eq!(
+            sizes(&apply_slot_budget(categories, 10)),
+            [(Pinned, 2), (Custom, 5), (Recent, 5), (Tasks, 1)]
+        );
+
+        // Explorer: pinned don't use the slots
+        let categories = vec![make_category(Pinned, 9), make_category(Frequent, 20)];
+        assert_eq!(
+            sizes(&apply_slot_budget(categories, 10)),
+            [(Pinned, 9), (Frequent, 10)]
+        );
+    }
+
+    #[test]
+    fn fair_shares_give_unused_slots_to_others_and_one_to_each_section() {
+        // a short section leaves its unused slots to the others
+        assert_eq!(fair_shares(&[2, 20, 20], 10), [2, 4, 4]);
+        // every non-empty section shows something, even past the slots
+        assert_eq!(fair_shares(&[5, 5, 5], 2), [1, 1, 1]);
+        // empty sections get nothing and fewer items than slots are all shown
+        assert_eq!(fair_shares(&[0, 3], 10), [0, 3]);
+    }
+
+    #[test]
+    fn known_category_follows_the_custom_list() {
+        let custom = |known_category| custom::CustomJumpList {
+            categories: Vec::new(),
+            known_category,
+        };
+        assert_eq!(
+            known_category_kind(None),
+            Some(JumpListCategoryKind::Recent)
+        );
+        assert_eq!(known_category_kind(Some(&custom(None))), None);
+        assert_eq!(
+            known_category_kind(Some(&custom(Some(JumpListCategoryKind::Frequent)))),
+            Some(JumpListCategoryKind::Frequent)
+        );
     }
 
     #[test]

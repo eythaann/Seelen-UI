@@ -6,7 +6,12 @@
 
   width: fit-content;
   min-width: 200px;
-  max-width: 360px;
+  max-width: 280px;
+
+  &::-webkit-scrollbar {
+    width: 4px;
+    height: 4px;
+  }
 
   .menu-item {
     display: flex;
@@ -45,8 +50,8 @@
   }
 
   .menu-header {
-    padding: var(--spacing-xs) var(--spacing-xs) 0;
-    font-size: 0.8rem;
+    padding: var(--spacing-2xs) var(--spacing-xs) 0;
+    font-size: 0.75rem;
     font-weight: 600;
     color: var(--slu-std-fg-muted-color);
   }
