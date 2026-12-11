@@ -1,4 +1,6 @@
+import { Widget } from "@seelen-ui/lib";
 import { HideMode, WegAttentionReveal, WindowAttention } from "@seelen-ui/lib/types";
+import { listen } from "@tauri-apps/api/event";
 import { virtualDesktops } from "./getters.svelte.ts";
 import { settingsState } from "./settings.svelte.ts";
 import { systemState } from "./system.svelte.ts";
@@ -21,6 +23,17 @@ const isRevealedByAttention = $derived.by(() => {
 
 let _hiddenByAutohide = $state(false);
 let _isDraggingItem = $state(false);
+
+/**
+ * The window preview popup is a separate webview: moving the cursor from a dock item onto it
+ * drops the dock's `:hover`, so without this the dock would slide away under an open preview.
+ * Kept in sync with `PREVIEW_VISIBILITY_EVENT` in `weg-preview/state.svelte.ts`.
+ */
+const PREVIEW_VISIBILITY_EVENT = "weg-preview::visibility-changed";
+let _isOwnPreviewOpen = $state(false);
+listen<{ owner: string | null; visible: boolean }>(PREVIEW_VISIBILITY_EVENT, ({ payload }) => {
+  _isOwnPreviewOpen = payload.visible && payload.owner === Widget.self.windowId;
+});
 
 export const dockShouldBeHidden = {
   get value() {
@@ -74,7 +87,7 @@ $effect.root(() => {
         break;
     }
 
-    if (_isDraggingItem) {
+    if (_isDraggingItem || _isOwnPreviewOpen) {
       hidden = false;
       flush = true;
     }

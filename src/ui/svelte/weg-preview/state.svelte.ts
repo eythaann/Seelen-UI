@@ -1,5 +1,6 @@
 import { invoke, SeelenCommand, SeelenEvent, Settings, subscribe, Widget } from "@seelen-ui/lib";
 import type { UserAppWindow } from "@seelen-ui/lib/types";
+import { emit } from "@tauri-apps/api/event";
 import { type LazyRune, lazyRune } from "libs/ui/svelte/utils";
 import { locale } from "./i18n/index.ts";
 
@@ -31,10 +32,26 @@ let hwnds = $state<string[]>([]);
 // Bumped on every trigger: the popup may be re-triggered for another dock item while visible.
 let triggerCount = $state(0);
 
+/**
+ * Tells the dock that opened this popup whether it is shown, so that dock stays revealed while
+ * the cursor is over the popup (see `weg/state/hidden.svelte.ts`).
+ */
+const PREVIEW_VISIBILITY_EVENT = "weg-preview::visibility-changed";
+let owner: string | null = null;
+
+function notifyOwner(visible: boolean): void {
+  emit(PREVIEW_VISIBILITY_EVENT, { owner, visible }).catch(console.error);
+}
+
 Widget.self.onTrigger(({ customArgs }) => {
   hwnds = (customArgs?.hwnds as string[]) ?? [];
   triggerCount++;
+  owner = (customArgs?.owner as string | undefined) ?? null;
+  // Re-triggered by another dock while already shown: hand the reveal over to it.
+  if (Widget.self.visible) notifyOwner(true);
 });
+
+Widget.self.onVisibilityChange(notifyOwner);
 
 await Promise.all([interactables.init(), settings.init(), performanceMode.init()]);
 
