@@ -75,6 +75,9 @@ class SettingsState {
   get delayToShow(): number {
     return this.value.delayToShow;
   }
+  get showOnShellFocus(): boolean {
+    return this.value.showOnShellFocus;
+  }
 }
 
 export const settingsState = new SettingsState();

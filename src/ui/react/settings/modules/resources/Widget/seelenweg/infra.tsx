@@ -119,6 +119,14 @@ export const SeelenWegSettings = () => {
             />
           </SettingsOption>
           <SettingsOption>
+            <span>{t("weg.show_on_shell_focus")}</span>
+            <Switch
+              checked={settings.showOnShellFocus}
+              disabled={settings.hideMode !== HideMode.OnOverlap || isTouchPrimary}
+              onChange={(value) => patchWegConfig({ showOnShellFocus: value })}
+            />
+          </SettingsOption>
+          <SettingsOption>
             <span>{t("weg.reveal_on_attention.label")}</span>
             <Select
               style={{ width: "160px" }}
@@ -255,9 +263,7 @@ export const SeelenWegSettings = () => {
       <SettingsGroup>
         <SettingsOption>
           <div>{t("weg.import_from_taskbar.label")}</div>
-          <Button onClick={handleImportTaskbarItems}>
-            {t("weg.import_from_taskbar.button")}
-          </Button>
+          <Button onClick={handleImportTaskbarItems}>{t("weg.import_from_taskbar.button")}</Button>
         </SettingsOption>
       </SettingsGroup>
     </>

@@ -57,6 +57,9 @@ pub struct FancyToolbarSettings {
     pub delay_to_show: u32,
     /// delay to hide the toolbar on Mouse Leave in milliseconds
     pub delay_to_hide: u32,
+    /// On overlap hide mode: show the toolbar while a shell surface (start menu, desktop or any
+    /// other non-interactable window) has the focus, even if it is overlapped.
+    pub show_on_shell_focus: bool,
 }
 
 impl Default for FancyToolbarSettings {
@@ -71,6 +74,7 @@ impl Default for FancyToolbarSettings {
             hide_mode: HideMode::Never,
             delay_to_show: 100,
             delay_to_hide: 800,
+            show_on_shell_focus: true,
         }
     }
 }
@@ -203,6 +207,9 @@ pub struct SeelenWegSettings {
     pub delay_to_show: u32,
     /// delay to hide the toolbar on Mouse Leave in milliseconds
     pub delay_to_hide: u32,
+    /// On overlap hide mode: show the dock while a shell surface (start menu, desktop or any
+    /// other non-interactable window) has the focus, even if it is overlapped.
+    pub show_on_shell_focus: bool,
     /// Show the auto-hidden dock when a window requests attention
     pub reveal_on_attention: WegAttentionReveal,
     /// show end task button on context menu (needs developer mode enabled)
@@ -229,6 +236,7 @@ impl Default for SeelenWegSettings {
             space_between_items: 8,
             delay_to_show: 100,
             delay_to_hide: 800,
+            show_on_shell_focus: true,
             reveal_on_attention: WegAttentionReveal::UntilActivated,
             show_end_task: false,
             split_windows: false,

@@ -316,6 +316,7 @@ toolbar:
   margin: Margin Size
   padding: Padding Size
   placeholder: {}
+  show_on_shell_focus: Show when the start menu or desktop is focused
 update:
   available: Update Available!
   channel: Update Channel
@@ -430,6 +431,7 @@ weg:
     until_activated: Until the app is opened
     while_flashing: While it flashes
   show_end_task: Show end task in taskbar
+  show_on_shell_focus: Show when the start menu or desktop is focused
   width: Width
 welcome:
   give_a_review: Give a Review

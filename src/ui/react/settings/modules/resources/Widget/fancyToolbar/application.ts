@@ -77,3 +77,10 @@ export function setToolbarDelayToShow(delayToShow: number) {
 export function setToolbarDelayToHide(delayToHide: number) {
   patchToolbarConfig({ delayToHide });
 }
+
+/**
+ * Sets if the toolbar is shown while a shell surface has the focus (On Overlap mode)
+ */
+export function setToolbarShowOnShellFocus(showOnShellFocus: boolean) {
+  patchToolbarConfig({ showOnShellFocus });
+}

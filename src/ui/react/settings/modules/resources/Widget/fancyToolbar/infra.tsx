@@ -1,7 +1,7 @@
 import { FancyToolbarSide, HideMode } from "@seelen-ui/lib/types";
 import { Icon } from "libs/ui/react/components/Icon/index.tsx";
 import { $is_touch_primary } from "libs/ui/react/utils/signals";
-import { Button, InputNumber, Select, Tooltip } from "antd";
+import { Button, InputNumber, Select, Switch, Tooltip } from "antd";
 import { useTranslation } from "react-i18next";
 
 import { OptionsFromEnum } from "../../../shared/utils/app.ts";
@@ -14,6 +14,7 @@ import {
   setToolbarMargin,
   setToolbarPadding,
   setToolbarPosition,
+  setToolbarShowOnShellFocus,
 } from "./application.ts";
 
 import { SettingsGroup, SettingsOption, SettingsSubGroup } from "../../../../components/SettingsBox/index.tsx";
@@ -122,6 +123,14 @@ export function FancyToolbarSettings() {
               max={10000}
               disabled={settings.hideMode === HideMode.Never || isTouchPrimary}
               onChange={(value) => setToolbarDelayToHide(value || 0)}
+            />
+          </SettingsOption>
+          <SettingsOption>
+            <span>{t("toolbar.show_on_shell_focus")}</span>
+            <Switch
+              checked={settings.showOnShellFocus}
+              disabled={settings.hideMode !== HideMode.OnOverlap || isTouchPrimary}
+              onChange={setToolbarShowOnShellFocus}
             />
           </SettingsOption>
         </SettingsSubGroup>
