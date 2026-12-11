@@ -1,7 +1,8 @@
 name: Dependabot auto-merge
 
 on:
-  pull_request_target:
+  pull_request:
+    branches: [master]
     types: [opened, synchronize, reopened, ready_for_review]
 
 permissions:
@@ -10,7 +11,7 @@ permissions:
 
 jobs:
   automerge:
-    if: github.actor == 'dependabot[bot]' && github.event.pull_request.head.repo.fork == false
+    if: github.event.pull_request.user.login == 'dependabot[bot]' && github.repository == 'eythaann/Seelen-UI'
     runs-on: ubuntu-latest
     steps:
       - name: Fetch Dependabot metadata
