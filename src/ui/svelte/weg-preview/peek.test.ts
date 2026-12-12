@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { setImmediate } from "node:timers/promises";
-import { inOrder, PEEK_DWELL_MS, PeekController } from "./peek.ts";
+import { inOrder, PEEK_DWELL_MS, PEEK_LEAVE_MS, PeekController } from "./peek.ts";
 
 function fakeTimers() {
   let next = 0;
@@ -69,6 +69,8 @@ test("leave while peeking ends the peek", () => {
   peek.enter("a");
   timers.fireAll();
   peek.leave("a");
+  assert.equal(PEEK_LEAVE_MS, 300);
+  assert.deepEqual([...timers.pending.values()].map((t) => t.ms), [PEEK_LEAVE_MS]);
   timers.fireAll();
   assert.deepEqual(calls, ["a", null]);
   assert.equal(peek.active, null);

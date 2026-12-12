@@ -1,5 +1,7 @@
 /** How long the cursor must rest on a thumbnail before its window is peeked (native taskbar ~400ms). */
 export const PEEK_DWELL_MS = 400;
+/** Time to cross the gap between thumbnails without the desktop coming back in between. */
+export const PEEK_LEAVE_MS = 300;
 
 export interface PeekTimers {
   set(cb: () => void, ms: number): unknown;
@@ -50,11 +52,11 @@ export class PeekController {
     this.#hovered = null;
     this.#cancel();
     if (this.#active === null) return;
-    // deferred so moving straight onto another thumbnail switches without restoring the desktop
+    // deferred so moving onto another thumbnail switches without restoring the desktop
     this.#timer = this.timers.set(() => {
       this.#timer = null;
       this.end();
-    }, 0);
+    }, PEEK_LEAVE_MS);
   }
 
   end(): void {
