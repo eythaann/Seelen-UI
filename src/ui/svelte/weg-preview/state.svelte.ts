@@ -52,6 +52,9 @@ Widget.self.onTrigger(({ customArgs }) => {
 });
 
 Widget.self.onVisibilityChange(notifyOwner);
+// A (re)loaded popup starts hidden: clears the reveal of a dock whose previous popup instance
+// went away without hiding (crash, reload).
+notifyOwner(false);
 
 await Promise.all([interactables.init(), settings.init(), performanceMode.init()]);
 

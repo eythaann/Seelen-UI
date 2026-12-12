@@ -1,10 +1,10 @@
 import { Widget } from "@seelen-ui/lib";
-import { HideMode, WegAttentionReveal, WindowAttention } from "@seelen-ui/lib/types";
+import { HideMode, WegAttentionReveal, WidgetStatus, WindowAttention } from "@seelen-ui/lib/types";
 import { listen } from "@tauri-apps/api/event";
 import { virtualDesktops } from "./getters.svelte.ts";
-import { settingsState } from "./settings.svelte.ts";
+import { PREVIEW_WIDGET_ID, settingsState } from "./settings.svelte.ts";
 import { systemState } from "./system.svelte.ts";
-import { windowsState } from "./windows.svelte.ts";
+import { widgetStatuses, windowsState } from "./windows.svelte.ts";
 import { isThisWebviewFocused, isTouchPrimary } from "libs/ui/svelte/utils";
 
 const isSwitchingWorkspace = $derived(virtualDesktops.value.switching);
@@ -34,6 +34,17 @@ let _isOwnPreviewOpen = $state(false);
 listen<{ owner: string | null; visible: boolean }>(PREVIEW_VISIBILITY_EVENT, ({ payload }) => {
   _isOwnPreviewOpen = payload.visible && payload.owner === Widget.self.windowId;
 });
+
+/**
+ * A preview that is disabled, crashed or restarting can vanish without emitting a hidden event,
+ * so it only counts while the popup widget is enabled and ready. A reloaded popup also announces
+ * itself as hidden on startup, which clears a stale flag.
+ */
+const isOwnPreviewShown = $derived(
+  _isOwnPreviewOpen &&
+    settingsState.isPreviewWidgetEnabled &&
+    widgetStatuses.value.some((w) => w.widgetId === PREVIEW_WIDGET_ID && w.status === WidgetStatus.Ready),
+);
 
 export const dockShouldBeHidden = {
   get value() {
@@ -87,7 +98,7 @@ $effect.root(() => {
         break;
     }
 
-    if (_isDraggingItem || _isOwnPreviewOpen) {
+    if (_isDraggingItem || isOwnPreviewShown) {
       hidden = false;
       flush = true;
     }
