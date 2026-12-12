@@ -18,21 +18,16 @@ use windows::{
 };
 use winreg::{RegKey, enums::HKEY_CURRENT_USER};
 
-use crate::{
-    error::{Result, ResultLogExt},
-    utils::lock_free::TracedMutex,
-};
+use crate::{error::Result, utils::lock_free::TracedMutex};
 
 /// `peek_type` value the shell uses for a taskbar thumbnail peek.
 const PEEK_TYPE_TASKBAR: u32 = 1;
 
-type DwmpActivateLivePreview = unsafe extern "system" fn(
-    peek_on: BOOL,
-    peek: HWND,
-    topmost: HWND,
-    peek_type: u32,
-    reserved: usize,
-) -> HRESULT;
+/// How often an active peek checks that its popup is still in use.
+const WATCH_INTERVAL: Duration = Duration::from_millis(100);
+
+/// Failed attempts to end a peek (one per [`WATCH_INTERVAL`]) before giving up on it.
+const MAX_STOP_ATTEMPTS: u32 = 10;
 
 static ACTIVATE_LIVE_PREVIEW: LazyLock<Option<DwmpActivateLivePreview>> = LazyLock::new(|| {
     // SAFETY: dwmapi stays loaded for the life of the process; ordinal 113 has the signature above.
@@ -46,8 +41,8 @@ static ACTIVATE_LIVE_PREVIEW: LazyLock<Option<DwmpActivateLivePreview>> = LazyLo
     }
 });
 
-/// How often an active peek checks that its popup is still in use.
-const WATCH_INTERVAL: Duration = Duration::from_millis(100);
+/// Current peek, so it can always be ended.
+static ACTIVE: TracedMutex<Option<Peek>> = TracedMutex::new(None);
 
 #[derive(Clone, Copy)]
 struct Peek {
@@ -57,8 +52,13 @@ struct Peek {
     target: isize,
 }
 
-/// Current peek, so it can always be ended.
-static ACTIVE: TracedMutex<Option<Peek>> = TracedMutex::new(None);
+type DwmpActivateLivePreview = unsafe extern "system" fn(
+    peek_on: BOOL,
+    peek: HWND,
+    topmost: HWND,
+    peek_type: u32,
+    reserved: usize,
+) -> HRESULT;
 
 /// The Windows peek setting (`EnableAeroPeek`): off only when explicitly `0`.
 fn peek_enabled(value: Option<u32>) -> bool {
@@ -118,6 +118,7 @@ pub fn peek_window(topmost: isize, target: isize) -> Result<()> {
 
 /// Runs while a peek is active and ends it once [`peek_outlived`] says so.
 fn watch_active_peek() {
+    let mut failed_stops = 0;
     loop {
         std::thread::sleep(WATCH_INTERVAL);
         let mut active = ACTIVE.lock();
@@ -136,20 +137,34 @@ fn watch_active_peek() {
                 IsWindow(Some(HWND(peek.target as _))).as_bool(),
             )
         };
-        if peek_outlived(popup_visible, cursor_on_popup, target_alive) {
+        if !peek_outlived(popup_visible, cursor_on_popup, target_alive) {
+            failed_stops = 0;
+            continue;
+        }
+        let Err(error) = stop(&mut active, || activate(false, 0, 0)) else {
+            return;
+        };
+        failed_stops += 1;
+        if failed_stops >= MAX_STOP_ATTEMPTS {
+            log::error!("Could not end the window peek after {failed_stops} attempts: {error:?}");
             *active = None;
-            activate(false, 0, 0).log_error();
             return;
         }
     }
 }
 
-/// Ends the current peek, if any.
+/// Ends the current peek, if any. On failure the peek stays recorded, so the watcher retries it.
 pub fn end_peek() -> Result<()> {
-    let mut active = ACTIVE.lock();
-    if active.take().is_some() {
-        activate(false, 0, 0)?;
+    stop(&mut ACTIVE.lock(), || activate(false, 0, 0))
+}
+
+/// Forgets `active` only once `deactivate` (the DWM call) succeeded.
+fn stop(active: &mut Option<Peek>, deactivate: impl FnOnce() -> Result<()>) -> Result<()> {
+    if active.is_none() {
+        return Ok(());
     }
+    deactivate()?;
+    *active = None;
     Ok(())
 }
 
@@ -162,6 +177,25 @@ mod tests {
         assert!(peek_enabled(None));
         assert!(peek_enabled(Some(1)));
         assert!(!peek_enabled(Some(0)));
+    }
+
+    #[test]
+    fn stopping_keeps_the_peek_until_dwm_ends_it() {
+        let peek = Peek {
+            popup: 1,
+            target: 2,
+        };
+        let mut active = Some(peek);
+        assert!(stop(&mut active, || Err("dwm failed".into())).is_err());
+        assert!(active.is_some(), "kept so the stop can be retried");
+        assert!(stop(&mut active, || Ok(())).is_ok());
+        assert!(active.is_none());
+    }
+
+    #[test]
+    fn stopping_without_a_peek_does_not_call_dwm() {
+        let mut active = None;
+        assert!(stop(&mut active, || panic!("must not be called")).is_ok());
     }
 
     #[test]
