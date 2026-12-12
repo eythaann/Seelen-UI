@@ -13,6 +13,8 @@
 - toolbar/dock: new "Show when the start menu or desktop is focused" option for the On Overlap hide mode (enabled by
   default). Turning it off keeps the bar hidden while it is overlapped, even when the start menu, the desktop or another
   shell surface has the focus (#2048).
+- dock: resting the cursor on a window preview peeks that window, like the native taskbar (follows the Windows peek
+  setting).
 
 ### fix
 
