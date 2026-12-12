@@ -138,3 +138,15 @@ test("inOrder starts each call only after the previous one settled", async () =>
   await setImmediate();
   assert.deepEqual(started, ["a", "b"]);
 });
+
+test("re-entering the peeked thumbnail sends the peek again", () => {
+  // the backend may have ended it meanwhile (cursor briefly left the popup)
+  const { calls, timers, peek } = setup();
+  peek.enter("a");
+  timers.fireAll();
+  peek.leave("a");
+  peek.enter("a");
+  assert.deepEqual(calls, ["a", "a"]);
+  assert.equal(peek.active, "a");
+  assert.equal(timers.pending.size, 0);
+});

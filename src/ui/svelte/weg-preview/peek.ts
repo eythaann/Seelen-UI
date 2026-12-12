@@ -68,7 +68,8 @@ export class PeekController {
   }
 
   #show(id: string): void {
-    if (this.#active === id || !this.canPeek()) return;
+    // sent even for the active id: the backend ends a peek on its own when the cursor leaves the popup
+    if (!this.canPeek()) return;
     this.#active = id;
     this.onPeek(id);
   }
