@@ -16,6 +16,7 @@
 
 ### fix
 
+- dock: with auto-hide on, the dock no longer slides away while the cursor is over the window preview it opened.
 - dock: admin (UAC) prompts requested from the background (installers, updaters) are now shown as a dock item that opens
   the prompt, instead of waiting unseen behind the hidden native taskbar (#1980).
 - dock: plugin items drawn on a canvas (system tray arrow, keyboard layout) looking blurry with some dock sizes or
