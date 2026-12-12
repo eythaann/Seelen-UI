@@ -4,18 +4,24 @@
 //! Uses the undocumented `DwmpActivateLivePreview` (dwmapi.dll ordinal 113), the entry point the
 //! shell itself uses. It is resolved at runtime so a Windows build without it simply has no peek.
 
-use std::sync::LazyLock;
+use std::{sync::LazyLock, time::Duration};
 
 use windows::{
     Win32::{
-        Foundation::HWND,
+        Foundation::{HWND, POINT},
         System::LibraryLoader::{GetProcAddress, LoadLibraryW},
+        UI::WindowsAndMessaging::{
+            GA_ROOT, GetAncestor, GetCursorPos, IsWindow, IsWindowVisible, WindowFromPoint,
+        },
     },
     core::{BOOL, HRESULT, PCSTR, w},
 };
 use winreg::{RegKey, enums::HKEY_CURRENT_USER};
 
-use crate::{error::Result, utils::lock_free::TracedMutex};
+use crate::{
+    error::{Result, ResultLogExt},
+    utils::lock_free::TracedMutex,
+};
 
 /// `peek_type` value the shell uses for a taskbar thumbnail peek.
 const PEEK_TYPE_TASKBAR: u32 = 1;
@@ -40,12 +46,29 @@ static ACTIVATE_LIVE_PREVIEW: LazyLock<Option<DwmpActivateLivePreview>> = LazyLo
     }
 });
 
-/// Window currently peeked, so the peek can always be ended.
-static ACTIVE: TracedMutex<Option<isize>> = TracedMutex::new(None);
+/// How often an active peek checks that its popup is still in use.
+const WATCH_INTERVAL: Duration = Duration::from_millis(100);
+
+#[derive(Clone, Copy)]
+struct Peek {
+    /// The thumbnail popup that started the peek.
+    popup: isize,
+    /// The window being peeked.
+    target: isize,
+}
+
+/// Current peek, so it can always be ended.
+static ACTIVE: TracedMutex<Option<Peek>> = TracedMutex::new(None);
 
 /// The Windows peek setting (`EnableAeroPeek`): off only when explicitly `0`.
 fn peek_enabled(value: Option<u32>) -> bool {
     value != Some(0)
+}
+
+/// Safety net for when the popup can no longer end the peek itself (renderer crash, missed event):
+/// a peek only makes sense while the cursor is on its visible popup and the window still exists.
+fn peek_outlived(popup_visible: bool, cursor_on_popup: bool, target_alive: bool) -> bool {
+    !(popup_visible && cursor_on_popup && target_alive)
 }
 
 fn read_peek_setting() -> Option<u32> {
@@ -81,8 +104,44 @@ pub fn peek_window(topmost: isize, target: isize) -> Result<()> {
     }
     let mut active = ACTIVE.lock();
     activate(true, target, topmost)?;
-    *active = Some(target);
+    let watching = active.is_some();
+    *active = Some(Peek {
+        popup: topmost,
+        target,
+    });
+    drop(active);
+    if !watching {
+        std::thread::spawn(watch_active_peek);
+    }
     Ok(())
+}
+
+/// Runs while a peek is active and ends it once [`peek_outlived`] says so.
+fn watch_active_peek() {
+    loop {
+        std::thread::sleep(WATCH_INTERVAL);
+        let mut active = ACTIVE.lock();
+        let Some(peek) = *active else {
+            return;
+        };
+        // SAFETY: read-only queries on window handles, which may be stale (they then just fail).
+        let (popup_visible, cursor_on_popup, target_alive) = unsafe {
+            let popup = HWND(peek.popup as _);
+            let mut cursor = POINT::default();
+            let cursor_on_popup = GetCursorPos(&mut cursor).is_ok()
+                && GetAncestor(WindowFromPoint(cursor), GA_ROOT) == popup;
+            (
+                IsWindowVisible(popup).as_bool(),
+                cursor_on_popup,
+                IsWindow(Some(HWND(peek.target as _))).as_bool(),
+            )
+        };
+        if peek_outlived(popup_visible, cursor_on_popup, target_alive) {
+            *active = None;
+            activate(false, 0, 0).log_error();
+            return;
+        }
+    }
 }
 
 /// Ends the current peek, if any.
@@ -103,5 +162,13 @@ mod tests {
         assert!(peek_enabled(None));
         assert!(peek_enabled(Some(1)));
         assert!(!peek_enabled(Some(0)));
+    }
+
+    #[test]
+    fn peek_ends_when_its_popup_is_no_longer_in_use() {
+        assert!(!peek_outlived(true, true, true));
+        assert!(peek_outlived(false, true, true), "popup hidden");
+        assert!(peek_outlived(true, false, true), "cursor left the popup");
+        assert!(peek_outlived(true, true, false), "peeked window destroyed");
     }
 }

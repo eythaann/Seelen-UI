@@ -13,7 +13,7 @@
     type LivePreviewStatus,
     visiblePreviewTargets,
   } from "./livePreview.ts";
-  import { PeekController } from "./peek.ts";
+  import { inOrder, PeekController } from "./peek.ts";
 
   /** Surfaces are released if the hide fade did not reach opacity 0 by then (no animation). */
   const HIDE_RELEASE_MS = 250;
@@ -37,9 +37,11 @@
     clear: (session) => invoke(SeelenCommand.ClearWindowPreviews, { session }),
   }, onLiveStatus);
 
-  const peek = new PeekController((id) => {
-    invoke(SeelenCommand.WegPeekWindow, { id }).catch(console.error);
-  });
+  const peek = new PeekController(
+    inOrder((id: string | null) => invoke(SeelenCommand.WegPeekWindow, { id })),
+    undefined,
+    () => widget.visible,
+  );
 
   function onLiveStatus(status: LivePreviewStatus, sent: LivePreviewFrame): void {
     if (!status.visible) {

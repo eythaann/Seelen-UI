@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { PEEK_DWELL_MS, PeekController } from "./peek.ts";
+import { setImmediate } from "node:timers/promises";
+import { inOrder, PEEK_DWELL_MS, PeekController } from "./peek.ts";
 
 function fakeTimers() {
   let next = 0;
@@ -24,10 +25,10 @@ function fakeTimers() {
   };
 }
 
-function setup() {
+function setup(canPeek: () => boolean = () => true) {
   const calls: (string | null)[] = [];
   const timers = fakeTimers();
-  const peek = new PeekController((id) => calls.push(id), timers);
+  const peek = new PeekController((id) => calls.push(id), timers, canPeek);
   return { calls, timers, peek };
 }
 
@@ -100,4 +101,38 @@ test("stale leave of another card is ignored", () => {
   timers.fireAll();
   assert.equal(peek.active, "a");
   assert.deepEqual(calls, ["a"]);
+});
+
+test("enter while peeking is not allowed never peeks", () => {
+  const { calls, timers, peek } = setup(() => false);
+  peek.enter("a");
+  timers.fireAll();
+  assert.deepEqual(calls, []);
+  assert.equal(peek.active, null);
+});
+
+test("a dwell that ends after peeking stopped being allowed does not peek", () => {
+  let allowed = true;
+  const { calls, timers, peek } = setup(() => allowed);
+  peek.enter("a");
+  allowed = false;
+  timers.fireAll();
+  assert.deepEqual(calls, []);
+  assert.equal(peek.active, null);
+});
+
+test("inOrder starts each call only after the previous one settled", async () => {
+  const started: string[] = [];
+  const pending: (() => void)[] = [];
+  const run = inOrder((id: string) => {
+    started.push(id);
+    return new Promise<void>((resolve, reject) => pending.push(id === "a" ? () => reject(new Error("x")) : resolve));
+  }, () => {});
+  run("a");
+  run("b");
+  await setImmediate();
+  assert.deepEqual(started, ["a"]);
+  pending.shift()!();
+  await setImmediate();
+  assert.deepEqual(started, ["a", "b"]);
 });

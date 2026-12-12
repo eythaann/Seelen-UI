@@ -23,6 +23,8 @@ export class PeekController {
   constructor(
     private readonly onPeek: (id: string | null) => void,
     private readonly timers: PeekTimers = defaultTimers,
+    /** Checked before peeking, e.g. false while the popup is hiding. */
+    private readonly canPeek: () => boolean = () => true,
   ) {}
 
   get active(): string | null {
@@ -31,6 +33,7 @@ export class PeekController {
 
   enter(id: string): void {
     this.#cancel();
+    if (!this.canPeek()) return;
     this.#hovered = id;
     if (this.#active !== null) {
       this.#show(id);
@@ -63,7 +66,7 @@ export class PeekController {
   }
 
   #show(id: string): void {
-    if (this.#active === id) return;
+    if (this.#active === id || !this.canPeek()) return;
     this.#active = id;
     this.onPeek(id);
   }
@@ -74,4 +77,18 @@ export class PeekController {
       this.#timer = null;
     }
   }
+}
+
+/**
+ * Runs `fn` for one call at a time, in call order. Peek commands run concurrently on the backend, so
+ * without this an "end" sent right after a "peek" could be applied first and leave the peek on.
+ */
+export function inOrder<T>(
+  fn: (arg: T) => Promise<unknown>,
+  onError: (error: unknown) => void = console.error,
+): (arg: T) => void {
+  let queue: Promise<unknown> = Promise.resolve();
+  return (arg) => {
+    queue = queue.then(() => fn(arg)).catch(onError);
+  };
 }
