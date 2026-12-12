@@ -22,6 +22,12 @@
   monitor scales.
 - toolbar/dock: the screen space reserved for the bars was lost after Explorer restarted, so maximized windows went
   under them (#2055).
+- everything (dock, task switcher, window manager, etc.) freezing while the PC is used through Remote Desktop, as the
+  session was treated like a locked one.
+- background events (session, display, power, clipboard, etc.) randomly stopping for good, as a harmless return value of
+  `TranslateMessage` was handled as an error and ended the background window's message loop.
+- release builds failing on the settings app bundle, as `react-router` imports React's `useOptimistic`, which Preact
+  doesn't provide.
 - brightness: some external monitors periodically going black for a few seconds, caused by reading their brightness over
   DDC/CI every 5 seconds. It is now only read when the monitors change.
 - brightness: laptop internal panels are no longer probed through DDC/CI (already controlled natively), which could
