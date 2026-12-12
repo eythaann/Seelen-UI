@@ -1,17 +1,21 @@
-use std::path::PathBuf;
+use std::{collections::HashSet, path::PathBuf, sync::LazyLock};
 
 use seelen_core::{handlers::SeelenEvent, state::WegItemData, system_state::WindowIdentity};
 
 use crate::{
     app::emit_to_webviews,
-    error::Result,
+    error::{Result, ResultLogExt},
     platform::{
         shell,
         window::{Window, WindowState},
     },
     state::WEG_ITEMS_MANAGER,
     system_modules::start::StartMenuManager,
-    widgets::permissions::{WidgetPerm, request_widget_permission},
+    utils::lock_free::TracedMutex,
+    widgets::{
+        permissions::{WidgetPerm, request_widget_permission},
+        webview::native_window,
+    },
 };
 
 impl crate::tauri_handlers::Handlers {
@@ -42,6 +46,21 @@ impl crate::tauri_handlers::Handlers {
             window.focus()?;
         }
         Ok(())
+    }
+
+    /// Peeks a window like the native taskbar does from its thumbnails; `None` ends the peek.
+    pub fn weg_peek_window(
+        webview: tauri::WebviewWindow,
+        id: Option<WindowIdentity>,
+    ) -> Result<()> {
+        request_widget_permission(&webview, WidgetPerm::ManageAppWindows)?;
+        let Some(id) = id else {
+            return super::imp::end_peek();
+        };
+        let target = Window::try_from(&id)?;
+        let popup = native_window(&webview)?;
+        end_peek_when_destroyed(&webview);
+        super::imp::peek_window(popup.handle(), target.handle())
     }
 
     pub fn weg_pin_item(
@@ -98,4 +117,20 @@ impl crate::tauri_handlers::Handlers {
 
         Ok(count)
     }
+}
+
+/// A peek must never outlive the popup that started it (e.g. a lazy popup unloaded mid-peek).
+fn end_peek_when_destroyed(webview: &tauri::WebviewWindow) {
+    static WATCHED: LazyLock<TracedMutex<HashSet<String>>> =
+        LazyLock::new(|| TracedMutex::new(HashSet::new()));
+    let label = webview.label().to_string();
+    if !WATCHED.lock().insert(label.clone()) {
+        return;
+    }
+    webview.on_window_event(move |event| {
+        if let tauri::WindowEvent::Destroyed = event {
+            WATCHED.lock().remove(&label);
+            super::imp::end_peek().log_error();
+        }
+    });
 }

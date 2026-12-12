@@ -117,6 +117,9 @@ impl WidgetWebview {
 
         // Widgets handle their own show/hide animations, avoid the ones from the system.
         imp::disable_system_transitions(&window).log_error();
+        if excluded_from_peek(widget.preset, &widget.id) {
+            imp::exclude_from_peek(&window).log_error();
+        }
         Ok(Self(window))
     }
 
@@ -140,6 +143,12 @@ pub fn start_z_order_guard() {
 
 pub fn listen_for_shell_restart() {
     imp::listen_for_shell_restart();
+}
+
+/// Shell-like surfaces (bars, menus, popups) stay visible while a window is peeked, like the
+/// native taskbar. The window manager overlay decorates app windows, so it fades with them.
+fn excluded_from_peek(preset: WidgetPreset, id: &WidgetId) -> bool {
+    matches!(preset, WidgetPreset::Overlay | WidgetPreset::Popup) && *id != WidgetId::known_wm()
 }
 
 /// Native window of a webview, to use the generic window operations on it.
@@ -373,5 +382,23 @@ impl WebviewArgs {
 impl std::fmt::Display for WebviewArgs {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         write!(f, "{}", self.args.join(" "))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn shell_surfaces_stay_visible_during_window_peek() {
+        let toolbar = WidgetId::from("@seelen/fancy-toolbar");
+        assert!(excluded_from_peek(WidgetPreset::Overlay, &toolbar));
+        assert!(excluded_from_peek(WidgetPreset::Popup, &toolbar));
+        assert!(!excluded_from_peek(
+            WidgetPreset::Overlay,
+            &WidgetId::known_wm()
+        ));
+        assert!(!excluded_from_peek(WidgetPreset::Desktop, &toolbar));
+        assert!(!excluded_from_peek(WidgetPreset::None, &toolbar));
     }
 }
