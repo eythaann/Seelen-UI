@@ -26,6 +26,8 @@
   DDC/CI every 5 seconds. It is now only read when the monitors change.
 - brightness: laptop internal panels are no longer probed through DDC/CI (already controlled natively), which could
   crash the system on some machines (#2052).
+- toolbar and dock not hiding over framed fullscreen windows (e.g. Minecraft Java "borderless"), which push their frame
+  off screen so their client area covers the monitor.
 
 ## [2.8.12]
 
