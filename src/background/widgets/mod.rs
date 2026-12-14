@@ -29,7 +29,7 @@ use tauri::{Emitter, Manager};
 
 use crate::{
     app::{emit_to_webviews, get_app_handle},
-    error::Result,
+    error::{Result, ResultLogExt},
     platform::{cursor, shell},
     resources::RESOURCES,
     state::FULL_STATE,
@@ -104,12 +104,30 @@ fn trigger_widget_inner(
         Ok(false)
     })?;
 
-    if should_start_webview {
-        WIDGET_MANAGER.deployments.get(&label.widget_id, |c| {
-            c.start_webview(&label);
-        });
+    if should_start_webview
+        && let Some(creation) = WIDGET_MANAGER
+            .deployments
+            .get(&label.widget_id, |c| c.start_webview(&label))
+            .flatten()
+    {
+        creation.execute();
     }
     Ok(())
+}
+
+/// Delivers the trigger postponed for a pod that became ready without reporting its status,
+/// e.g. it reported `Ready` before its webview was attached.
+fn flush_pending_trigger(label: &WidgetWebviewLabel) {
+    PENDING_TRIGGERS.with_lock(|pending| {
+        if WIDGET_MANAGER.is_ready(label)
+            && let Some(trigger) = pending.remove(label)
+        {
+            log::info!("Emitting pending trigger for {label}");
+            get_app_handle()
+                .emit_to(&label.raw, SeelenEvent::WidgetTriggered, &trigger)
+                .log_error();
+        }
+    });
 }
 
 /// Ensures the ids needed to address a widget instance are present, according to its instance mode.

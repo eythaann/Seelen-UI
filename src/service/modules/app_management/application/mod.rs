@@ -18,7 +18,9 @@ use power::PowerState;
 type Platform = windows::WindowsAppManagement;
 
 /// How long to wait for the app to establish its IPC connection after each launch attempt.
-const STARTUP_TIMEOUT: Duration = Duration::from_secs(2);
+/// The shell launches the app asynchronously and, on a cold start, the app can take several
+/// seconds to open its IPC pipe. The wait ends as soon as the app connects.
+const STARTUP_TIMEOUT: Duration = Duration::from_secs(30);
 
 /// How long to wait for the app to restore its IPC pipe after a system resume.
 /// Tauri's async runtime can take several seconds to fully re-initialize.
@@ -81,6 +83,9 @@ impl AppManager {
         // Absolute deadline until which IPC failures are ignored (startup / resume grace).
         let mut grace_until: Option<Instant> =
             app_just_launched.then(|| Instant::now() + STARTUP_TIMEOUT);
+        // A startup grace ends once the app connects. A resume grace is kept until its deadline:
+        // the app can still drop its pipe while it re-initializes after waking up.
+        let mut grace_ends_on_connect = app_just_launched;
         let mut last_awake = 0;
 
         loop {
@@ -103,6 +108,7 @@ impl AppManager {
                 crash_count = 0;
                 app_was_connected = true;
                 grace_until = Some(Instant::now() + RESUME_GRACE);
+                grace_ends_on_connect = false;
                 log::info!(
                     "Resumed from sleep — crash counter reset, granting {}s grace window.",
                     RESUME_GRACE.as_secs()
@@ -116,9 +122,13 @@ impl AppManager {
                 if !app_was_connected {
                     log::info!("Seelen UI reconnected successfully, resetting crash counter.");
                     crash_count = 0;
-                    grace_until = None;
                 }
                 app_was_connected = true;
+                // The app is up: the remaining startup grace must not hide a later crash.
+                if grace_ends_on_connect {
+                    grace_until = None;
+                    grace_ends_on_connect = false;
+                }
                 continue;
             }
 
@@ -154,8 +164,13 @@ impl AppManager {
             if !self.power.still_awake(awake) {
                 continue;
             }
-            log_error!(self.launch_app());
-            grace_until = Some(Instant::now() + STARTUP_TIMEOUT);
+            // A rejected launch gets no grace: the next check counts it as a failure.
+            grace_until = self
+                .launch_app()
+                .inspect_err(|err| log::error!("Failed to launch Seelen UI: {err:?}"))
+                .ok()
+                .map(|_| Instant::now() + STARTUP_TIMEOUT);
+            grace_ends_on_connect = grace_until.is_some();
         }
 
         log::error!("Seelen UI monitoring stopped after repeated failures.");

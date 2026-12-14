@@ -71,8 +71,11 @@ pub fn setup() -> Result<()> {
 
     let app_just_launched = if !AppIpc::can_stablish_connection() {
         platform::wait_for_native_shell();
-        log_error!(AppManager::instance().launch_app());
-        true
+        // A rejected launch gets no startup grace, so the monitor retries it right away.
+        AppManager::instance()
+            .launch_app()
+            .inspect_err(|err| log::error!("Failed to launch Seelen UI: {err:?}"))
+            .is_ok()
     } else {
         false
     };
