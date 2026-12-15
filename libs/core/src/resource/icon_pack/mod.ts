@@ -5,10 +5,10 @@ import type {
   IconPackEntry,
   SluCmdArgumentMap,
 } from "@seelen-ui/types";
-import { List } from "../utils/List.ts";
-import { newFromInvoke, newOnEvent } from "../utils/State.ts";
-import { invoke, SeelenCommand, SeelenEvent, type UnSubscriber } from "../handlers/mod.ts";
-import { Settings } from "./settings/mod.ts";
+import { List } from "../../utils/List.ts";
+import { newFromInvoke, newOnEvent } from "../../utils/State.ts";
+import { invoke, SeelenCommand, SeelenEvent, type UnSubscriber } from "../../handlers/mod.ts";
+import { Settings } from "../../state/settings/mod.ts";
 import type { UnlistenFn } from "@tauri-apps/api/event";
 import { convertFileSrc } from "@tauri-apps/api/core";
 

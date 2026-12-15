@@ -4,11 +4,14 @@ use std::{
     sync::{LazyLock, Once, mpsc},
 };
 
-use seelen_core::{handlers::SeelenEvent, resource::WidgetId, state::WidgetPermState};
+use seelen_core::{
+    handlers::SeelenEvent,
+    resource::{WidgetId, WidgetPermState},
+};
 
 use tauri_plugin_dialog::{DialogExt, MessageDialogButtons, MessageDialogKind};
 
-pub use seelen_core::state::WidgetPerm;
+pub use seelen_core::resource::WidgetPerm;
 
 use crate::{
     app::{emit_to_webviews, get_app_handle},

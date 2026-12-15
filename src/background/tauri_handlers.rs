@@ -1,6 +1,6 @@
 use seelen_core::{
-    handlers::SelfEventsToken, rect::Rect, resource::*, state::by_monitor::MonitorConfiguration,
-    state::by_wallpaper::WallpaperInstanceSettings, state::context_menu::*,
+    handlers::SelfEventsToken, rect::Rect, resource::context_menu::*, resource::*,
+    state::by_monitor::MonitorConfiguration, state::by_wallpaper::WallpaperInstanceSettings,
     state::settings::shortcuts::SystemShortcutDeclaration, state::*, system_state::*,
 };
 

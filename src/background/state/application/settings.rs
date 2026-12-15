@@ -1,6 +1,7 @@
 use std::path::Path;
 
-use seelen_core::state::{CssStyles, Dialog, DialogContent, Settings};
+use seelen_core::resource::{CssStyles, Dialog, DialogContent};
+use seelen_core::state::Settings;
 
 use crate::{
     app::SeelenUI,

@@ -13,8 +13,7 @@ use crate::{
     Point,
     error::Result,
     rect::Rect,
-    resource::{ResourceKind, ResourceMetadata, ResourceText, SluResource, WidgetId},
-    state::Plugin,
+    resource::{Plugin, ResourceKind, ResourceMetadata, ResourceText, SluResource, WidgetId},
     system_state::MonitorId,
     utils::TsUnknown,
 };

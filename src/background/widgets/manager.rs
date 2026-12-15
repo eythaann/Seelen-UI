@@ -4,8 +4,7 @@ use std::sync::{
 };
 
 use seelen_core::{
-    resource::WidgetId,
-    state::{WidgetLoader, WidgetStatus},
+    resource::{WidgetId, WidgetLoader, WidgetStatus},
     system_state::PowerMode,
 };
 

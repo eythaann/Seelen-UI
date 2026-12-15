@@ -2,8 +2,8 @@ use std::sync::Arc;
 
 use seelen_core::{
     handlers::SeelenEvent,
-    resource::ResourceKind,
-    state::{Theme, Widget, settings::shortcuts::resolve_shortcuts},
+    resource::{ResourceKind, Theme, Widget},
+    state::settings::shortcuts::resolve_shortcuts,
 };
 use slu_ipc::messages::SvcAction;
 
@@ -48,7 +48,7 @@ impl ResourceManager {
         themes
     }
 
-    pub fn plugins(&self) -> Vec<Arc<seelen_core::state::Plugin>> {
+    pub fn plugins(&self) -> Vec<Arc<seelen_core::resource::Plugin>> {
         let show_premiums = SessionManager::instance().lock().has_premium_access();
         let mut plugins = Vec::new();
         self.plugins.iter_sync(|_, v| {
@@ -61,7 +61,7 @@ impl ResourceManager {
         plugins
     }
 
-    pub fn icon_packs(&self) -> Vec<Arc<seelen_core::state::IconPack>> {
+    pub fn icon_packs(&self) -> Vec<Arc<seelen_core::resource::IconPack>> {
         let show_premiums = SessionManager::instance().lock().has_premium_access();
         let mut icon_packs = Vec::new();
         // Add system icon pack if it exists
@@ -79,7 +79,7 @@ impl ResourceManager {
         icon_packs
     }
 
-    pub fn wallpapers(&self) -> Vec<Arc<seelen_core::state::Wallpaper>> {
+    pub fn wallpapers(&self) -> Vec<Arc<seelen_core::resource::Wallpaper>> {
         let show_premiums = SessionManager::instance().lock().has_premium_access();
         let mut wallpapers = Vec::new();
         self.wallpapers.iter_sync(|_, v| {

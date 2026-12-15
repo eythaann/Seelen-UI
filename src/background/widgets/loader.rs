@@ -7,7 +7,7 @@ use std::{
 };
 
 use seelen_core::{
-    state::{Widget, WidgetInstanceMode, WidgetStatus},
+    resource::{Widget, WidgetInstanceMode, WidgetStatus},
     system_state::WindowHandle,
 };
 use tauri::{Emitter, Listener};

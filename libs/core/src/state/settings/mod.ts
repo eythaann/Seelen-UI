@@ -3,7 +3,7 @@ import { SeelenCommand, SeelenEvent, type UnSubscriber } from "../../handlers/mo
 import type { GenericWidgetSettings, Settings as ISettings } from "@seelen-ui/types";
 import { newFromInvoke, newOnEvent } from "../../utils/State.ts";
 import { invoke } from "../../handlers/mod.ts";
-import { Widget } from "../widget/mod.ts";
+import { Widget } from "../../resource/widget/mod.ts";
 
 export interface Settings extends ISettings {}
 export class Settings {

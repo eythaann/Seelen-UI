@@ -1,7 +1,7 @@
 pub use slu_ipc::commands::TaskSwitcherClient;
 use slu_ipc::commands::TaskSwitcherCommand;
 
-use seelen_core::state::WidgetTriggerPayload;
+use seelen_core::resource::WidgetTriggerPayload;
 
 use crate::{error::Result, tauri_handlers::Handlers};
 

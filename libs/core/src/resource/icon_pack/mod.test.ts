@@ -1,5 +1,5 @@
 import type { Icon, IconPack, IconPackId, ResourceMetadata } from "@seelen-ui/types";
-import { IconPackManager } from "./icon_pack.ts";
+import { IconPackManager } from "./mod.ts";
 import { test } from "node:test";
 import { deepStrictEqual as assertEquals } from "node:assert/strict";
 

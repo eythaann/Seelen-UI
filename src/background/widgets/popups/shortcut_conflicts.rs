@@ -1,4 +1,4 @@
-use seelen_core::state::{CssStyles, Dialog, DialogContent};
+use seelen_core::resource::{CssStyles, Dialog, DialogContent};
 
 use tauri::Listener;
 

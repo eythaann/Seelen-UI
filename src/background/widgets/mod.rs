@@ -18,10 +18,9 @@ use std::{
 use seelen_core::{
     Rect,
     handlers::SeelenEvent,
-    resource::{ResourceId, WidgetId},
-    state::{
-        Alignment, WidgetDebugInfo, WidgetInstanceMode, WidgetStatus, WidgetTriggerPayload,
-        context_menu::ContextMenu, dialog::Dialog,
+    resource::{
+        Alignment, ResourceId, WidgetDebugInfo, WidgetId, WidgetInstanceMode, WidgetStatus,
+        WidgetTriggerPayload, context_menu::ContextMenu, dialog::Dialog,
     },
     system_state::{AppBarEdge, MonitorId, WindowHandle, WindowIdentity, ZOrder},
 };

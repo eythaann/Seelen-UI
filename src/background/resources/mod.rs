@@ -13,9 +13,9 @@ use std::{
 use seelen_core::{
     handlers::SeelenEvent,
     resource::{
-        IconPackId, PluginId, ResourceId, ResourceKind, SluResource, ThemeId, WallpaperId, WidgetId,
+        IconPack, IconPackId, Plugin, PluginId, ResourceId, ResourceKind, SluResource, Theme,
+        ThemeId, Wallpaper, WallpaperCollection, WallpaperId, Widget, WidgetId,
     },
-    state::{IconPack, Plugin, Theme, Wallpaper, WallpaperCollection, Widget},
 };
 use uuid::Uuid;
 

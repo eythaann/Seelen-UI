@@ -1,24 +1,12 @@
-mod icon_pack;
-mod placeholder;
-mod plugin;
 pub mod settings;
-mod theme;
-mod wallpaper;
+mod toolbar_items;
 mod weg_items;
-mod widget;
 mod wm_layout;
 mod workspaces;
 
-pub use icon_pack::*;
-pub use placeholder::*;
-pub use plugin::*;
 pub use settings::*;
-pub use theme::*;
-pub use wallpaper::*;
+pub use toolbar_items::*;
 pub use weg_items::*;
-pub use widget::dialog::*;
-pub use widget::permissions::*;
-pub use widget::*;
 pub use wm_layout::*;
 pub use workspaces::*;
 

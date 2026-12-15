@@ -6,11 +6,11 @@ use std::{
 use seelen_core::{
     handlers::SeelenEvent,
     rect::Rect,
-    resource::PluginId,
-    state::{
-        NodeId, TwmGlobalRuntimeTree, TwmRuntimeTree, WindowLocation, WorkspaceId,
+    resource::{
+        PluginId,
         twm::{TwmNodeKind, TwmPlugin, TwmReservation, TwmStackPolicy},
     },
+    state::{NodeId, TwmGlobalRuntimeTree, TwmRuntimeTree, WindowLocation, WorkspaceId},
     system_state::{WindowHandle, WindowIdentity, ZOrder},
 };
 

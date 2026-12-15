@@ -3,7 +3,7 @@ use std::collections::HashMap;
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
-use crate::state::Widget;
+use crate::resource::Widget;
 
 /// Declaration for a system-level shortcut (not attached to any specific widget definition).
 /// Hardcoded in Rust; exposed to the frontend via the `StateGetSystemShortcuts` command.

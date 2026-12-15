@@ -2,13 +2,11 @@ use std::collections::HashMap;
 
 use crate::{
     Rect,
-    state::{
-        WorkspaceId,
-        twm::{
-            TwmCondition, TwmConditionContext, TwmNodeKind, TwmNodeLifetime, TwmPlugin,
-            TwmPluginNode, TwmReservation, TwmStackPolicy,
-        },
+    resource::twm::{
+        TwmCondition, TwmConditionContext, TwmNodeKind, TwmNodeLifetime, TwmPlugin, TwmPluginNode,
+        TwmReservation, TwmStackPolicy,
     },
+    state::WorkspaceId,
     system_state::{MonitorId, WindowHandle, WindowIdentity},
 };
 

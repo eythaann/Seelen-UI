@@ -6,8 +6,7 @@ use std::{
 use owo_colors::OwoColorize;
 use seelen_core::{
     constants::SUPPORTED_LANGUAGES,
-    resource::{ResourceText, SluResource},
-    state::{IconPack, Plugin, Theme, Wallpaper, Widget},
+    resource::{IconPack, Plugin, ResourceText, SluResource, Theme, Wallpaper, Widget},
 };
 use slu_ipc::commands::{ClapResourceKind, ResourceManagerCli, ResourceSubCommand};
 
