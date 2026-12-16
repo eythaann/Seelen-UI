@@ -1,8 +1,7 @@
 import { SeelenEvent, subscribe, Widget } from "@seelen-ui/lib";
-import { type FocusedApp, SeelenWegSide, type UserAppWindow, type UserAppWindowColors } from "@seelen-ui/lib/types";
+import { type FocusedApp, SeelenWegSide, type UserAppWindowColors } from "@seelen-ui/lib/types";
 import { settingsState } from "./settings.svelte.ts";
 import { debounce } from "lodash";
-import type { AppOrFileWegItem } from "../types.ts";
 import {
   focused,
   interactables,
@@ -12,8 +11,9 @@ import {
   widgetStatuses,
   windowsColors,
 } from "./getters.svelte.ts";
-import { selectDockWindows } from "./dockWindows.ts";
+import { getWindowsForItem, selectDockWindows } from "./dockWindows.ts";
 
+export { getWindowsForItem };
 export { focused, interactables, previews, widgetStatuses, windowsColors };
 
 const widget = Widget.getCurrent();
@@ -96,23 +96,6 @@ class WindowsState {
 }
 
 export const windowsState = new WindowsState();
-
-// on change of this function update src\background\widgets\weg\cli.rs too.
-export function getWindowsForItem(
-  item: AppOrFileWegItem,
-  windows: UserAppWindow[],
-): UserAppWindow[] {
-  const itemCommand = item.relaunch?.command.toLowerCase();
-  const itemPath = item.path.toLowerCase();
-
-  return windows.filter((w) => {
-    if (w.umid) {
-      return item.umid === w.umid;
-    }
-    const winPath = w.process.path?.toLowerCase() ?? "";
-    return winPath !== "" && (itemCommand === winPath || itemPath === winPath);
-  });
-}
 
 $effect.root(() => {
   $effect(() => {
