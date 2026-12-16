@@ -10,7 +10,9 @@ use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
 use crate::{
-    resource::{ResourceKind, ResourceMetadata, SluResource, ThemeId, WidgetId},
+    resource::{
+        ResourceKind, ResourceMetadata, SluResource, ThemeId, WidgetId, assets::AssetsTable,
+    },
     system_state::Color,
 };
 
@@ -25,6 +27,7 @@ pub struct Theme {
     /// Metadata about the theme
     #[serde(alias = "info")] // for backwards compatibility before v2.0
     pub metadata: ResourceMetadata,
+    pub assets: AssetsTable,
     pub settings: ThemeSettingsDefinition,
     /// Css Styles of the theme
     pub styles: HashMap<WidgetId, String>,
@@ -50,6 +53,14 @@ impl SluResource for Theme {
 
     fn metadata_mut(&mut self) -> &mut ResourceMetadata {
         &mut self.metadata
+    }
+
+    fn assets(&self) -> &AssetsTable {
+        &self.assets
+    }
+
+    fn assets_mut(&mut self) -> &mut AssetsTable {
+        &mut self.assets
     }
 }
 

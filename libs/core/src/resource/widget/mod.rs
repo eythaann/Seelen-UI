@@ -13,7 +13,10 @@ use crate::{
     Point,
     error::Result,
     rect::Rect,
-    resource::{Plugin, ResourceKind, ResourceMetadata, ResourceText, SluResource, WidgetId},
+    resource::{
+        Plugin, ResourceKind, ResourceMetadata, ResourceText, SluResource, WidgetId,
+        assets::AssetsTable,
+    },
     system_state::MonitorId,
     utils::TsUnknown,
 };
@@ -51,6 +54,7 @@ pub struct Widget {
     pub icon: Option<String>,
     /// Widget metadata, as texts, tags, images, etc.
     pub metadata: ResourceMetadata,
+    pub assets: AssetsTable,
 
     /// Widget settings declaration, this is essentially a struct to be used by an
     /// builder to create the widget settings UI on the Settings window.
@@ -100,6 +104,14 @@ impl SluResource for Widget {
 
     fn metadata_mut(&mut self) -> &mut ResourceMetadata {
         &mut self.metadata
+    }
+
+    fn assets(&self) -> &AssetsTable {
+        &self.assets
+    }
+
+    fn assets_mut(&mut self) -> &mut AssetsTable {
+        &mut self.assets
     }
 
     fn validate(&self) -> Result<()> {

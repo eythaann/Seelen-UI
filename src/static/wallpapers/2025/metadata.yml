@@ -1,0 +1,6 @@
+id: "@default/wallpaper-2025"
+type: layered
+metadata:
+  displayName: Seelen UI 2025
+html: !include bg.html
+css: !include styles.css

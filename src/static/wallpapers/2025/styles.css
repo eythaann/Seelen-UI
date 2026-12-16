@@ -1,0 +1,28 @@
+.layer-base,
+.layer-waves {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.layer-base {
+  background: linear-gradient(
+    to bottom,
+    var(--system-accent-darkest-color),
+    var(--system-accent-color),
+    var(--system-accent-darkest-color)
+  );
+}
+
+.layer-waves {
+  background: linear-gradient(
+    to bottom,
+    var(--system-accent-dark-color),
+    var(--system-accent-lightest-color)
+  );
+  mask-image: var(--wallpaper-asset--waves-svg);
+  mask-repeat: no-repeat;
+  mask-position: bottom;
+  mask-size: cover;
+}

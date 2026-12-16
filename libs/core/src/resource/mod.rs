@@ -1,3 +1,4 @@
+mod assets;
 mod file;
 mod icon_pack;
 mod interface;

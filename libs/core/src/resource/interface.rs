@@ -5,7 +5,8 @@ use serde::{Serialize, de::DeserializeOwned};
 use crate::{
     error::Result,
     resource::{
-        ResourceKind, SluResourceFile, deserialize_extended_yaml, deserialize_extended_yaml_no_vars,
+        ResourceKind, SluResourceFile, assets::AssetsTable, deserialize_extended_yaml,
+        deserialize_extended_yaml_no_vars,
     },
     utils::search_resource_entrypoint,
 };
@@ -18,6 +19,9 @@ pub trait SluResource: Sized + Serialize + DeserializeOwned {
 
     fn metadata(&self) -> &ResourceMetadata;
     fn metadata_mut(&mut self) -> &mut ResourceMetadata;
+
+    fn assets(&self) -> &AssetsTable;
+    fn assets_mut(&mut self) -> &mut AssetsTable;
 
     async fn load_from_file(path: &Path, resolve_self_vars: bool) -> Result<Self> {
         let ext = path
@@ -68,7 +72,18 @@ pub trait SluResource: Sized + Serialize + DeserializeOwned {
     async fn load_ext(path: &Path, resolve_self_vars: bool) -> Result<Self> {
         let fs_meta = tokio::fs::metadata(path).await?;
         let mut resource = if fs_meta.is_dir() {
-            Self::load_from_folder(path, resolve_self_vars).await?
+            let mut resource = Self::load_from_folder(path, resolve_self_vars).await?;
+            // expose the files inside the `assets` subfolder (if any) as assets
+            // (file name -> local path) for consumers to reference.
+            let assets_dir = path.join("assets");
+            let assets_dir_exists = tokio::fs::metadata(&assets_dir)
+                .await
+                .map(|m| m.is_dir())
+                .unwrap_or(false);
+            if assets_dir_exists {
+                *resource.assets_mut() = AssetsTable::from_folder(&assets_dir).await?;
+            }
+            resource
         } else {
             Self::load_from_file(path, resolve_self_vars).await?
         };
@@ -143,6 +158,17 @@ pub trait SluResource: Sized + Serialize + DeserializeOwned {
         } else {
             tokio::fs::remove_file(path).await?;
         }
+        Ok(())
+    }
+}
+
+#[allow(async_fn_in_trait)]
+pub trait ResourceDownloader {
+    async fn download(&self, url: &url::Url) -> Result<Vec<u8>>;
+
+    async fn download_to(&self, url: &url::Url, path: &Path) -> Result<()> {
+        let bytes = self.download(url).await?;
+        tokio::fs::write(path, bytes).await?;
         Ok(())
     }
 }
