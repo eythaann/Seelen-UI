@@ -100,6 +100,8 @@ export async function triggerPreviewWidget(
         anchorRect: viewRect,
         customArgs: {
           hwnds: windows.map((w) => w.id),
+          // Echoed back by the popup so only this dock stays revealed while it is shown.
+          owner: Widget.self.windowId,
         },
       },
     }),
