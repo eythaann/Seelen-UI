@@ -44,3 +44,12 @@ pub fn was_installed_using_msix() -> bool {
         std::env::current_exe().is_ok_and(|p| p.with_file_name("AppxManifest.xml").exists())
     })
 }
+
+pub fn was_installed_using_nsis() -> bool {
+    static CACHE: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+    *CACHE.get_or_init(|| {
+        // The NSIS template writes its uninstaller as `uninstall.exe` next to the main binary
+        // (`WriteUninstaller "$INSTDIR\uninstall.exe"` in `templates/installer.nsi`).
+        std::env::current_exe().is_ok_and(|p| p.with_file_name("uninstall.exe").exists())
+    })
+}

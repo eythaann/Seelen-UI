@@ -245,9 +245,7 @@ slu_commands_declaration! {
 
     AppExit = app_exit(),
     AppRestart = app_restart(),
-    IsDevMode = is_dev_mode() -> bool,
-    IsAppxPackage = is_appx_package() -> bool,
-    HasFixedRuntime = has_fixed_runtime() -> bool,
+    GetInstallationInformation = get_installation_information() -> InstallInfo,
 
     GetFocusedApp = get_focused_app() -> FocusedApp,
     GetMousePosition = get_mouse_position() -> [i32; 2],

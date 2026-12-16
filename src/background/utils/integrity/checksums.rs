@@ -30,7 +30,7 @@ pub async fn ensure_bundle_files_integrity(app: &tauri::AppHandle) -> Result<()>
     }
 
     // Skip signature validation in development mode
-    if !tauri::is_dev() {
+    if !crate::is_local_dev() {
         verify_external_signature(&checksums_path, &signature_path, MINISIGN_PUBLIC_KEY)?;
     }
     validate_directory_checksums(&static_path, &checksums_path).await?;
