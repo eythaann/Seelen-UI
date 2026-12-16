@@ -73,7 +73,6 @@ body {
 
   .weg-items-container {
     position: relative;
-    overflow: auto;
     scrollbar-width: none;
 
     max-width: var(--weg-max-taskbar-width);
@@ -114,6 +113,11 @@ body {
       .weg-items-center {
         justify-content: center;
       }
+    }
+
+    .weg-items-container {
+      overflow-x: auto;
+      overflow-y: hidden;
     }
 
     .weg-items {
@@ -157,6 +161,11 @@ body {
       .weg-items-center {
         justify-content: center;
       }
+    }
+
+    .weg-items-container {
+      overflow-x: hidden;
+      overflow-y: auto;
     }
 
     .weg-items {
