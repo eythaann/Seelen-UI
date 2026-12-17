@@ -1,4 +1,7 @@
-use crate::{resource::ResourceText, state::Alignment, utils::TsUnknown};
+use crate::{
+    resource::{Alignment, ResourceText},
+    utils::TsUnknown,
+};
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[cfg_attr(all(feature = "gen-binds", not(feature = "salvo")), derive(ts_rs::TS))]

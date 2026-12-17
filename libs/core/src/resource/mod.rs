@@ -1,13 +1,26 @@
+mod assets;
 mod file;
+mod icon_pack;
 mod interface;
 mod metadata;
+mod plugin;
 mod resource_id;
+mod theme;
+mod wallpaper;
+mod widget;
 mod yaml_ext;
 
 pub use file::*;
+pub use icon_pack::*;
 pub use interface::*;
 pub use metadata::*;
+pub use plugin::*;
 pub use resource_id::*;
+pub use theme::*;
+pub use wallpaper::*;
+pub use widget::dialog::*;
+pub use widget::permissions::*;
+pub use widget::*;
 pub use yaml_ext::*;
 
 pub use crate::utils::Slug;

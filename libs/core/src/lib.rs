@@ -23,7 +23,8 @@ extern crate num_enum;
 #[cfg(feature = "gen-binds")]
 #[test]
 fn generate_schemas() {
-    use state::{AppConfig, IconPack, Plugin, Settings, Theme, Widget};
+    use resource::{IconPack, Plugin, Theme, Widget};
+    use state::{AppConfig, Settings};
 
     fn write_schema<T>(path: &str)
     where

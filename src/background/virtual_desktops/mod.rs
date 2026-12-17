@@ -9,8 +9,8 @@ use std::sync::Once;
 
 use seelen_core::{
     handlers::SeelenEvent,
-    resource::{SluResource, WallpaperId},
-    state::{VirtualDesktops, Wallpaper},
+    resource::{SluResource, Wallpaper, WallpaperId},
+    state::VirtualDesktops,
     system_state::MonitorId,
 };
 

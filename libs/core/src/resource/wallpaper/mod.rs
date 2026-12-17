@@ -7,7 +7,7 @@ use crate::{
     error::Result,
     resource::{
         InternalResourceMetadata, ResourceKind, ResourceMetadata, ResourceText, SluResource,
-        WallpaperId,
+        WallpaperId, assets::AssetsTable,
     },
 };
 
@@ -18,6 +18,7 @@ use crate::{
 pub struct Wallpaper {
     pub id: WallpaperId,
     pub metadata: ResourceMetadata,
+    pub assets: AssetsTable,
     pub r#type: WallpaperKind,
 
     pub url: Option<Url>,
@@ -42,7 +43,7 @@ pub enum WallpaperKind {
     Image,
     #[serde(alias = "video")]
     Video,
-    #[serde(alias = "layered")]
+    #[serde(alias = "layered", alias = "html")]
     Layered,
     /// Similar to `Layered` but will use the default wallpaper if not media player thumbnail is available.
     #[serde(alias = "media-player")]
@@ -61,6 +62,14 @@ impl SluResource for Wallpaper {
 
     fn metadata_mut(&mut self) -> &mut ResourceMetadata {
         &mut self.metadata
+    }
+
+    fn assets(&self) -> &AssetsTable {
+        &self.assets
+    }
+
+    fn assets_mut(&mut self) -> &mut AssetsTable {
+        &mut self.assets
     }
 
     fn sanitize(&mut self) {

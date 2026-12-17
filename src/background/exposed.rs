@@ -59,18 +59,6 @@ impl crate::tauri_handlers::Handlers {
         get_app_handle().restart();
     }
 
-    pub fn is_dev_mode() -> bool {
-        tauri::is_dev()
-    }
-
-    pub fn has_fixed_runtime() -> bool {
-        crate::platform::info::has_fixed_runtime()
-    }
-
-    pub fn is_appx_package() -> bool {
-        crate::platform::info::is_running_as_appx()
-    }
-
     pub fn get_user_envs() -> HashMap<String, String> {
         std::env::vars().collect::<HashMap<String, String>>()
     }

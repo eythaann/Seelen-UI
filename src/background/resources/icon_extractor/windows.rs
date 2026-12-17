@@ -5,7 +5,7 @@ use std::{
 };
 
 use image::RgbaImage;
-use seelen_core::state::Icon;
+use seelen_core::resource::Icon;
 use windows::Win32::{
     Storage::FileSystem::FILE_FLAGS_AND_ATTRIBUTES,
     UI::{

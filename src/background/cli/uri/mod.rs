@@ -8,9 +8,9 @@ use std::{
 };
 
 use itertools::Itertools;
-use seelen_core::{
-    resource::{Resource, ResourceId, ResourceKind, SluResource, SluResourceFile},
-    state::{CssStyles, Dialog, DialogContent, IconPack, Wallpaper},
+use seelen_core::resource::{
+    CssStyles, Dialog, DialogContent, IconPack, Resource, ResourceId, ResourceKind, SluResource,
+    SluResourceFile, Wallpaper,
 };
 use tauri::Listener;
 use uuid::Uuid;

@@ -4,8 +4,9 @@ use std::time::Duration;
 
 use parking_lot::RwLock;
 use rand::RngExt;
+use seelen_core::resource::WallpaperCollection;
 use seelen_core::resource::WallpaperId;
-use seelen_core::state::{WallpaperCollection, WorkspaceId};
+use seelen_core::state::WorkspaceId;
 use seelen_core::system_state::MonitorId;
 use tokio::sync::{Notify, mpsc};
 use tokio::time::Instant;

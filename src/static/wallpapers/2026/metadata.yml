@@ -1,0 +1,6 @@
+id: "@default/wallpaper-2026"
+type: layered
+metadata:
+  displayName: Seelen UI 2026
+html: !include bg.html
+css: !include styles.css

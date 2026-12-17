@@ -363,6 +363,7 @@ export class Widget extends WidgetBasics {
     }
 
     globalThis.document.documentElement.dataset.widgetReady = "";
+    await this.waitTriggerListener();
     // this will mark the widget as ready, and send pending trigger event if exists
     await invoke(SeelenCommand.SetCurrentWidgetStatus, { status: WidgetStatus.Ready });
 

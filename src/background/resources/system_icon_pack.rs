@@ -4,12 +4,9 @@ use std::{
 };
 
 use seelen_core::chrono::{DateTime, Utc};
-use seelen_core::{
-    resource::{ResourceText, SluResource},
-    state::{
-        CustomIconPackEntry, Icon, IconPack, IconPackEntry, SharedIconPackEntry,
-        UniqueIconPackEntry,
-    },
+use seelen_core::resource::{
+    CustomIconPackEntry, Icon, IconPack, IconPackEntry, ResourceText, SharedIconPackEntry,
+    SluResource, UniqueIconPackEntry,
 };
 
 use crate::{

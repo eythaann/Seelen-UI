@@ -17,8 +17,7 @@ use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use serde_alias::serde_alias;
 
-use crate::resource::WidgetId;
-use crate::state::WallpaperCollection;
+use crate::resource::{WallpaperCollection, WidgetId};
 use crate::system_state::MonitorId;
 use crate::{
     error::Result,

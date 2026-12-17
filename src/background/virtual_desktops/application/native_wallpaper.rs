@@ -6,7 +6,7 @@ use std::path::PathBuf;
 use std::sync::LazyLock;
 
 use seelen_core::resource::{SluResource, WidgetId};
-use seelen_core::state::{Wallpaper, WallpaperKind};
+use seelen_core::resource::{Wallpaper, WallpaperKind};
 use slu_ipc::messages::SvcAction;
 
 use crate::cli::ServicePipe;

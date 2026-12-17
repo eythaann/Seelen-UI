@@ -1,6 +1,14 @@
 # Changelog
 
-## [2.8.13-dev]
+## [2.9.0-dev]
+
+### features
+
+- wallpaper: new default wallpaper (Seelen UI 2027), a fluid gradient that derives entirely from the user's Windows
+  accent color and goes a step darker in dark mode.
+- wallpaper: the previous default wallpapers (Seelen UI 2025 and 2026) are now bundled as selectable resources.
+
+## [2.8.13]
 
 ### features
 

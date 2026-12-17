@@ -3,7 +3,7 @@ use std::sync::{
     atomic::{AtomicBool, Ordering},
 };
 
-use seelen_core::state::{CssStyles, Dialog, DialogContent};
+use seelen_core::resource::{CssStyles, Dialog, DialogContent};
 use slu_ipc::messages::SvcAction;
 use tokio::sync::oneshot;
 use uuid::Uuid;

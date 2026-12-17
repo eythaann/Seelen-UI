@@ -1,9 +1,6 @@
 use std::path::{Path, PathBuf};
 
-use seelen_core::{
-    resource::SluResource,
-    state::{Icon, IconPack, IconPackEntry},
-};
+use seelen_core::resource::{Icon, IconPack, IconPackEntry, SluResource};
 
 use crate::{error::Result, session::SessionManager, utils::date_based_hex_id};
 

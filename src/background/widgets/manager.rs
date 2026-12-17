@@ -4,8 +4,7 @@ use std::sync::{
 };
 
 use seelen_core::{
-    resource::WidgetId,
-    state::{WidgetLoader, WidgetStatus},
+    resource::{WidgetId, WidgetLoader, WidgetStatus},
     system_state::PowerMode,
 };
 
@@ -18,7 +17,10 @@ use crate::{
         power::{PowerEvent, PowerManager},
     },
     utils::lock_free::SyncHashMap,
-    widgets::{WidgetWebviewLabel, loader::WidgetDeployment},
+    widgets::{
+        WidgetWebviewLabel,
+        loader::{WebviewCreation, WidgetDeployment},
+    },
 };
 
 pub static WIDGET_MANAGER: LazyLock<WidgetManager> = LazyLock::new(WidgetManager::create);
@@ -110,11 +112,12 @@ impl WidgetManager {
 
         // lazy creation of webviews to reduce startup time
         std::thread::spawn(|| {
-            fn reconcile(deployment: &WidgetDeployment) {
+            fn reconcile(deployment: &WidgetDeployment) -> Vec<WebviewCreation> {
                 deployment.reconcile();
-                if !deployment.definition.lazy && !GAME_MODE_ACTIVE.load(Ordering::Acquire) {
-                    deployment.start_all_webviews();
+                if deployment.definition.lazy || GAME_MODE_ACTIVE.load(Ordering::Acquire) {
+                    return Vec::new();
                 }
+                deployment.start_all_webviews()
             }
 
             // More visual widgets load first
@@ -123,15 +126,23 @@ impl WidgetManager {
                 WidgetId::known_toolbar(),
                 WidgetId::known_weg(),
             ] {
-                WIDGET_MANAGER.deployments.get(&priority, |deployment| {
-                    reconcile(deployment);
-                });
+                let creations = WIDGET_MANAGER
+                    .deployments
+                    .get(&priority, |deployment| reconcile(deployment))
+                    .unwrap_or_default();
+                for creation in creations {
+                    creation.execute();
+                }
             }
 
             // All other widgets
+            let mut creations = Vec::new();
             WIDGET_MANAGER.deployments.for_each(|(_, deployment)| {
-                reconcile(deployment);
+                creations.extend(reconcile(deployment));
             });
+            for creation in creations {
+                creation.execute();
+            }
         });
 
         Ok(())

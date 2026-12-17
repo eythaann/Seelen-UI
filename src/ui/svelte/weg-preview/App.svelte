@@ -181,7 +181,8 @@
     if (peek.active && !previewState.currentInteractables.some((win) => win.id === peek.active)) {
       peek.end();
     }
-    if (previewState.currentInteractables.length === 0) {
+    // Nothing to hide before the first trigger: an early hide could land after its show.
+    if (previewState.triggerCount && previewState.currentInteractables.length === 0) {
       widget.hide();
       return;
     }

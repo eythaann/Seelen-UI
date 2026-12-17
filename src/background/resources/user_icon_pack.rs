@@ -1,10 +1,7 @@
 use std::path::{Path, PathBuf};
 
 use base64::{Engine, engine::general_purpose::STANDARD};
-use seelen_core::{
-    resource::{IconPackId, ResourceKind, SluResource},
-    state::{Icon, IconPack, IconPackEntry},
-};
+use seelen_core::resource::{Icon, IconPack, IconPackEntry, IconPackId, ResourceKind, SluResource};
 
 use crate::{
     error::Result,

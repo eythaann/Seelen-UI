@@ -14,13 +14,12 @@ use notify_debouncer_full::{
     notify::{RecommendedWatcher, RecursiveMode},
 };
 use seelen_core::{
-    resource::{PluginId, ResourceKind, WidgetId},
-    state::{
-        AppsConfigurationList, Settings, WorkspaceId,
-        by_widget::GenericWidgetSettings,
+    resource::{
+        PluginId, ResourceKind, WidgetId,
         twm::TwmPlugin,
         value::{KnownPlugin, PluginValue},
     },
+    state::{AppsConfigurationList, Settings, WorkspaceId, by_widget::GenericWidgetSettings},
     system_state::MonitorId,
 };
 use std::{

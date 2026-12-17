@@ -4,7 +4,9 @@ use chrono::{DateTime, Utc};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
-use crate::resource::{IconPackId, ResourceKind, ResourceMetadata, SluResource};
+use crate::resource::{
+    IconPackId, ResourceKind, ResourceMetadata, SluResource, assets::AssetsTable,
+};
 
 #[derive(Debug, Default, Clone, Serialize, Deserialize, JsonSchema)]
 #[cfg_attr(feature = "salvo", derive(salvo::oapi::ToSchema))]
@@ -18,6 +20,7 @@ pub struct IconPack {
     pub id: IconPackId,
     #[serde(alias = "info")]
     pub metadata: ResourceMetadata,
+    pub assets: AssetsTable,
     /// Special icon used when some other icon is not found
     pub missing: Option<Icon>,
     /// Icons defined in this icon pack
@@ -37,6 +40,14 @@ impl SluResource for IconPack {
 
     fn metadata_mut(&mut self) -> &mut ResourceMetadata {
         &mut self.metadata
+    }
+
+    fn assets(&self) -> &AssetsTable {
+        &self.assets
+    }
+
+    fn assets_mut(&mut self) -> &mut AssetsTable {
+        &mut self.assets
     }
 
     fn sanitize(&mut self) {

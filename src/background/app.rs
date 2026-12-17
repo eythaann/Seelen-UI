@@ -2,6 +2,7 @@ use slu_ipc::messages::SvcAction;
 use tauri::{AppHandle, Emitter, Wry};
 
 use seelen_core::state::shortcuts::resolve_shortcuts;
+use seelen_core::system_state::InstallInfo;
 
 use crate::{
     APP_HANDLE,
@@ -147,5 +148,11 @@ impl SeelenUI {
 
     pub fn set_auto_start(enabled: bool) -> Result<()> {
         ServicePipe::request(SvcAction::SetStartup(enabled))
+    }
+}
+
+impl crate::tauri_handlers::Handlers {
+    pub fn get_installation_information() -> InstallInfo {
+        platform::info::get_install_info()
     }
 }

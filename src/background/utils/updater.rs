@@ -5,14 +5,18 @@ use tauri_plugin_updater::{Update, UpdaterExt};
 use crate::{
     app::get_app_handle,
     error::Result,
-    platform::info::{has_fixed_runtime, is_running_as_appx},
+    platform::info::{has_fixed_runtime, was_installed_using_nsis},
     state::FULL_STATE,
 };
 
 pub static SIGN_PUB_KEY: &str = "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDQ4QjU1RUI0NEM0NzBERUIKUldUckRVZE10RjYxU0lpaERvdklYL05DVlg0Sk9EVngvaEgzZjMvU1NNemJTZXZ1K0dNVXU3ZkQK";
 
 pub async fn check_for_updates() -> Result<Option<Update>> {
-    if tauri::is_dev() || has_fixed_runtime() || is_running_as_appx() {
+    // Only the NSIS installer build self-updates through the Tauri updater: every other
+    // distribution (MSIX via the Store, Steam, portable) updates by other means, and a fixed
+    // WebView2 runtime can't be carried by the updater. `is_dev` is kept explicit for clarity
+    // (a dev run is never an NSIS install anyway).
+    if !was_installed_using_nsis() || has_fixed_runtime() {
         return Ok(None);
     }
 

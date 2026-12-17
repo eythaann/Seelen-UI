@@ -35,7 +35,7 @@ async fn ping() -> Json<PingResponse> {
 ///
 /// Returns a list of all available themes.
 #[endpoint(tag("Resources"))]
-async fn themes() -> Json<Vec<std::sync::Arc<seelen_core::state::Theme>>> {
+async fn themes() -> Json<Vec<std::sync::Arc<seelen_core::resource::Theme>>> {
     Json(RESOURCES.themes())
 }
 
@@ -43,7 +43,7 @@ async fn themes() -> Json<Vec<std::sync::Arc<seelen_core::state::Theme>>> {
 ///
 /// Returns a list of all available icon packs.
 #[endpoint(tag("Resources"))]
-async fn icon_packs() -> Json<Vec<std::sync::Arc<seelen_core::state::IconPack>>> {
+async fn icon_packs() -> Json<Vec<std::sync::Arc<seelen_core::resource::IconPack>>> {
     Json(RESOURCES.icon_packs())
 }
 
@@ -56,7 +56,7 @@ async fn icon_packs() -> Json<Vec<std::sync::Arc<seelen_core::state::IconPack>>>
 async fn theme_tokens(
     // Whether to resolve dark-mode tokens. Themes without `tokensDark` fall back to `tokens`.
     dark: salvo::oapi::extract::QueryParam<bool, false>,
-) -> Json<seelen_core::state::ThemeTokens> {
+) -> Json<seelen_core::resource::ThemeTokens> {
     let dark = dark.into_inner().unwrap_or(false);
     let state = crate::state::FULL_STATE.load();
 
@@ -79,9 +79,10 @@ async fn theme_tokens(
             }
         })
         .cloned()
-        .fold(seelen_core::state::ThemeTokens::default(), |acc, tokens| {
-            acc.merge(tokens)
-        });
+        .fold(
+            seelen_core::resource::ThemeTokens::default(),
+            |acc, tokens| acc.merge(tokens),
+        );
 
     Json(tokens)
 }

@@ -1,7 +1,7 @@
 use slu_ipc::commands::AllowedReservations;
 pub use slu_ipc::commands::{Axis, Direction, Sizing, StepWay, WindowManagerCli, WmCommand};
 
-use seelen_core::state::twm::TwmReservation;
+use seelen_core::resource::twm::TwmReservation;
 
 use crate::error::Result;
 use crate::platform::monitor::Monitor;

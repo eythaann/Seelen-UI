@@ -1,5 +1,5 @@
 import type { Icon, IconPack, IconPackId, ResourceMetadata } from "@seelen-ui/types";
-import { IconPackManager } from "./icon_pack.ts";
+import { IconPackManager } from "./mod.ts";
 import { test } from "node:test";
 import { deepStrictEqual as assertEquals } from "node:assert/strict";
 
@@ -40,6 +40,7 @@ const createMockIconPacks = (): {
   packA: {
     id: "a" as IconPackId,
     metadata: { path: A_PATH } as ResourceMetadata,
+    assets: {},
     missing: onlyBase("MissingIconA.png"),
     entries: [
       // Unique entries (apps)
@@ -93,6 +94,7 @@ const createMockIconPacks = (): {
   packB: {
     id: "b" as IconPackId,
     metadata: { path: B_PATH } as ResourceMetadata,
+    assets: {},
     missing: onlyBase("MissingIconB.png"),
     entries: [
       // Unique entries (apps)
@@ -129,6 +131,7 @@ const createMockIconPacks = (): {
   packC: {
     id: "c" as IconPackId,
     metadata: { path: C_PATH } as ResourceMetadata,
+    assets: {},
     missing: null,
     entries: [
       // Unique entries (apps)

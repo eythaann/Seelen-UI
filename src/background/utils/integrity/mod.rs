@@ -10,16 +10,11 @@ pub use checksums::*;
 pub use webview::*;
 
 use itertools::Itertools;
-use tauri::webview_version;
 use tauri_plugin_dialog::DialogExt;
 
 use crate::{
     error::Result,
-    is_local_dev,
-    platform::{
-        info::{has_fixed_runtime, is_running_as_appx},
-        shell,
-    },
+    platform::{info::get_install_info, shell},
 };
 
 #[derive(Debug)]
@@ -32,14 +27,12 @@ pub enum IntegrityError {
 #[rustfmt::skip]
 pub fn print_initial_information() {
     let version = env!("CARGO_PKG_VERSION");
-    let debug = if tauri::is_dev() { " (debug)" } else { "" };
-    let local = if is_local_dev() { " (local)" } else { "" };
 
     let os = os_info::get();
     let sys_locale = seelen_core::state::Settings::get_system_locale();
 
     log::info!(
-        "───────────────────── Starting Seelen UI v{version}{local}{debug} ─────────────────────"
+        "───────────────────── Starting Seelen UI v{version} ─────────────────────"
     );
 
     log::info!("Arguments        : {:?}", std::env::args().collect_vec());
@@ -60,11 +53,7 @@ pub fn print_initial_information() {
     log::info!("  CPU Threads    : {}", sys_info.cpus().len());
     log::info!("  Memory         : {}GB", sys_info.total_memory() / 1024 / 1024 / 1024); */
 
-    log::info!("WebView2 Runtime : {:?}", webview_version());
-    log::info!("  Fixed          : {:?}", has_fixed_runtime());
-
-    log::info!("Build Profile    : {}", if cfg!(debug_assertions) { "debug" } else { "release" });
-    log::info!("  Bundled with   : {}", if is_running_as_appx() { "APPX/MSIX" } else { "NSIS" });
+    log::info!("Installation     : {:#?}", get_install_info());
 }
 
 pub fn restart_as_appx() -> Result<!> {

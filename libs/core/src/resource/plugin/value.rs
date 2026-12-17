@@ -1,8 +1,8 @@
 use schemars::JsonSchema;
 
 use crate::{
-    resource::WidgetId,
-    state::{ToolbarItem, twm::TwmPlugin, weg::WegPluginItem},
+    resource::{WidgetId, twm::TwmPlugin, weg::WegPluginItem},
+    state::ToolbarItem,
     utils::TsUnknown,
 };
 

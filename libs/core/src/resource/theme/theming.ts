@@ -1,6 +1,6 @@
 import { UIColors } from "../../system_state/ui_colors.ts";
 import { RuntimeStyleSheet } from "../../utils/DOM.ts";
-import { Settings } from "../settings/mod.ts";
+import { Settings } from "../../state/settings/mod.ts";
 import { ThemeList } from "./mod.ts";
 import { registerPerformanceStyles } from "../widget/performance.ts";
 

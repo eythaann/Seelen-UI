@@ -8,8 +8,9 @@ use std::{path::PathBuf, sync::Once};
 
 use seelen_core::{
     handlers::SeelenEvent,
+    resource::{IconPackEntry, Wallpaper},
     state::{
-        AppConfig, IconPackEntry, PerformanceMode, Settings, ToolbarState, Wallpaper, WegItems,
+        AppConfig, PerformanceMode, Settings, ToolbarState, WegItems,
         by_monitor::MonitorConfiguration, by_wallpaper::WallpaperInstanceSettings,
     },
 };

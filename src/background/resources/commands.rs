@@ -1,8 +1,6 @@
 use seelen_core::{
-    resource::{ResourceId, ResourceKind, SluResource},
-    state::{
-        IconPack, Plugin, Theme, Wallpaper, Widget, settings::shortcuts::SystemShortcutDeclaration,
-    },
+    resource::{IconPack, Plugin, ResourceId, ResourceKind, SluResource, Theme, Wallpaper, Widget},
+    state::settings::shortcuts::SystemShortcutDeclaration,
 };
 
 use crate::{

@@ -1,0 +1,19 @@
+svg {
+  height: 100%;
+  width: auto;
+  aspect-ratio: 16 / 9;
+}
+
+.overlay {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    to right,
+    var(--system-accent-darker-color),
+    var(--system-accent-color),
+    var(--system-accent-lighter-color)
+  );
+  mix-blend-mode: multiply;
+  pointer-events: none;
+}

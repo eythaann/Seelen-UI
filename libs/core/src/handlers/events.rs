@@ -1,6 +1,6 @@
 use std::collections::HashMap;
 
-use crate::resource::{PluginId, WidgetId};
+use crate::resource::*;
 use crate::state::*;
 use crate::system_state::*;
 
