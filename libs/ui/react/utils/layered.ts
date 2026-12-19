@@ -43,9 +43,9 @@ export async function declareDocumentAsLayeredHitbox(
     const { x: windowX, y: windowY, width: windowWidth, height: windowHeight } = getPhysicalRect();
 
     const isHoverWindow = mouseX >= windowX &&
-      mouseX <= windowX + windowWidth &&
+      mouseX < windowX + windowWidth &&
       mouseY >= windowY &&
-      mouseY <= windowY + windowHeight;
+      mouseY < windowY + windowHeight;
 
     if (!isHoverWindow) {
       return;
@@ -54,7 +54,11 @@ export async function declareDocumentAsLayeredHitbox(
     const adjustedX = (mouseX - windowX) / globalThis.devicePixelRatio;
     const adjustedY = (mouseY - windowY) / globalThis.devicePixelRatio;
 
-    const elementAtPoint = document.elementFromPoint(adjustedX, adjustedY);
+    // Chromium may round the final physical pixel outside the viewport at high DPI.
+    const elementAtPoint = document.elementFromPoint(
+      Math.min(adjustedX, globalThis.innerWidth - 1),
+      Math.min(adjustedY, globalThis.innerHeight - 1),
+    );
     if (!elementAtPoint) {
       return;
     }

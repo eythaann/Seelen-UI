@@ -15,6 +15,8 @@
   import { windowsState } from "../state/windows.svelte.ts";
   import { matchIds } from "../utils.ts";
   import ItemsGroup from "./ItemsGroup.svelte";
+  import { desktopCorners } from "libs/ui/svelte/utils/desktopCorner.ts";
+  import { currentMonitorId, settings } from "../state/getters.svelte.ts";
   import CornerAction from "./CornerAction.svelte";
   import Item from "./Item.svelte";
 
@@ -22,7 +24,7 @@
   const manager = createDragDropManager();
   onDestroy(() => manager.destroy());
 
-  // ── Derived splits ───────────────────────────────────────────────────────
+  // ���� Derived splits ��������������������������������������������������������������������������������������������������������������
 
   const groups = $derived(listToGroups(toolbarState.items, true));
 
@@ -37,7 +39,7 @@
     return map;
   });
 
-  // ── Context menu ─────────────────────────────────────────────────────────
+  // ���� Context menu ������������������������������������������������������������������������������������������������������������������
 
   const identifier = crypto.randomUUID();
   const modulesIdentifier = crypto.randomUUID();
@@ -166,7 +168,7 @@
     });
   }
 
-  // ── DnD ──────────────────────────────────────────────────────────────────
+  // ���� DnD ������������������������������������������������������������������������������������������������������������������������������������
 
   function handleDragOver(event: any) {
     const temp = toolbarState.items.map((item) => (typeof item === "string" ? item : item.id));
@@ -182,7 +184,7 @@
     setToolbarIsDraggingItem(false);
   }
 
-  // ── Resolve overlay item ──────────────────────────────────────────────────
+  // ���� Resolve overlay item ����������������������������������������������������������������������������������������������������
 
   function resolveOverlayModule(sourceId: string) {
     const entry = toolbarState.items.find((i) => matchIds(i, sourceId));
@@ -212,7 +214,9 @@
   data-there-is-maximized-on-background={windowsState.thereIsMaximizedOnBg}
   oncontextmenu={handleContextMenu}
 >
-  <CornerAction />
+  {#if settings.value.byWidget["@seelen/fancy-toolbar"].showDesktopPosition !== "Disabled"}
+    <CornerAction />
+  {/if}
   <BackgroundByLayers />
 
   <DragDropProvider
@@ -235,5 +239,7 @@
     </DragOverlay>
   </DragDropProvider>
 
-  <CornerAction />
+  {#if desktopCorners(settings.value, currentMonitorId).top}
+    <CornerAction />
+  {/if}
 </div>

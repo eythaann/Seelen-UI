@@ -72,7 +72,7 @@ devtools:
   app_folders: App Folders
   color_palette: Color Palette
   color_palette_note: >-
-    These colors automatically adapt to light/dark mode — each shade is
+    These colors automatically adapt to light/dark mode ? each shade is
     contrast-relative to the current background, not a fixed value. Use them
     instead of hardcoded colors to get automatic theme support.
   custom_config_file: Load Custom Config File
@@ -91,8 +91,8 @@ devtools:
     trigger: Trigger
   simulate_perm:
     label: Simulate Widget Permission Request
-    result_allowed: ✓ Permission granted
-    result_denied: ✗ Permission denied
+    result_allowed: ? Permission granted
+    result_denied: ? Permission denied
     trigger: Simulate
     widget_id_placeholder: '@author/widget-name'
   tools: Tools
@@ -307,6 +307,11 @@ toolbar:
   delay_to_show: Delay to show
   dock_side: Position
   enable: Enable Fancy Toolbar
+  show_desktop_position: Show desktop button position
+  top_right: Top right
+  bottom_right: Bottom right
+  both_corners: Both
+  corners_disabled: Disabled
   hide_mode:
     always: Always
     never: Never
@@ -441,7 +446,7 @@ welcome:
     to customize every detail to match your workflow and style.
   ok: Let's start!
   review: >-
-    If you enjoy using Seelen UI, consider leaving a review on the store — your
+    If you enjoy using Seelen UI, consider leaving a review on the store ? your
     feedback helps the project grow and improve.
   title: Welcome to Seelen UI!
 widget:
