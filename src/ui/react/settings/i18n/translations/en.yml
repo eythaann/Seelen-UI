@@ -307,6 +307,11 @@ toolbar:
   delay_to_show: Delay to show
   dock_side: Position
   enable: Enable Fancy Toolbar
+  show_desktop_position: Show desktop button position
+  top_right: Top right
+  bottom_right: Bottom right
+  both_corners: Both
+  corners_disabled: Disabled
   hide_mode:
     always: Always
     never: Never

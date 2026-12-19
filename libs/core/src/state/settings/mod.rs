@@ -59,6 +59,7 @@ pub struct FancyToolbarSettings {
     /// On overlap hide mode: show the toolbar while a shell surface (start menu, desktop or any
     /// other non-interactable window) has the focus, even if it is overlapped.
     pub show_on_shell_focus: bool,
+    pub show_desktop_position: ShowDesktopPosition,
 }
 
 impl Default for FancyToolbarSettings {
@@ -74,6 +75,7 @@ impl Default for FancyToolbarSettings {
             delay_to_show: 100,
             delay_to_hide: 800,
             show_on_shell_focus: true,
+            show_desktop_position: ShowDesktopPosition::TopRight,
         }
     }
 }
@@ -83,6 +85,16 @@ impl FancyToolbarSettings {
     pub fn total_size(&self) -> u32 {
         self.item_size + (self.padding * 2) + (self.margin * 2)
     }
+}
+
+#[derive(Debug, Copy, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[cfg_attr(all(feature = "gen-binds", not(feature = "salvo")), derive(ts_rs::TS))]
+#[cfg_attr(all(feature = "gen-binds", not(feature = "salvo")), ts(repr(enum = name)))]
+pub enum ShowDesktopPosition {
+    TopRight,
+    BottomRight,
+    Both,
+    Disabled,
 }
 
 #[derive(Debug, Copy, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]

@@ -1,4 +1,4 @@
-import { FancyToolbarSide, HideMode } from "@seelen-ui/lib/types";
+import { FancyToolbarSide, HideMode, ShowDesktopPosition } from "@seelen-ui/lib/types";
 import { Icon } from "libs/ui/react/components/Icon/index.tsx";
 import { $is_touch_primary } from "libs/ui/react/utils/signals";
 import { Button, InputNumber, Select, Switch, Tooltip } from "antd";
@@ -7,6 +7,7 @@ import { useTranslation } from "react-i18next";
 import { OptionsFromEnum } from "../../../shared/utils/app.ts";
 import {
   getToolbarConfig,
+  patchToolbarConfig,
   setToolbarDelayToHide,
   setToolbarDelayToShow,
   setToolbarHideMode,
@@ -82,6 +83,21 @@ export function FancyToolbarSettings() {
                   </Button>
                 ))}
               </Compact>
+            }
+          />
+          <SettingsOption
+            label={t("toolbar.show_desktop_position")}
+            action={
+              <Select
+                value={settings.showDesktopPosition}
+                options={[
+                  { value: ShowDesktopPosition.TopRight, label: t("toolbar.top_right") },
+                  { value: ShowDesktopPosition.BottomRight, label: t("toolbar.bottom_right") },
+                  { value: ShowDesktopPosition.Both, label: t("toolbar.both_corners") },
+                  { value: ShowDesktopPosition.Disabled, label: t("toolbar.corners_disabled") },
+                ]}
+                onChange={(value) => patchToolbarConfig({ showDesktopPosition: value })}
+              />
             }
           />
         </SettingsSubGroup>
