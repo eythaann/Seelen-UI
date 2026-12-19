@@ -427,7 +427,7 @@ pub struct SeelenWallSettings {
     pub multimonitor_behaviour: MultimonitorBehaviour,
     /// whether to extract and apply accent color from wallpaper
     pub use_accent_color: bool,
-    /// fraction of monitor area that must be covered by windows before pausing wallpaper (0.5?1.0)
+    /// fraction of monitor area that must be covered by windows before pausing wallpaper (0.5–1.0)
     pub coverage_pause_threshold: f64,
     /// whether to show a message over the wallpaper when it is paused by performance mode
     pub show_paused_message: bool,

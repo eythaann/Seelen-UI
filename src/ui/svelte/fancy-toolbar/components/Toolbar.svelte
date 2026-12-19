@@ -24,7 +24,7 @@
   const manager = createDragDropManager();
   onDestroy(() => manager.destroy());
 
-  // ���� Derived splits ��������������������������������������������������������������������������������������������������������������
+  // ── Derived splits ───────────────────────────────────────────────────────
 
   const groups = $derived(listToGroups(toolbarState.items, true));
 
@@ -39,7 +39,7 @@
     return map;
   });
 
-  // ���� Context menu ������������������������������������������������������������������������������������������������������������������
+  // ── Context menu ─────────────────────────────────────────────────────────
 
   const identifier = crypto.randomUUID();
   const modulesIdentifier = crypto.randomUUID();
@@ -168,7 +168,7 @@
     });
   }
 
-  // ���� DnD ������������������������������������������������������������������������������������������������������������������������������������
+  // ── DnD ──────────────────────────────────────────────────────────────────
 
   function handleDragOver(event: any) {
     const temp = toolbarState.items.map((item) => (typeof item === "string" ? item : item.id));
@@ -184,7 +184,7 @@
     setToolbarIsDraggingItem(false);
   }
 
-  // ���� Resolve overlay item ����������������������������������������������������������������������������������������������������
+  // ── Resolve overlay item ──────────────────────────────────────────────────
 
   function resolveOverlayModule(sourceId: string) {
     const entry = toolbarState.items.find((i) => matchIds(i, sourceId));
