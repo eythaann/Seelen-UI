@@ -14,3 +14,14 @@ export function desktopCorners(settings: Pick<Settings, "byWidget" | "monitorsV3
   const top = position !== "Disabled" && (position !== "BottomRight" || !bottom);
   return { top, bottom };
 }
+
+/** Chromium can round an outer physical pixel out of a fractional-DPI viewport. */
+export function desktopCornerEdgePoint(x: number, y: number, width: number, height: number): [number, number] | null {
+  if (
+    width < 1 || height < 1 || x < 0 || y < 0 || x >= width + 1 || y >= height + 1 ||
+    (x < width - 1 && y < height - 1)
+  ) {
+    return null;
+  }
+  return [Math.min(x, width - 1), Math.min(y, height - 1)];
+}

@@ -27,6 +27,7 @@ export interface LayeredHitboxRect {
 export interface LayeredHitboxOptions {
   getPhysicalRect: () => LayeredHitboxRect;
   shouldAllowMouseEvent?: (element: Element) => boolean;
+  resolveEdgeHit?: (x: number, y: number) => Element | null;
 }
 
 export async function declareDocumentAsLayeredHitbox(
@@ -43,9 +44,9 @@ export async function declareDocumentAsLayeredHitbox(
     const { x: windowX, y: windowY, width: windowWidth, height: windowHeight } = getPhysicalRect();
 
     const isHoverWindow = mouseX >= windowX &&
-      mouseX < windowX + windowWidth &&
+      mouseX <= windowX + windowWidth &&
       mouseY >= windowY &&
-      mouseY < windowY + windowHeight;
+      mouseY <= windowY + windowHeight;
 
     if (!isHoverWindow) {
       return;
@@ -54,11 +55,11 @@ export async function declareDocumentAsLayeredHitbox(
     const adjustedX = (mouseX - windowX) / globalThis.devicePixelRatio;
     const adjustedY = (mouseY - windowY) / globalThis.devicePixelRatio;
 
-    // Chromium may round the final physical pixel outside the viewport at high DPI.
-    const elementAtPoint = document.elementFromPoint(
-      Math.min(adjustedX, globalThis.innerWidth - 1),
-      Math.min(adjustedY, globalThis.innerHeight - 1),
-    );
+    // Only opt-in widgets can recover a hit at the last in-bounds physical pixel.
+    const elementAtPoint = document.elementFromPoint(adjustedX, adjustedY) ??
+      (mouseX < windowX + windowWidth && mouseY < windowY + windowHeight
+        ? options.resolveEdgeHit?.(adjustedX, adjustedY)
+        : null);
     if (!elementAtPoint) {
       return;
     }

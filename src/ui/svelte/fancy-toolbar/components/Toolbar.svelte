@@ -214,7 +214,7 @@
   data-there-is-maximized-on-background={windowsState.thereIsMaximizedOnBg}
   oncontextmenu={handleContextMenu}
 >
-  {#if settings.value.byWidget["@seelen/fancy-toolbar"].showDesktopPosition !== "Disabled"}
+  {#if desktopCorners(settings.value, currentMonitorId).top}
     <CornerAction />
   {/if}
   <BackgroundByLayers />

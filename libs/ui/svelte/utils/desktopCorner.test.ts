@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { Settings } from "@seelen-ui/lib/types";
-import { desktopCorners } from "./desktopCorner.ts";
+import { desktopCornerEdgePoint, desktopCorners } from "./desktopCorner.ts";
 
 function config(mode?: string, position = "Bottom", enabled = true) {
   return {
@@ -39,4 +39,18 @@ test("preserve an available action when the dock cannot reach this monitor's cor
     assert.equal(desktopCorners(config(mode), "disabled").bottom, false);
   }
   assert.deepEqual(desktopCorners(config("Disabled"), "secondary"), { top: false, bottom: false });
+});
+
+test("fractional-DPI corner recovery is limited to an outer pixel", () => {
+  for (const scale of [1, 1.25, 1.5]) {
+    const width = 100;
+    const height = 40;
+    const x = (width * scale - 1) / scale;
+    const y = (height * scale - 1) / scale;
+    assert.deepEqual(desktopCornerEdgePoint(x, y, width, height), [99, 39]);
+  }
+  assert.deepEqual(desktopCornerEdgePoint(99.6, 24, 100, 40), [99, 24]);
+  assert.equal(desktopCornerEdgePoint(95, 35, 100, 40), null);
+  assert.equal(desktopCornerEdgePoint(102, 39, 100, 40), null);
+  assert.equal(desktopCornerEdgePoint(99, -1, 100, 40), null);
 });
