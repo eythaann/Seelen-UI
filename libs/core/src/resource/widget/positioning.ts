@@ -9,7 +9,8 @@ interface args {
   originY?: Alignment | null;
 }
 
-const monitors = {
+/** Only exported to be set by the tests, use `initMonitorsState` instead. */
+export const monitors = {
   value: [] as PhysicalMonitor[],
 };
 
@@ -35,6 +36,13 @@ export function adjustPositionByPlacement({
   originX,
   originY,
 }: args): Frame {
+  // The monitor is decided by the anchor, as the aligned frame can start on the monitor next to it.
+  // With `End` the frame ends at the anchor, so an anchor on the far edge belongs to this monitor.
+  const anchor = {
+    x: originX === Alignment.End ? x - 1 : x,
+    y: originY === Alignment.End ? y - 1 : y,
+  };
+
   if (originX === Alignment.Center) {
     x -= width / 2;
   } else if (originX === Alignment.End) {
@@ -47,7 +55,7 @@ export function adjustPositionByPlacement({
     y -= height;
   }
 
-  const newFrame = fitIntoMonitor({ x, y, width, height });
+  const newFrame = fitIntoMonitor({ x, y, width, height }, anchor);
   return {
     x: Math.round(newFrame.x),
     y: Math.round(newFrame.y),
@@ -56,8 +64,17 @@ export function adjustPositionByPlacement({
   };
 }
 
-export function fitIntoMonitor({ x, y, width, height }: Frame): Frame {
-  const monitor = monitorFromPoint(Math.round(x), Math.round(y)) || primaryMonitor();
+/**
+ * Moves (and shrinks if needed) the frame to be fully inside of a monitor.
+ * @param anchor Point that decides the monitor, by default the top left corner of the frame.
+ */
+export function fitIntoMonitor(
+  { x, y, width, height }: Frame,
+  anchor: { x: number; y: number } = { x, y },
+): Frame {
+  const monitor = monitorFromPoint(Math.round(anchor.x), Math.round(anchor.y)) ||
+    monitorFromPoint(Math.round(x), Math.round(y)) ||
+    primaryMonitor();
   if (monitor) {
     width = Math.min(width, monitor.rect.right - monitor.rect.left);
     height = Math.min(height, monitor.rect.bottom - monitor.rect.top);

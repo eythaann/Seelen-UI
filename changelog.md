@@ -8,6 +8,10 @@
   accent color and goes a step darker in dark mode.
 - wallpaper: the previous default wallpapers (Seelen UI 2025 and 2026) are now bundled as selectable resources.
 
+### fix
+
+- popups: widgets opened near the edge of a monitor (e.g. the user menu) could appear on the monitor next to it (#2021).
+
 ## [2.8.13]
 
 ### features

@@ -109,7 +109,8 @@ export class Widget_3 extends Widget_2 {
     }
 
     if (this.autoSize.fitOnScreen) {
-      frame = fitIntoMonitor(frame);
+      // growing from the center or the end can move the frame out of the monitor where it is
+      frame = fitIntoMonitor(frame, { x, y });
     }
 
     try {
