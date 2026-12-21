@@ -2,6 +2,7 @@ import type { StartMenuItem, SystemSettingEntry } from "@seelen-ui/lib/types";
 import { Document } from "flexsearch";
 import { globalState } from "./mod.svelte";
 import { foldersAsStartMenuItems } from "./knownFolders.svelte";
+import { isUninstallerShortcut } from "./uninstallers";
 
 const APPS_AND_FILES_LIMIT = 21;
 /** Settings shown together with apps and files, kept low to not bury the apps results. */
@@ -76,7 +77,12 @@ const _itemsWhereToSearch: SearchableItem[] = $derived.by(() => {
 
     const lastSlash = Math.max(path.lastIndexOf("\\"), path.lastIndexOf("/"));
     const filename = lastSlash >= 0 ? path.slice(lastSlash + 1) : path;
-    if (!filename.includes("uninstall") && filename !== "desktop.ini") {
+    if (filename === "desktop.ini") {
+      continue;
+    }
+
+    // pinned items are always shown, the user explicitly asked for them
+    if (!isUninstallerShortcut(item.path, item.target) || globalState.isPinned(item)) {
       filtered.push({ ...item, isApp });
     }
   }

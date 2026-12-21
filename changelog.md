@@ -8,6 +8,11 @@
   accent color and goes a step darker in dark mode.
 - wallpaper: the previous default wallpapers (Seelen UI 2025 and 2026) are now bundled as selectable resources.
 
+### fix
+
+- app menu: apps with "uninstall" in their name (e.g. Bulk Crap Uninstaller) were hidden. Only uninstallers of other
+  apps are hidden now, unless they are pinned (#2105).
+
 ## [2.8.13]
 
 ### features
