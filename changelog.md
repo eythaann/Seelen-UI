@@ -8,6 +8,10 @@
   accent color and goes a step darker in dark mode.
 - wallpaper: the previous default wallpapers (Seelen UI 2025 and 2026) are now bundled as selectable resources.
 
+### fix
+
+- app menu: folders containing an app that was uninstalled could not be opened (#2082).
+
 ## [2.8.13]
 
 ### features

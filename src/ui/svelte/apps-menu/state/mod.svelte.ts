@@ -4,6 +4,7 @@ import type { StartMenuItem, StartMenuLayoutItem, SystemSettingEntry } from "@se
 import { lazyRune, persistentRune } from "libs/ui/svelte/utils";
 import { StartDisplayMode, StartView } from "../constants";
 import { foldersAsStartMenuItems } from "./knownFolders.svelte";
+import { removeStalePins } from "./stalePins";
 
 import { locale } from "../i18n/index.ts";
 
@@ -269,18 +270,8 @@ function verifyPinnedItems() {
   }
 
   const current = pinnedItems.value;
-  const validPinned: FavPinnedItem[] = [];
-
-  for (const pinned of current) {
-    if (pinned.type === "app") {
-      if (isValid(pinned.itemId)) validPinned.push(pinned);
-    } else {
-      const validItemIds = pinned.itemIds.filter(isValid);
-      if (validItemIds.length >= 2) validPinned.push({ ...pinned, itemIds: validItemIds });
-    }
-  }
-
-  if (validPinned.length !== current.length) {
+  const validPinned = removeStalePins(current, isValid);
+  if (validPinned !== current) {
     pinnedItems.value = validPinned;
   }
 }
