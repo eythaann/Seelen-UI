@@ -11,6 +11,7 @@ mod logger;
 mod migrations;
 mod platform;
 mod resources;
+mod season_events;
 mod server;
 mod session;
 mod state;

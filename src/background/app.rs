@@ -104,6 +104,9 @@ impl SeelenUI {
 
         initialize_user_resources_watcher()?;
 
+        // Apply/restore seasonal events (e.g. Christmas) and keep them in sync.
+        crate::get_tokio_handle().spawn(crate::season_events::initialize());
+
         let widgets = RESOURCES.widgets();
         let widget_refs: Vec<_> = widgets.iter().map(|w| w.as_ref()).collect();
         let (resolved, _) = resolve_shortcuts(&state.settings, &widget_refs);

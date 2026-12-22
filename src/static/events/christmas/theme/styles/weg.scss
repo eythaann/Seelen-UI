@@ -1,0 +1,47 @@
+/* --xmas-* vars are provided by sharedStyles, injected into this webview too. */
+
+.taskbar {
+  position: relative;
+  background-color: oklch(from var(--slu-std-bg-color) l c h / 0.8);
+
+  /* festive gradient outline running around the dock */
+  &::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    border-radius: inherit;
+    padding: 1px;
+    background: linear-gradient(
+      90deg,
+      var(--xmas-red-color),
+      var(--xmas-green-color),
+      var(--xmas-gold-color),
+      var(--xmas-green-color),
+      var(--xmas-red-color)
+    );
+    -webkit-mask:
+      linear-gradient(#000 0 0) content-box,
+      linear-gradient(#000 0 0);
+    -webkit-mask-composite: xor;
+    mask-composite: exclude;
+    opacity: 0.6;
+  }
+}
+
+.weg-item {
+  &:hover {
+    box-shadow: 0 0 0 1px oklch(from var(--xmas-gold-color) l c h / 0.5), var(--shadow-s);
+  }
+
+  /* running / focused indicator dots in holiday colors */
+  .weg-item-open-sign {
+    &.weg-item-open-sign-focused {
+      background-color: var(--xmas-green-color);
+    }
+
+    &.weg-item-open-sign-attention {
+      background-color: var(--xmas-red-color);
+    }
+  }
+}

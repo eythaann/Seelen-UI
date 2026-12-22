@@ -1,0 +1,12 @@
+id: "@seelen/christmas-snow"
+metadata:
+  displayName: Christmas Snow
+  description: A calm wintry night with gentle falling snow.
+  tags:
+    - holiday
+    - snow
+    - winter
+
+type: layered
+html: !include snow.html
+css: !include snow.scss

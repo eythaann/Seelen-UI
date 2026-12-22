@@ -396,6 +396,8 @@ slu_commands_declaration! {
         @fallible()
         state_request_wallpaper_addition(),
     StateGetPerformanceMode = state_get_performance_mode() -> PerformanceMode,
+    // Returns the seasonal event currently taking over the theme/wallpaper, if any.
+    StateGetRunningSeasonEvent = get_running_season_event() -> Option<Event>,
 
     // Widgets
     DebugGetWidgetsStatuses = debug_get_widgets_statuses() -> Vec<WidgetDebugInfo>,

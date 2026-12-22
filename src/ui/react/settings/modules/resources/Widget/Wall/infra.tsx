@@ -9,10 +9,13 @@ import { WallpaperCollectionSelector } from "./WallpaperCollectionSelector.tsx";
 
 import { MultimonitorBehaviour } from "@seelen-ui/lib/types";
 import { SettingsGroup, SettingsOption, SettingsSubGroup } from "../../../../components/SettingsBox/index.tsx";
+import { runningSeasonEvent } from "../../../../state/resources.ts";
+import { SeasonEventNotice } from "../../SeasonEventNotice.tsx";
 
 export function WallSettings() {
   const wall = getWallConfig();
   const { interval } = wall;
+  const locked = !!runningSeasonEvent.value;
 
   const [time, setTime] = useState({
     hours: Math.floor(interval / 3600),
@@ -38,6 +41,8 @@ export function WallSettings() {
 
   return (
     <>
+      <SeasonEventNotice />
+
       <SettingsGroup>
         <SettingsOption
           label={t("wall.wallpapers_and_collections")}
@@ -71,6 +76,7 @@ export function WallSettings() {
               value={wall.defaultCollection}
               onChange={(value) => setDefaultWallpaperCollection(value)}
               placeholder="-"
+              disabled={locked}
             />
           }
         />

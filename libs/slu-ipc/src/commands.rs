@@ -44,6 +44,7 @@ pub enum AppCommand {
     Art(ArtCli),
     TaskSwitcher(TaskSwitcherClient),
     Wallpaper(WallpaperCli),
+    Event(EventCli),
     /// Toggle the global shortcuts pause state
     ToggleShortcutsPause,
     /// Gracefully closes Seelen UI.
@@ -418,4 +419,26 @@ pub enum WallpaperCommand {
     Next,
     /// Cycle to the previous wallpaper
     Prev,
+}
+
+// ===== Seasonal events =====
+
+/// Manage Seelen UI seasonal events (e.g. Christmas).
+#[derive(Debug, Serialize, Deserialize, clap::Args)]
+pub struct EventCli {
+    #[command(subcommand)]
+    pub command: EventCommand,
+}
+
+#[derive(Debug, Serialize, Deserialize, clap::Subcommand)]
+pub enum EventCommand {
+    /// Force a seasonal event to be active, ignoring the current date (useful for dev testing).
+    ///
+    /// `name` is the event's folder name (e.g. `christmas`). Run `slu event clear` or restart
+    /// Seelen UI to return to the normal date-based behavior.
+    Set { name: String },
+    /// Clear a forced seasonal event and return to the date-based behavior.
+    Clear,
+    /// List the available seasonal events.
+    List,
 }

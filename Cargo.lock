@@ -5521,6 +5521,7 @@ dependencies = [
  "backtrace",
  "base64 0.23.1",
  "battery",
+ "chrono",
  "clap",
  "crossbeam-channel",
  "discord-rich-presence",

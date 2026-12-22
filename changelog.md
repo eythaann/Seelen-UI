@@ -4,6 +4,11 @@
 
 ### features
 
+- seasonal events: Seelen UI now ships bundled seasonal events (starting with Christmas) that, on their date,
+  automatically apply a festive theme and wallpaper as the only enabled ones, restoring your previous theme and
+  wallpapers when the event ends. Toggled by the new "Seasonal events" option in Extras (enabled by default); the theme
+  and wallpaper selectors are locked while an event is running. Developers can preview events without changing the
+  machine date via `slu event set <name>` / `slu event clear` / `slu event list`.
 - wallpaper: new default wallpaper (Seelen UI 2027), a fluid gradient that derives entirely from the user's Windows
   accent color and goes a step darker in dark mode.
 - wallpaper: the previous default wallpapers (Seelen UI 2025 and 2026) are now bundled as selectable resources.

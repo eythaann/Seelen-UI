@@ -29,6 +29,23 @@ export function setStreamingMode(streamingMode: boolean) {
 }
 
 /**
+ * Gets whether seasonal events (e.g. Christmas) are applied automatically
+ */
+export function getSeasonEvents(): boolean {
+  return settings.value.seasonEvents;
+}
+
+/**
+ * Sets whether seasonal events (e.g. Christmas) are applied automatically
+ */
+export function setSeasonEvents(seasonEvents: boolean) {
+  settings.value = {
+    ...settings.value,
+    seasonEvents,
+  };
+}
+
+/**
  * Sets the Discord RPC setting
  */
 export function setDrpc(drpc: boolean) {

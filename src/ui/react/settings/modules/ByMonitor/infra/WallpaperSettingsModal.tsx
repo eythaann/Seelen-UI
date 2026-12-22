@@ -11,7 +11,9 @@ import {
 } from "../../resources/Widget/Wall/application.ts";
 import { WallpaperCollectionSelector } from "../../resources/Widget/Wall/WallpaperCollectionSelector.tsx";
 import { WorkspaceOverrides } from "../../resources/Widget/WorkspaceOverrides.tsx";
+import { SeasonEventNotice } from "../../resources/SeasonEventNotice.tsx";
 import { settings } from "../../../state/mod.ts";
+import { runningSeasonEvent } from "../../../state/resources.ts";
 import { SettingsGroup, SettingsOption } from "../../../components/SettingsBox/index.tsx";
 
 interface Props {
@@ -24,6 +26,7 @@ export function WallpaperSettingsModal({ monitorId, title }: Props) {
   // workspaces added as override while there was no collection to start from, so they stay listed until one is picked
   const [pending, setPending] = useState<WorkspaceId[]>([]);
   const { t } = useTranslation();
+  const locked = !!runningSeasonEvent.value;
 
   const monitorConfig = settings.value.monitorsV3[monitorId];
   const monitorCollection = monitorConfig?.wallpaperCollection ?? null;
@@ -32,6 +35,9 @@ export function WallpaperSettingsModal({ monitorId, title }: Props) {
     monitorConfig?.byWorkspace?.[workspaceId]?.wallpaperCollection ?? null;
 
   const onAdd = (workspaceId: WorkspaceId) => {
+    if (locked) {
+      return;
+    }
     // starts from the inherited collection, so adding an override changes nothing until edited
     const inherited = monitorCollection ?? getWallConfig().defaultCollection;
     if (inherited) {
@@ -42,6 +48,9 @@ export function WallpaperSettingsModal({ monitorId, title }: Props) {
   };
 
   const onRemove = (workspaceId: WorkspaceId) => {
+    if (locked) {
+      return;
+    }
     setWorkspaceWallpaperCollection(monitorId, workspaceId, null);
     setPending((ids) => ids.filter((id) => id !== workspaceId));
   };
@@ -53,6 +62,7 @@ export function WallpaperSettingsModal({ monitorId, title }: Props) {
       </Button>
 
       <Modal open={open} onCancel={() => setOpen(false)} title={title} footer={null} centered>
+        <SeasonEventNotice />
         <SettingsGroup>
           <SettingsOption
             label={t("wall.monitor_collection")}
@@ -62,6 +72,7 @@ export function WallpaperSettingsModal({ monitorId, title }: Props) {
                 value={monitorCollection}
                 onChange={(value) => setMonitorWallpaperCollection(monitorId, value)}
                 placeholder={t("inherit")}
+                disabled={locked}
               />
             }
           />
@@ -74,6 +85,7 @@ export function WallpaperSettingsModal({ monitorId, title }: Props) {
                 value={getWorkspaceCollection(workspaceId)}
                 onChange={(value) => setWorkspaceWallpaperCollection(monitorId, workspaceId, value)}
                 placeholder={t("inherit")}
+                disabled={locked}
               />
             )}
             onAdd={onAdd}

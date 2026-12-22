@@ -69,6 +69,7 @@ discord-rich-presence = { workspace = true }
 walkdir = { workspace = true }
 tokio = { workspace = true, features = ["process"] }
 seelen-core = { workspace = true, features = ["salvo"] }
+chrono = { version = "0.4.43", features = ["clock"] }
 time = { workspace = true, features = ["formatting", "local-offset"] }
 scc = { workspace = true }
 open = "5.3.3"

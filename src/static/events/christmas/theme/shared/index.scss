@@ -1,0 +1,117 @@
+/*
+ * Shared festive touches applied to EVERY widget:
+ *  - holiday-colored scrollbars
+ *  - a string of twinkling christmas lights hanging from the top of every
+ *    menu / popup / floating surface, so nothing is left plain.
+ *
+ * We only target component classes and data-skin opt-ins, never bare elements.
+ */
+
+:root {
+  --xmas-red-color: var(--xmas-red, #e5243b);
+  --xmas-green-color: var(--xmas-green, #1aa053);
+  --xmas-gold-color: var(--xmas-gold, #f0c419);
+  /* 0..100 slider normalized to 0..1 */
+  --xmas-lights-opacity: calc(var(--xmas-lights, 100) / 100);
+}
+
+@keyframes xmas-twinkle {
+  0%,
+  100% {
+    opacity: var(--xmas-lights-opacity);
+  }
+  50% {
+    opacity: calc(var(--xmas-lights-opacity) * 0.35);
+  }
+}
+
+/* glowing bulbs (red / gold / green) tiled horizontally */
+@mixin xmas-lights($height: 9px) {
+  position: relative;
+
+  &::before {
+    content: "";
+    position: absolute;
+    inset: 0 0 auto 0;
+    height: $height;
+    z-index: 10;
+    pointer-events: none;
+    background-repeat: repeat-x;
+    background-position: 0 center;
+    background-size: 33px $height;
+    background-image: /* soft glow halos */
+      radial-gradient(circle at 6px 3.5px, oklch(from var(--xmas-red-color) l c h / 0.45) 3.5px, transparent 5.5px),
+      radial-gradient(circle at 17px 3.5px, oklch(from var(--xmas-gold-color) l c h / 0.45) 3.5px, transparent 5.5px),
+      radial-gradient(circle at 28px 3.5px, oklch(from var(--xmas-green-color) l c h / 0.45) 3.5px, transparent 5.5px),
+       /* bright bulbs */radial-gradient(circle at 6px 3.5px, var(--xmas-red-color) 1.9px, transparent 2.5px),
+      radial-gradient(circle at 17px 3.5px, var(--xmas-gold-color) 1.9px, transparent 2.5px),
+      radial-gradient(circle at 28px 3.5px, var(--xmas-green-color) 1.9px, transparent 2.5px);
+    opacity: var(--xmas-lights-opacity);
+    /* twinkle = 1 -> 2.4s loop; twinkle = 0 -> steady */
+    animation: xmas-twinkle calc(2.4s * var(--xmas-twinkle, 1)) ease-in-out infinite;
+  }
+}
+
+/* thin festive hairline, for surfaces too small for bulbs (tooltips) */
+@mixin xmas-hairline {
+  position: relative;
+
+  &::before {
+    content: "";
+    position: absolute;
+    inset: 0 0 auto 0;
+    height: 2px;
+    z-index: 10;
+    pointer-events: none;
+    opacity: var(--xmas-lights-opacity);
+    background: linear-gradient(
+      90deg,
+      var(--xmas-green-color),
+      var(--xmas-red-color),
+      var(--xmas-gold-color),
+      var(--xmas-red-color),
+      var(--xmas-green-color)
+    );
+  }
+}
+
+/* holiday scrollbars everywhere */
+* {
+  ::-webkit-scrollbar-thumb {
+    background-color: oklch(from var(--xmas-green-color) l c h / 0.6);
+
+    &:active {
+      background-color: var(--xmas-green-color);
+    }
+  }
+}
+
+/*
+ * Lights on every surface.
+ *
+ * Most popups (quick settings, calendar, media, network, bluetooth,
+ * notifications, system tray, user menu, context menu...) render INSIDE
+ * `.slu-std-popover`, so styling that single wrapper covers them all and
+ * avoids stacking two light strings on nested roots.
+ *
+ * The full-screen / standalone surfaces have their own root instead.
+ */
+.slu-std-popover,
+.apps-menu,
+.power-menu-monitor,
+.task-switcher,
+.workspaces-viewer,
+.keyboard-selector,
+.weg-item-preview-container {
+  @include xmas-lights;
+}
+
+/* reserve a little room under the hanging lights on standard popups */
+.slu-std-popover {
+  padding-top: 12px;
+}
+
+/* tiny surfaces get a subtle hairline instead of full bulbs */
+.tooltip {
+  @include xmas-hairline;
+}

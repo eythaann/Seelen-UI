@@ -5,7 +5,7 @@ use clap::Parser;
 use slu_ipc::{
     AppIpc,
     commands::{AppCli, AppCommand, CommandExecutionMode, SluCliCommand},
-    messages::AppMessage,
+    messages::{AppMessage, IpcResponse},
 };
 
 type Result<T> = std::result::Result<T, Box<dyn std::error::Error + Send + Sync>>;
@@ -62,6 +62,10 @@ async fn send_to_main_instance(cli: AppCli) -> Result<()> {
         println!("Sending {args:#?}");
     }
 
-    AppIpc::send(AppMessage::Cli(args)).await?;
+    match AppIpc::request(AppMessage::Cli(args)).await? {
+        IpcResponse::Success => {}
+        IpcResponse::Data(output) => println!("{output}"),
+        IpcResponse::Err(err) => return Err(err.into()),
+    }
     Ok(())
 }

@@ -10,11 +10,13 @@ import {
   $backupStatus,
   getBackupSyncEnabled,
   getDrpc,
+  getSeasonEvents,
   getStreamingMode,
   getUpdaterSettings,
   patchUpdaterSettings,
   setBackupSyncEnabled,
   setDrpc,
+  setSeasonEvents,
   setStreamingMode,
 } from "./application.ts";
 
@@ -33,6 +35,7 @@ const isNsisInstall = installInfo.bundledUsing === "Nsis";
 export function Information() {
   const drpc = getDrpc();
   const streamingMode = getStreamingMode();
+  const seasonEvents = getSeasonEvents();
   const updaterSettings = getUpdaterSettings();
   const backupSyncEnabled = getBackupSyncEnabled();
   const backupStatus = $backupStatus.value;
@@ -126,6 +129,12 @@ export function Information() {
           label={t("extras.streaming_mode")}
           description={t("extras.streaming_mode_description")}
           action={<Switch value={streamingMode} onChange={onToggleStreamingMode} />}
+        />
+
+        <SettingsOption
+          label={t("extras.season_events")}
+          description={t("extras.season_events_description")}
+          action={<Switch value={seasonEvents} onChange={setSeasonEvents} />}
         />
       </SettingsGroup>
 

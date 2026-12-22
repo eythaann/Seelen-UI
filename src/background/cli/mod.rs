@@ -65,7 +65,9 @@ pub async fn handle_console_client() -> Result<()> {
     Ok(())
 }
 
-pub async fn process_app_command(cmd: AppCommand) -> Result<()> {
+/// Returns `Some(text)` when the command produced output for the client to print
+/// (e.g. `slu event list`), `None` otherwise.
+pub async fn process_app_command(cmd: AppCommand) -> Result<Option<String>> {
     match cmd {
         AppCommand::Settings => {
             show_settings()?;
@@ -97,6 +99,9 @@ pub async fn process_app_command(cmd: AppCommand) -> Result<()> {
         AppCommand::Wallpaper(command) => {
             wallpaper_cli::process(command)?;
         }
+        AppCommand::Event(command) => {
+            return crate::season_events::process_cli(command.command);
+        }
         AppCommand::ToggleShortcutsPause => {
             shortcuts::toggle_pause()?;
         }
@@ -117,5 +122,5 @@ pub async fn process_app_command(cmd: AppCommand) -> Result<()> {
             return Err("Command does not support instance execution".into());
         }
     }
-    Ok(())
+    Ok(None)
 }

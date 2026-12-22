@@ -1,0 +1,72 @@
+// Falling snow over a wintry night sky, rendered entirely with CSS.
+// The flakes are a long list of box-shadow dots spread across the viewport;
+// two layers scroll at different speeds to give a sense of depth. Each layer
+// carries a duplicate copy (::after) stacked one field above itself, so the
+// downward animation loops seamlessly.
+
+$field-w: 2560;
+$field-h: 1440;
+
+@function snow-field($count, $alpha) {
+  $shadows: ();
+  @for $i from 1 through $count {
+    $shadow: #{random($field-w)}px #{random($field-h)}px rgba(255, 255, 255, $alpha);
+    $shadows: append($shadows, $shadow, comma);
+  }
+  @return $shadows;
+}
+
+.xmas-sky {
+  position: fixed;
+  inset: 0;
+  overflow: hidden;
+  background: radial-gradient(
+    circle at 50% 120%,
+    #15385c 0%,
+    #0b1d33 45%,
+    #060f1f 100%
+  );
+}
+
+.snow {
+  position: absolute;
+  top: 0;
+  left: 0;
+  border-radius: 50%;
+  background: transparent;
+
+  &::after {
+    content: "";
+    position: absolute;
+    top: -#{$field-h}px;
+    left: 0;
+    width: inherit;
+    height: inherit;
+    border-radius: inherit;
+    /* reuse the same flakes, one field higher, for a seamless loop */
+    box-shadow: inherit;
+  }
+}
+
+.snow-back {
+  width: 2px;
+  height: 2px;
+  box-shadow: snow-field(180, 0.7);
+  animation: snow-fall 14s linear infinite;
+}
+
+.snow-front {
+  width: 3px;
+  height: 3px;
+  box-shadow: snow-field(90, 0.95);
+  animation: snow-fall 8s linear infinite;
+}
+
+@keyframes snow-fall {
+  from {
+    transform: translateY(0);
+  }
+  to {
+    transform: translateY(#{$field-h}px);
+  }
+}

@@ -545,6 +545,10 @@ pub struct Settings {
     pub suspend_on_game_mode: bool,
     /// Allow editing read-only shortcuts (e.g. system overrides). Only effective when dev_tools is enabled.
     pub unlock_shortcuts: bool,
+    /// Automatically apply seasonal events (e.g. Christmas): on the event's day its theme and
+    /// wallpaper temporarily take over as the only active ones, and the user's usual configuration
+    /// is restored once the day is over.
+    pub season_events: bool,
 }
 
 impl Default for Settings {
@@ -574,6 +578,7 @@ impl Default for Settings {
             backup_sync_enabled: true,
             suspend_on_game_mode: false,
             unlock_shortcuts: false,
+            season_events: true,
         }
     }
 }

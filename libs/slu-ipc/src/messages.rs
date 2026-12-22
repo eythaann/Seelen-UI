@@ -15,13 +15,15 @@ use crate::{
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub enum IpcResponse {
     Success,
+    /// Success carrying text output for the client to print (e.g. `slu event list`).
+    Data(String),
     Err(String),
 }
 
 impl IpcResponse {
     pub fn ok(self) -> Result<()> {
         match self {
-            IpcResponse::Success => Ok(()),
+            IpcResponse::Success | IpcResponse::Data(_) => Ok(()),
             IpcResponse::Err(err) => Err(Error::IpcResponse(err)),
         }
     }

@@ -1,0 +1,60 @@
+id: "@seelen/christmas"
+metadata:
+  displayName: !extend i18n/display_name.yml
+  description: !extend i18n/description.yml
+  tags:
+    - toolbar
+    - weg
+    - holiday
+    - festive
+
+styles:
+  "@seelen/fancy-toolbar": !include styles/fancy-toolbar.scss
+  "@seelen/weg": !include styles/weg.scss
+
+# shared styles across all widgets (popovers, scrollbars, ...)
+sharedStyles: !include ./shared/index.scss
+
+# user-configurable festive colors
+settings:
+  - group:
+      header: Christmas colors
+      items:
+        - syntax: <color>
+          name: --xmas-red
+          label: Festive red
+          description: Used for the lights and dock accents.
+          initialValue: "#e5243b"
+
+        - syntax: <color>
+          name: --xmas-green
+          label: Pine green
+          description: Used for the lights and focused dock items.
+          initialValue: "#1aa053"
+
+        - syntax: <color>
+          name: --xmas-gold
+          label: Golden glow
+          description: Used for highlights and the twinkling lights.
+          initialValue: "#f0c419"
+
+  - group:
+      header: Effects
+      items:
+        - syntax: <number>
+          name: --xmas-lights
+          label: String lights intensity
+          description: Set to 0 to turn the toolbar lights off.
+          initialValue: 100
+          min: 0
+          max: 100
+          step: 5
+
+        - syntax: <number>
+          name: --xmas-twinkle
+          label: Twinkle animation
+          description: 1 enables the gentle blinking of the lights, 0 keeps them steady.
+          initialValue: 1
+          options:
+            - 0
+            - 1

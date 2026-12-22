@@ -31,6 +31,7 @@ pub struct SeelenCommon {
     clipboard_history: PathBuf,
     widgets: PathBuf,
     bundled_widgets: PathBuf,
+    bundled_events: PathBuf,
     sounds: PathBuf,
     // system
     system_dir: PathBuf,
@@ -63,6 +64,7 @@ impl SeelenCommon {
             bundled_app_configs: resource_dir.join("static/apps_templates"),
             widgets: data_dir.join("widgets"),
             bundled_widgets: resource_dir.join("static/widgets"),
+            bundled_events: resource_dir.join("static/events"),
             wallpapers: data_dir.join("wallpapers"),
             bundled_wallpapers: resource_dir.join("static/wallpapers"),
             clipboard_history: data_dir.join("clipboard_history.bin"),
@@ -138,6 +140,10 @@ impl SeelenCommon {
 
     pub fn bundled_widgets_path(&self) -> &Path {
         &self.bundled_widgets
+    }
+
+    pub fn bundled_events_path(&self) -> &Path {
+        &self.bundled_events
     }
 
     pub fn user_wallpapers_path(&self) -> &Path {

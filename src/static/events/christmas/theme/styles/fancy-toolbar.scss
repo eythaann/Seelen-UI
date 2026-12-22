@@ -1,0 +1,57 @@
+/* --xmas-* vars and the `xmas-twinkle` keyframe are provided by sharedStyles,
+   which is injected into this webview too. */
+
+.ft-bar {
+  position: relative;
+  background-color: oklch(from var(--slu-std-bg-color) l c h / 0.88);
+  overflow: hidden;
+
+  /* thin festive hairline on the top edge */
+  &::after {
+    content: "";
+    position: absolute;
+    inset: 0 0 auto 0;
+    height: 2px;
+    pointer-events: none;
+    opacity: var(--xmas-lights-opacity);
+    background: linear-gradient(
+      90deg,
+      var(--xmas-green-color),
+      var(--xmas-red-color),
+      var(--xmas-gold-color),
+      var(--xmas-red-color),
+      var(--xmas-green-color)
+    );
+  }
+
+  /* glowing string of lights hanging along the bottom edge */
+  &::before {
+    content: "";
+    position: absolute;
+    inset: auto 0 0 0;
+    height: 9px;
+    pointer-events: none;
+    background-repeat: repeat-x;
+    background-position: 0 center;
+    background-size: 33px 9px;
+    background-image:
+      radial-gradient(circle at 6px 5.5px, oklch(from var(--xmas-red-color) l c h / 0.45) 3.5px, transparent 5.5px),
+      radial-gradient(circle at 17px 5.5px, oklch(from var(--xmas-gold-color) l c h / 0.45) 3.5px, transparent 5.5px),
+      radial-gradient(circle at 28px 5.5px, oklch(from var(--xmas-green-color) l c h / 0.45) 3.5px, transparent 5.5px),
+      radial-gradient(circle at 6px 5.5px, var(--xmas-red-color) 1.9px, transparent 2.5px),
+      radial-gradient(circle at 17px 5.5px, var(--xmas-gold-color) 1.9px, transparent 2.5px),
+      radial-gradient(circle at 28px 5.5px, var(--xmas-green-color) 1.9px, transparent 2.5px);
+    opacity: var(--xmas-lights-opacity);
+    animation: xmas-twinkle calc(2.4s * var(--xmas-twinkle, 1)) ease-in-out infinite;
+  }
+}
+
+.ft-bar-item {
+  &.ft-bar-item-clickable:hover {
+    background-color: oklch(from var(--xmas-gold-color) l c h / 0.18);
+  }
+
+  &.ft-bar-item-clickable:active {
+    background-color: oklch(from var(--xmas-gold-color) l c h / 0.28);
+  }
+}

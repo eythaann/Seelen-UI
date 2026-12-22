@@ -164,6 +164,13 @@ impl AppIpc {
             .ok()
     }
 
+    /// Like [`send`](Self::send) but returns the raw response, so callers can read the text of a
+    /// [`IpcResponse::Data`] reply (e.g. `slu event list`).
+    pub async fn request(message: AppMessage) -> Result<IpcResponse> {
+        let stream = connect_async(&Self::path()).await?;
+        send_to_ipc_stream(&stream, &message.to_bytes()?).await
+    }
+
     /// Sends a message to the current session synchronously
     pub fn send_sync(message: &AppMessage) -> Result<()> {
         let stream = connect(&Self::path())?;

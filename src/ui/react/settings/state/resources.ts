@@ -36,6 +36,12 @@ const _wallpapers = lazySignal(() => invoke(SeelenCommand.StateGetWallpapers));
 subscribe(SeelenEvent.StateWallpapersChanged, _wallpapers.setByPayload);
 await _wallpapers.init();
 
+// Seasonal event (e.g. Christmas) currently taking over the theme/wallpaper, if any.
+const _runningSeasonEvent = lazySignal(() => invoke(SeelenCommand.StateGetRunningSeasonEvent));
+subscribe(SeelenEvent.StateRunningSeasonEventChanged, _runningSeasonEvent.setByPayload);
+await _runningSeasonEvent.init();
+export const runningSeasonEvent = computed(() => _runningSeasonEvent.value);
+
 export const widgets = computed(() => _widgets.value.toSorted(SorterByDisplayName));
 export const plugins = computed(() => _plugins.value.toSorted(SorterByDisplayName));
 export const themes = computed(() => _themes.value.toSorted(SorterByDisplayName));
