@@ -15,6 +15,7 @@
 [![Last Commit](https://img.shields.io/github/last-commit/eythaann/seelen-ui.svg)](https://github.com/eythaann/seelen-ui/commits/main)
 [![Version](https://img.shields.io/github/v/release/eythaann/seelen-ui.svg)](https://github.com/eythaann/seelen-ui/releases)
 [![Downloads](https://img.shields.io/github/downloads/eythaann/seelen-ui/total.svg)](https://github.com/eythaann/seelen-ui/releases)
+[![Listed on Rustyard](https://rustyard.store/badge.svg)](https://rustyard.store/apps/seelen-ui/)
 
 </div>
 
