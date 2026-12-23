@@ -9,6 +9,8 @@
 //! Reconciliation is serialized through a single background task (fed by a channel) instead of a
 //! shared lock, so it never holds a guard across an `.await` and can't race with itself.
 
+mod notification;
+
 use std::{
     path::PathBuf,
     sync::{LazyLock, OnceLock},
@@ -19,7 +21,7 @@ use arc_swap::ArcSwap;
 use chrono::{Datelike, Local, Timelike};
 use seelen_core::{
     handlers::SeelenEvent,
-    resource::{Event, ThemeId, WallpaperCollection},
+    resource::{AssetsTable, Event, SluResource, ThemeId, WallpaperCollection},
     state::WorkspaceId,
     system_state::MonitorId,
 };
@@ -219,6 +221,7 @@ async fn reconcile(events: &[LoadedEvent], applied: &mut Option<String>) -> Resu
         register_event_resources(&loaded.event).await;
         apply_overlay(&loaded.key, &loaded.event).await.log_error();
         set_running_event(Some(loaded.event.clone()));
+        notify_event(&loaded.event);
     }
 
     *applied = desired;
@@ -233,6 +236,26 @@ fn today_event_key(events: &[LoadedEvent]) -> Option<String> {
         .iter()
         .find(|e| e.event.day == day && e.event.month == month)
         .map(|e| e.key.clone())
+}
+
+/// Shows a native system notification announcing the event, localized to the user's language.
+fn notify_event(event: &Event) {
+    let title;
+    let body;
+    {
+        let state = FULL_STATE.load();
+        let lang = state.locale();
+        title = event.title.get(lang).to_string();
+        body = event.message.get(lang).to_string();
+    }
+
+    notification::NativeNotification {
+        title,
+        body,
+        icon_svg: event.icon_svg.clone(),
+    }
+    .show()
+    .log_error();
 }
 
 // ======================= resource (un)registration =======================
@@ -469,12 +492,41 @@ async fn load_bundled_events() -> Vec<LoadedEvent> {
             continue;
         };
         match Event::load(&path).await {
-            Ok(event) => loaded.push(LoadedEvent { key, event }),
+            Ok(mut event) => {
+                attach_embedded_assets(&mut event, &path).await;
+                loaded.push(LoadedEvent { key, event });
+            }
             Err(err) => log::error!("Failed to load season event '{key}': {err}"),
         }
     }
 
     loaded
+}
+
+/// Populates the embedded theme/wallpaper `assets` tables from their `assets/` subfolders.
+///
+/// `!extend` parses the nested resource's `metadata.yml` but does not run the folder-based asset
+/// discovery that [`SluResource::load`] does for stand-alone resources, so we do it here (each file
+/// in `<event>/theme/assets` becomes a `--theme-asset--<file-name>` css variable, and likewise for
+/// the wallpaper).
+async fn attach_embedded_assets(event: &mut Event, event_dir: &std::path::Path) {
+    if let Some(theme) = event.theme.as_mut() {
+        let dir = event_dir.join("theme").join("assets");
+        if dir.is_dir()
+            && let Ok(table) = AssetsTable::from_folder(&dir).await
+        {
+            *theme.assets_mut() = table;
+        }
+    }
+
+    if let Some(wallpaper) = event.wallpaper.as_mut() {
+        let dir = event_dir.join("wallpaper").join("assets");
+        if dir.is_dir()
+            && let Ok(table) = AssetsTable::from_folder(&dir).await
+        {
+            *wallpaper.assets_mut() = table;
+        }
+    }
 }
 
 /// Time until the next local midnight (plus a small buffer), capped so we never sleep too long.

@@ -42,7 +42,7 @@
       radial-gradient(circle at 17px 5.5px, var(--xmas-gold-color) 1.9px, transparent 2.5px),
       radial-gradient(circle at 28px 5.5px, var(--xmas-green-color) 1.9px, transparent 2.5px);
     opacity: var(--xmas-lights-opacity);
-    animation: xmas-twinkle calc(2.4s * var(--xmas-twinkle, 1)) ease-in-out infinite;
+    animation: xmas-twinkle 2.4s ease-in-out infinite;
   }
 }
 

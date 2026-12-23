@@ -8,11 +8,10 @@
  */
 
 :root {
-  --xmas-red-color: var(--xmas-red, #e5243b);
-  --xmas-green-color: var(--xmas-green, #1aa053);
-  --xmas-gold-color: var(--xmas-gold, #f0c419);
-  /* 0..100 slider normalized to 0..1 */
-  --xmas-lights-opacity: calc(var(--xmas-lights, 100) / 100);
+  --xmas-red-color: #e5243b;
+  --xmas-green-color: #1aa053;
+  --xmas-gold-color: #f0c419;
+  --xmas-lights-opacity: 1;
 }
 
 @keyframes xmas-twinkle {
@@ -47,8 +46,7 @@
       radial-gradient(circle at 17px 3.5px, var(--xmas-gold-color) 1.9px, transparent 2.5px),
       radial-gradient(circle at 28px 3.5px, var(--xmas-green-color) 1.9px, transparent 2.5px);
     opacity: var(--xmas-lights-opacity);
-    /* twinkle = 1 -> 2.4s loop; twinkle = 0 -> steady */
-    animation: xmas-twinkle calc(2.4s * var(--xmas-twinkle, 1)) ease-in-out infinite;
+    animation: xmas-twinkle 2.4s ease-in-out infinite;
   }
 }
 
@@ -106,12 +104,15 @@
   @include xmas-lights;
 }
 
-/* reserve a little room under the hanging lights on standard popups */
-.slu-std-popover {
+/* reserve a little room under the hanging lights on standard popups, but not on
+   tooltips: they are tiny and only get a hairline, so the full offset looks wrong */
+.slu-std-popover:not(.tooltip) {
   padding-top: 12px;
 }
 
 /* tiny surfaces get a subtle hairline instead of full bulbs */
 .tooltip {
   @include xmas-hairline;
+  /* just enough to clear the 2px hairline, keeping the tooltip compact */
+  padding-top: var(--spacing-xs);
 }

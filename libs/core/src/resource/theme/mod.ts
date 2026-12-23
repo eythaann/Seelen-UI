@@ -6,6 +6,7 @@ import type {
   ThemeId,
   ThemeVariableDefinition,
 } from "@seelen-ui/types";
+import { convertFileSrc } from "@tauri-apps/api/core";
 import { SeelenCommand, SeelenEvent, type UnSubscriber } from "../../handlers/mod.ts";
 import { List } from "../../utils/List.ts";
 import { newFromInvoke, newOnEvent } from "../../utils/State.ts";
@@ -82,7 +83,16 @@ export class Theme {
       .filter(([name, _value]) => isValidCssVariableName(name))
       .map(([name, value]) => `${name}: ${value || ""};`)
       .join("\n");
-    styles += `@layer ${layerName} {\n:root {${variablesContent}}\n${this.styles[widgetId] ?? ""}\n}\n`;
+
+    // expose each theme asset as a `--theme-asset--<key>: url(...)` css variable
+    // (e.g. the file `ribbon.svg` becomes `var(--theme-asset--ribbon-svg)`)
+    const assetsContent = Object.entries(this.assets ?? {})
+      .map(([key, location]) => `--theme-asset--${assetKeyToVar(key)}: url("${resolveAssetUrl(location)}");`)
+      .join("\n");
+
+    styles += `@layer ${layerName} {\n:root {${variablesContent}\n${assetsContent}}\n${
+      this.styles[widgetId] ?? ""
+    }\n}\n`;
 
     this.removeFromDocument(); // remove old styles
     const styleElement = document.createElement("style");
@@ -99,6 +109,16 @@ export class Theme {
 
 function isValidCssVariableName(name: string): boolean {
   return /^--[\w\d-]*$/.test(name);
+}
+
+// only letters and numbers are kept in the key; dots become dashes (e.g. `ribbon.svg` -> `ribbon-svg`)
+function assetKeyToVar(key: string): string {
+  return key.replace(/\./g, "-").replace(/[^a-zA-Z0-9-]/g, "");
+}
+
+// remote assets keep their url; local ones are served through the tauri asset protocol
+function resolveAssetUrl(location: string): string {
+  return location.includes("://") ? location : convertFileSrc(location);
 }
 
 function iterateVariableDefinitions(

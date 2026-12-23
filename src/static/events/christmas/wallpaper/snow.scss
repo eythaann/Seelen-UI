@@ -7,6 +7,10 @@
 $field-w: 2560;
 $field-h: 1440;
 
+// A tileable row of pine-tree tops, used as a mask so the silhouette can be filled
+// with an atmospheric gradient. The bottom strip stays solid so tiles join seamlessly.
+$pine: "data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%20200%2072'%20preserveAspectRatio='none'%3E%3Cpath%20fill='white'%20d='M0,72L0,58L16,18L30,58L46,6L62,58L78,24L92,58L106,12L122,58L138,22L152,58L168,9L182,58L196,26L200,58L200,72Z'/%3E%3C/svg%3E";
+
 @function snow-field($count, $alpha) {
   $shadows: ();
   @for $i from 1 through $count {
@@ -26,6 +30,54 @@ $field-h: 1440;
     #0b1d33 45%,
     #060f1f 100%
   );
+}
+
+// Faint northern lights drifting across the top of the sky. Heavily blurred and
+// kept at low opacity so they read as a soft glow, never a bright light show.
+.xmas-aurora {
+  position: absolute;
+  left: -20%;
+  right: -20%;
+  top: -8%;
+  height: 55%;
+  pointer-events: none;
+  filter: blur(42px);
+  mix-blend-mode: screen;
+  will-change: transform, opacity;
+}
+
+.xmas-aurora-1 {
+  background: radial-gradient(60% 85% at 32% 0%, rgba(74, 200, 150, 0.45), transparent 72%);
+  opacity: 0.32;
+  animation: aurora-drift-1 22s ease-in-out infinite alternate;
+}
+
+.xmas-aurora-2 {
+  background: radial-gradient(55% 80% at 68% 0%, rgba(110, 140, 220, 0.4), transparent 72%);
+  opacity: 0.26;
+  animation: aurora-drift-2 29s ease-in-out infinite alternate;
+}
+
+@keyframes aurora-drift-1 {
+  from {
+    transform: translateX(-6%) skewX(-5deg);
+    opacity: 0.2;
+  }
+  to {
+    transform: translateX(8%) skewX(4deg);
+    opacity: 0.36;
+  }
+}
+
+@keyframes aurora-drift-2 {
+  from {
+    transform: translateX(7%) skewX(4deg);
+    opacity: 0.16;
+  }
+  to {
+    transform: translateX(-9%) skewX(-3deg);
+    opacity: 0.3;
+  }
 }
 
 .snow {
@@ -69,4 +121,87 @@ $field-h: 1440;
   to {
     transform: translateY(#{$field-h}px);
   }
+}
+
+// A pine forest on the horizon, far away. Two masked gradient bands sit just behind
+// the snowline; the farther one is smaller, higher and hazier (lighter, closer to the
+// sky colour) so it reads as distance. The snow floor in front hides their bases.
+.xmas-forest {
+  position: absolute;
+  left: 0;
+  right: 0;
+  pointer-events: none;
+  -webkit-mask-image: url("#{$pine}");
+  mask-image: url("#{$pine}");
+  -webkit-mask-repeat: repeat-x;
+  mask-repeat: repeat-x;
+  -webkit-mask-position: left bottom;
+  mask-position: left bottom;
+}
+
+.xmas-forest-far {
+  bottom: 5.5vh;
+  height: 13vh;
+  // hazy, low-contrast and close to the sky tone so it clearly recedes behind the near trees
+  background: linear-gradient(to bottom, #284a6e 0%, #1f3f61 100%);
+  opacity: 0.5;
+  -webkit-mask-size: 104px 10vh;
+  mask-size: 104px 10vh;
+  -webkit-mask-position: 37px bottom;
+  mask-position: 37px bottom;
+}
+
+.xmas-forest-near {
+  bottom: 5vh;
+  height: 16vh;
+  background: linear-gradient(to bottom, #0e2740 0%, #0a1f36 100%);
+  -webkit-mask-size: 150px 13vh;
+  mask-size: 150px 13vh;
+}
+
+// A low cool mist hugging the horizon, as if the falling snow blurs out the distance.
+// It is densest right at the treeline and fades upward, so the far forest dissolves into
+// haze. Sits in front of the forest and flakes, but the foreground snow still covers its base.
+.xmas-fog {
+  position: absolute;
+  left: -6%;
+  right: -6%;
+  bottom: 6vh;
+  height: 16vh;
+  pointer-events: none;
+  background: linear-gradient(
+    to top,
+    rgba(150, 175, 205, 0.34) 0%,
+    rgba(150, 175, 205, 0.18) 50%,
+    rgba(150, 175, 205, 0) 100%
+  );
+  filter: blur(8px);
+  animation: fog-drift 26s ease-in-out infinite alternate;
+}
+
+@keyframes fog-drift {
+  from {
+    transform: translateX(-3%);
+    opacity: 0.85;
+  }
+  to {
+    transform: translateX(3%);
+    opacity: 1;
+  }
+}
+
+// Snow-covered ground at night. The whole snowfield is a single SVG (asset:
+// wallpaper/assets/ground.svg) with a smoothly rolling snowline and a baked-in moonlit
+// rim, stretched across the bottom. The `background-color` is only a fallback tint in
+// case the asset fails to resolve.
+.xmas-floor {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 16vh;
+  background-image: var(--wallpaper-asset--ground-svg);
+  background-repeat: no-repeat;
+  background-position: bottom;
+  background-size: 100% 100%;
 }

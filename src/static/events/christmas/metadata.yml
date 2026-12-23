@@ -1,5 +1,5 @@
-title: Christmas
-message: Merry Christmas! Wishing you joyful holidays.
+title: !extend ./i18n/title.yml
+message: !extend ./i18n/message.yml
 day: 25
 month: 12
 

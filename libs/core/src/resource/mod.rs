@@ -11,6 +11,7 @@ mod wallpaper;
 mod widget;
 mod yaml_ext;
 
+pub use assets::*;
 pub use event::*;
 pub use file::*;
 pub use icon_pack::*;

@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 110" fill="none">
+  <defs>
+    <linearGradient id="xmas-loop" x1="60" y1="18" x2="60" y2="50" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#f24a5c" />
+      <stop offset="1" stop-color="#cc1f33" />
+    </linearGradient>
+    <linearGradient id="xmas-knot" x1="60" y1="32" x2="60" y2="50" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#e0303f" />
+      <stop offset="1" stop-color="#a81829" />
+    </linearGradient>
+    <linearGradient id="xmas-tail" x1="60" y1="46" x2="60" y2="99" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#d82a3e" />
+      <stop offset="1" stop-color="#9c1526" />
+    </linearGradient>
+  </defs>
+
+  <g stroke="#f3cd55" stroke-width="2" stroke-linejoin="round" stroke-linecap="round">
+    <!-- hanging tails with swallowtail notches -->
+    <path d="M58 45 L40 96 L48 90 L54 99 L61 49 Z" fill="url(#xmas-tail)" />
+    <path d="M62 45 L80 96 L72 90 L66 99 L59 49 Z" fill="url(#xmas-tail)" />
+    <!-- bow loops -->
+    <path d="M55 37 C 34 18 10 24 16 41 C 20 52 44 47 55 42 Z" fill="url(#xmas-loop)" />
+    <path d="M65 37 C 86 18 110 24 104 41 C 100 52 76 47 65 42 Z" fill="url(#xmas-loop)" />
+    <!-- center knot -->
+    <rect x="53" y="32" width="14" height="18" rx="5" fill="url(#xmas-knot)" />
+  </g>
+
+  <!-- soft sheen on the loops -->
+  <g fill="#ffffff" opacity="0.22">
+    <path d="M50 33 C 38 24 22 26 23 33 C 28 29 40 30 50 35 Z" />
+    <path d="M70 33 C 82 24 98 26 97 33 C 92 29 80 30 70 35 Z" />
+  </g>
+</svg>

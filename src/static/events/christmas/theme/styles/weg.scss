@@ -3,6 +3,25 @@
 .taskbar {
   position: relative;
   background-color: oklch(from var(--slu-std-bg-color) l c h / 0.8);
+  /* let the ribbon peek just above the top-right corner */
+  overflow: visible;
+
+  /* festive ribbon bow pinned to the top-right corner (asset: theme/assets/ribbon.svg) */
+  &::before {
+    content: "";
+    position: absolute;
+    top: -9px;
+    right: -3px;
+    width: 46px;
+    height: 42px;
+    pointer-events: none;
+    z-index: 20;
+    background-image: var(--theme-asset--ribbon-svg);
+    background-repeat: no-repeat;
+    background-position: top right;
+    background-size: contain;
+    filter: drop-shadow(0 2px 3px oklch(from var(--slu-std-bg-color) 0% 0 0 / 0.35));
+  }
 
   /* festive gradient outline running around the dock */
   &::after {

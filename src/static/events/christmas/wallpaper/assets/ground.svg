@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1440 260" preserveAspectRatio="none" fill="none">
+  <defs>
+    <linearGradient id="snow-ground" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#485c7e" />
+      <stop offset="0.45" stop-color="#2f3e59" />
+      <stop offset="1" stop-color="#222f47" />
+    </linearGradient>
+  </defs>
+
+  <!-- rolling snow field: a gentle, uneven snowline, filled solid to the bottom -->
+  <path
+    d="M0,128 C 220,96 330,150 520,120 C 690,98 820,152 1000,124 C 1180,100 1310,150 1440,118 L1440,260 L0,260 Z"
+    fill="url(#snow-ground)"
+  />
+
+  <!-- soft moonlit rim along the crest -->
+  <path
+    d="M0,128 C 220,96 330,150 520,120 C 690,98 820,152 1000,124 C 1180,100 1310,150 1440,118"
+    fill="none"
+    stroke="#a8bedb"
+    stroke-opacity="0.4"
+    stroke-width="3"
+  />
+</svg>

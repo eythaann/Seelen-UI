@@ -133,7 +133,7 @@ extras:
   relaunch: Relaunch
   season_events: Seasonal events
   season_events_description: >-
-    On special days (e.g. Christmas) automatically apply the event's theme and
+    On special days automatically apply the event's theme and
     wallpaper, restoring your usual configuration afterwards.
   streaming_mode: Streaming Mode
   streaming_mode_description: >-
