@@ -5,7 +5,13 @@ updates:
     schedule:
       interval: weekly
     versioning-strategy: increase-if-necessary
+    # Tauri is updated only through `just tauri-update`, never by dependabot.
+    ignore:
+      - dependency-name: "@tauri-apps/*"
   - package-ecosystem: cargo
     directory: /
     schedule:
       interval: weekly
+    # Tauri is updated only through `just tauri-update`, never by dependabot.
+    ignore:
+      - dependency-name: "tauri*"

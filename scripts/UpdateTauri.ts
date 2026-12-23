@@ -16,8 +16,10 @@ for (let key in dependencies) {
   }
 }
 
-// run install instead update to get the latest version
-let command = `npm install ${toUpdate.join(" ")}`;
+// run install instead update to get the latest version.
+// `@latest` forces a bump past the exact pin in package.json and `--save-exact`
+// re-writes it as an exact version (no `^`), keeping tauri from ever floating.
+let command = `npm install --save-exact ${toUpdate.map((p) => `${p}@latest`).join(" ")}`;
 console.info(`${command}\n`);
 execSync(command, { stdio: "inherit" });
 
@@ -34,6 +36,8 @@ for (let key in dependencies) {
   }
 }
 
-command = `cargo upgrade -p ${toUpdate.join(" -p ")}`;
+// `--pinned` is required because the tauri crates use exact (`=x.y.z`)
+// requirements in Cargo.toml, which cargo-edit skips by default.
+command = `cargo upgrade --pinned -p ${toUpdate.join(" -p ")}`;
 console.info(`${command}\n`);
 execSync(command, { stdio: "inherit" });
