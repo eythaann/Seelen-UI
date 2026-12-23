@@ -1,6 +1,6 @@
 # Changelog
 
-## [2.9.0-dev]
+## [2.9.0]
 
 ### features
 
