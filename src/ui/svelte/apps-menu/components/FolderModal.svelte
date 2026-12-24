@@ -25,10 +25,11 @@
 
   const folderName = $derived(folder.name || $t("folder"));
   const expandedItems = $derived(
-    folder.itemIds.map((id) => ({
-      id,
-      item: globalState.getMenuItem(id)!,
-    })),
+    folder.itemIds.flatMap((id) => {
+      // the app could have been uninstalled
+      const item = globalState.getMenuItem(id);
+      return item ? [{ id, item }] : [];
+    }),
   );
 
   let dialog: HTMLDialogElement;
