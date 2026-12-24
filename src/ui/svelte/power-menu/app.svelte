@@ -6,11 +6,12 @@
   import Icon from "libs/ui/svelte/components/Icon/Icon.svelte";
   import { Widget } from "@seelen-ui/lib";
   import { t } from "./i18n";
+  import { readyOptions } from "./lifecycle";
   import { MissingIcon } from "libs/ui/svelte/components/Icon";
   import { monitors } from "libs/ui/svelte/runes/monitors.svelte";
 
   onMount(() => {
-    Widget.getCurrent().ready();
+    Widget.getCurrent().ready(readyOptions);
   });
 
   let installUpdates = $state(true);

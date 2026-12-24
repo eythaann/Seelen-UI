@@ -7,6 +7,6 @@ instances: Single
 loader: Internal
 preset: Overlay
 hidden: true
-lazy: true
+# lazy: true
 plugins:
   - !extend ./toolbar-plugin.yml
