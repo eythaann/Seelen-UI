@@ -367,3 +367,25 @@
     }
   }
 }
+
+.weg-desktop-corner {
+  position: fixed;
+  right: 0;
+  bottom: 0;
+  width: 10px;
+  height: min(32px, 100vh);
+  padding: 0;
+  border: none;
+  background: transparent;
+  z-index: 1;
+  transition: background-color 120ms ease;
+
+  &:hover,
+  &:focus-visible {
+    background-color: var(--slu-std-ui-hover-overlay);
+  }
+
+  &:active {
+    background-color: var(--slu-std-ui-pressed-overlay);
+  }
+}

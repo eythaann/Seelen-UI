@@ -15,6 +15,8 @@
   import { windowsState } from "../state/windows.svelte.ts";
   import { matchIds } from "../utils.ts";
   import ItemsGroup from "./ItemsGroup.svelte";
+  import { desktopCorners } from "libs/ui/svelte/utils/desktopCorner.ts";
+  import { currentMonitorId, settings } from "../state/getters.svelte.ts";
   import CornerAction from "./CornerAction.svelte";
   import Item from "./Item.svelte";
 
@@ -212,7 +214,9 @@
   data-there-is-maximized-on-background={windowsState.thereIsMaximizedOnBg}
   oncontextmenu={handleContextMenu}
 >
-  <CornerAction />
+  {#if desktopCorners(settings.value, currentMonitorId).top}
+    <CornerAction />
+  {/if}
   <BackgroundByLayers />
 
   <DragDropProvider
@@ -235,5 +239,7 @@
     </DragOverlay>
   </DragDropProvider>
 
-  <CornerAction />
+  {#if desktopCorners(settings.value, currentMonitorId).top}
+    <CornerAction />
+  {/if}
 </div>

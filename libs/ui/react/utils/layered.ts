@@ -27,6 +27,7 @@ export interface LayeredHitboxRect {
 export interface LayeredHitboxOptions {
   getPhysicalRect: () => LayeredHitboxRect;
   shouldAllowMouseEvent?: (element: Element) => boolean;
+  resolveEdgeHit?: (x: number, y: number) => Element | null;
 }
 
 export async function declareDocumentAsLayeredHitbox(
@@ -54,7 +55,11 @@ export async function declareDocumentAsLayeredHitbox(
     const adjustedX = (mouseX - windowX) / globalThis.devicePixelRatio;
     const adjustedY = (mouseY - windowY) / globalThis.devicePixelRatio;
 
-    const elementAtPoint = document.elementFromPoint(adjustedX, adjustedY);
+    // Only opt-in widgets can recover a hit at the last in-bounds physical pixel.
+    const elementAtPoint = document.elementFromPoint(adjustedX, adjustedY) ??
+      (mouseX < windowX + windowWidth && mouseY < windowY + windowHeight
+        ? options.resolveEdgeHit?.(adjustedX, adjustedY)
+        : null);
     if (!elementAtPoint) {
       return;
     }
