@@ -7,6 +7,7 @@ import {
   type WlanBssEntry,
 } from "@seelen-ui/lib/types";
 import { locale } from "./i18n/index.ts";
+import { mergeScan, SCAN_INTERVAL_MS, type SeenWlanEntry } from "./scan.ts";
 import { lazyRune } from "libs/ui/svelte/utils/LazyRune.svelte.ts";
 
 let widget = Widget.getCurrent();
@@ -23,9 +24,10 @@ $effect.root(() => {
   });
 });
 
-let wlanBssEntries = $state<WlanBssEntry[]>([]);
+let seenEntries = $state.raw<SeenWlanEntry[]>([]);
+const wlanBssEntries = $derived(seenEntries.map(({ entry }) => entry));
 subscribe(SeelenEvent.NetworkWlanScanned, ({ payload }) => {
-  wlanBssEntries = payload;
+  seenEntries = mergeScan(seenEntries, payload, Date.now());
 });
 
 let radios = lazyRune(() => invoke(SeelenCommand.GetRadios));
@@ -97,7 +99,7 @@ $effect.root(() => {
 
     // the backend reports the networks already known by the OS right away, then after the scan
     invoke(SeelenCommand.WlanScan);
-    const interval = setInterval(() => invoke(SeelenCommand.WlanScan), 2000);
+    const interval = setInterval(() => invoke(SeelenCommand.WlanScan), SCAN_INTERVAL_MS);
     return () => clearInterval(interval);
   });
 });
@@ -124,7 +126,7 @@ class State {
     return radios.value.find((radio) => radio.kind === RadioDeviceKind.WiFi);
   }
 
-  get wlanBssEntries() {
+  get wlanBssEntries(): WlanBssEntry[] {
     return wlanBssEntries;
   }
 
