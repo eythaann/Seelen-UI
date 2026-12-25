@@ -8,6 +8,7 @@ use slu_utils::windows::{AppBarData, AppBarEdge as NativeEdge};
 use tauri::Manager;
 use windows::Win32::{
     Foundation::{HWND, RECT},
+    Graphics::Dwm::DWMWA_EXCLUDED_FROM_PEEK,
     Graphics::Gdi::{
         RDW_ALLCHILDREN, RDW_ERASE, RDW_FRAME, RDW_INVALIDATE, RDW_UPDATENOW, RedrawWindow,
     },
@@ -157,6 +158,12 @@ pub fn set_owner<'a, R: tauri::Runtime, M: tauri::Manager<R>>(
 
 pub fn disable_system_transitions(webview: &tauri::WebviewWindow) -> Result<()> {
     WindowsApi::set_system_transitions_disabled(hwnd(webview)?, true)
+}
+
+/// Keeps the window visible instead of fading it while another window is peeked.
+pub fn exclude_from_peek(webview: &tauri::WebviewWindow) -> Result<()> {
+    let excluded = windows_core::BOOL::from(true);
+    WindowsApi::dwm_set_window_attribute(hwnd(webview)?, DWMWA_EXCLUDED_FROM_PEEK, &excluded)
 }
 
 pub fn set_position(webview: &tauri::WebviewWindow, rect: &Rect) -> Result<()> {

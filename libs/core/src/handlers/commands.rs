@@ -564,6 +564,13 @@ slu_commands_declaration! {
             id: WindowIdentity,
             was_focused: bool
         ),
+    WegPeekWindow =
+        @webview()
+        @fallible()
+        weg_peek_window(
+            #[serde(alias = "hwnd")]
+            id: Option<WindowIdentity>
+        ),
     WegPinItem =
         @webview()
         @fallible()
