@@ -7,6 +7,7 @@
   import { t } from "../i18n";
   import { useTransition } from "libs/ui/svelte/utils/hooks.svelte";
   import { globalState } from "../state.svelte";
+  import { signalLevel } from "../scan";
 
   interface Props {
     group: WlanBssEntry[];
@@ -99,12 +100,8 @@
     });
   }
 
-  const signalIcon = $derived.by((): IconName => {
-    if (entry.signal > 75) return "GrWifi";
-    if (entry.signal > 50) return "GrWifiMedium";
-    if (entry.signal > 25) return "GrWifiLow";
-    return "GrWifiNone";
-  });
+  const SIGNAL_ICONS: IconName[] = ["GrWifiNone", "GrWifiLow", "GrWifiMedium", "GrWifi"];
+  const signalIcon = $derived(SIGNAL_ICONS[signalLevel(entry.signal)]!);
 
   const frequencies = $derived.by(() => {
     const FREQUENCY_BANDS = [

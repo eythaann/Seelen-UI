@@ -8,6 +8,7 @@
   import HotspotEntry from "./components/HotspotEntry.svelte";
   import HotspotView from "./components/HotspotView.svelte";
   import AdapterEntry from "./components/AdapterEntry.svelte";
+  import { compareGroups } from "./scan";
 
   // Group and sort entries
   const { connected, known, unknown, hidden } = $derived.by(() => {
@@ -33,12 +34,7 @@
       {} as Record<string, [WlanBssEntry, ...WlanBssEntry[]]>,
     );
 
-    // Sort groups by signal strength
-    let sorted = Object.values(grouped).toSorted((a, b) => {
-      let signalA = Math.max(...a.map((e) => e.signal));
-      let signalB = Math.max(...b.map((e) => e.signal));
-      return signalB - signalA;
-    });
+    let sorted = Object.values(grouped).toSorted(compareGroups);
 
     let connected = sorted.find((group) => group.some((e) => e.connected));
     let known = sorted.filter(

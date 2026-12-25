@@ -13,6 +13,11 @@
   accent color and goes a step darker in dark mode.
 - wallpaper: the previous default wallpapers (Seelen UI 2025 and 2026) are now bundled as selectable resources.
 
+### fix
+
+- network popup: the Wi-Fi list was emptied and reordered on every scan with some drivers, also discarding the password
+  being typed (#2127).
+
 ## [2.8.13]
 
 ### features
