@@ -13,6 +13,12 @@
   accent color and goes a step darker in dark mode.
 - wallpaper: the previous default wallpapers (Seelen UI 2025 and 2026) are now bundled as selectable resources.
 
+### fix
+
+- system tray: icon images cached in the temp dir were never cleaned up, so apps that recreate their icon on every
+  update could leave hundreds of thousands of files there; files from previous runs are now removed at startup and
+  superseded images are capped per app (#2129).
+
 ## [2.8.13]
 
 ### features

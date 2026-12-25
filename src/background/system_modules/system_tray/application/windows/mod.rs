@@ -20,7 +20,7 @@ use crate::{
     error::Result,
     platform::hook::{HookManager, WindowEvent},
     system_modules::system_tray::domain::{SystemTrayEvent, SystemTraySystem, TrayIconConfig},
-    utils::{keyed_debounce::KeyedDebounce, lock_free::SyncHashMap},
+    utils::{constants::SEELEN_COMMON, keyed_debounce::KeyedDebounce, lock_free::SyncHashMap},
     windows_api::WindowsApi,
 };
 
@@ -82,6 +82,7 @@ impl SystemTraySystem for WindowsSystemTray {
         });
 
         log::trace!("Creating system tray hook loader");
+        tray_icon::remove_stale_icon_images(SEELEN_COMMON.app_temp_dir());
         self._loader = Some(TrayHookLoader::new()?);
         Ok(())
     }
@@ -147,7 +148,8 @@ pub(super) struct TrayState {
     owners: SyncHashMap<String, u32>,
     /// Icon images already written to disk, by owner (see `image_owner_key`) and `HICON`.
     /// Apps like Task Manager switch between a few hidden icons on every update, so
-    /// each `HICON` is converted and written only once.
+    /// each `HICON` is converted and written only once. Superseded images are bounded
+    /// by `release_unused_images`.
     images: SyncHashMap<String, HashMap<isize, SavedIconImage>>,
     /// Protocol version last negotiated by each icon key (see `TrayIconConfig::version`), to
     /// restore it on icons found again through `NIM_MODIFY`.
