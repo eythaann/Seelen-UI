@@ -13,6 +13,7 @@ import {
   windowsColors,
 } from "./getters.svelte.ts";
 import { selectDockWindows } from "./dockWindows.ts";
+import { isSameExecutablePath } from "./executablePath.ts";
 
 export { focused, interactables, previews, widgetStatuses, windowsColors };
 
@@ -102,15 +103,16 @@ export function getWindowsForItem(
   item: AppOrFileWegItem,
   windows: UserAppWindow[],
 ): UserAppWindow[] {
-  const itemCommand = item.relaunch?.command.toLowerCase();
-  const itemPath = item.path.toLowerCase();
-
   return windows.filter((w) => {
     if (w.umid) {
       return item.umid === w.umid;
     }
-    const winPath = w.process.path?.toLowerCase() ?? "";
-    return winPath !== "" && (itemCommand === winPath || itemPath === winPath);
+    const winPath = w.process.path ?? "";
+    return (
+      winPath !== "" &&
+      (isSameExecutablePath(item.relaunch?.command, winPath) ||
+        isSameExecutablePath(item.path, winPath))
+    );
   });
 }
 

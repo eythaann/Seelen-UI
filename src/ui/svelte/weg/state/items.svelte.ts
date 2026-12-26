@@ -4,6 +4,7 @@ import { debounce } from "lodash";
 import { emit, listen } from "@tauri-apps/api/event";
 import type { AppOrFileWegItem, SeparatorWegItem } from "../types.ts";
 import { getWindowsForItem, interactables } from "./windows.svelte.ts";
+import { isOutdatedExecutablePath, isSameExecutablePath } from "./executablePath.ts";
 import { plugins, wegItems } from "./getters.svelte.ts";
 import { isHorizontalDock } from "./settings.svelte.ts";
 import { stableUUID } from "libs/ui/utils.ts";
@@ -124,8 +125,12 @@ function isSameAppOrFile(a: AppOrFileWegItem, b: AppOrFileWegItem): boolean {
   if (a.umid && b.umid) {
     return a.umid === b.umid;
   }
-  const path = a.path.toLowerCase();
-  return path !== "" && path === b.path.toLowerCase();
+  return (
+    isSameExecutablePath(a.path, b.path) ||
+    isSameExecutablePath(a.relaunch?.command, b.relaunch?.command) ||
+    isSameExecutablePath(a.path, b.relaunch?.command) ||
+    isSameExecutablePath(a.relaunch?.command, b.path)
+  );
 }
 
 export function listToGroups(items: WegItem[], includeSeparator = false) {
@@ -291,6 +296,31 @@ $effect.root(() => {
     );
 
     const remainingItems = appOrFileItems.filter((item) => !itemsToRemove.has(item.id));
+
+    // After an app updates to a new versioned directory (e.g. Scoop's `<app>\<version>`), the
+    // pinned path is outdated: refresh it to the running executable so the item keeps launching
+    // the updated app and is not discarded once the old version directory is removed.
+    // Junction paths (like Scoop's `current`) are kept, they resolve to the active version.
+    const updatedItems = new Map<string, AppOrFileWegItem>();
+    for (const item of remainingItems) {
+      if (!item.pinned || item.umid) continue;
+      const runningPath = getWindowsForItem(item, windows)
+        .map((w) => w.process.path)
+        .find((path): path is string => !!path);
+      if (!runningPath) continue;
+
+      let updated = item;
+      if (isOutdatedExecutablePath(updated.path, runningPath)) {
+        updated = { ...updated, path: runningPath };
+      }
+      if (isOutdatedExecutablePath(updated.relaunch?.command, runningPath)) {
+        updated = { ...updated, relaunch: { ...updated.relaunch!, command: runningPath } };
+      }
+      if (updated !== item) {
+        updatedItems.set(item.id, updated);
+      }
+    }
+
     const uncoveredWindows = windows.filter(
       (w) => !remainingItems.some((item) => getWindowsForItem(item, [w]).length > 0),
     );
@@ -316,9 +346,11 @@ $effect.root(() => {
       });
     }
 
-    if (itemsToRemove.size === 0 && newItems.length === 0) return;
+    if (itemsToRemove.size === 0 && newItems.length === 0 && updatedItems.size === 0) return;
 
-    const filteredItems = state.items.filter((item) => !itemsToRemove.has(item.id));
+    const filteredItems = state.items
+      .filter((item) => !itemsToRemove.has(item.id))
+      .map((item) => updatedItems.get(item.id) ?? item);
     const separatorRightIdx = filteredItems.findIndex((i) => i.id === HARDCODED_SEPARATOR_RIGHT.id);
     _dockState = {
       ...state,
