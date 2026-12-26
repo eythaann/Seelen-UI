@@ -2,6 +2,7 @@ use windows::Win32::{
     Foundation::HWND,
     UI::WindowsAndMessaging::{
         EVENT_OBJECT_CREATE, EVENT_OBJECT_SHOW, EVENT_OBJECT_UNCLOAKED, FindWindowExA, SW_HIDE,
+        WINDOW_EX_STYLE, WS_EX_LAYERED, WS_EX_TRANSPARENT,
     },
 };
 
@@ -42,7 +43,10 @@ impl SeelenWeg {
                     return Ok(());
                 }
 
-                if class.eq("XamlExplorerHostIslandWindow") && origin.title().is_empty() {
+                if class.eq("XamlExplorerHostIslandWindow")
+                    && origin.title().is_empty()
+                    && !is_click_through_overlay(WindowsApi::get_ex_styles(origin_hwnd))
+                {
                     let content_hwnd = unsafe {
                         FindWindowExA(
                             Some(origin_hwnd),
@@ -76,5 +80,42 @@ impl SeelenWeg {
             _ => {}
         }
         Ok(())
+    }
+}
+
+/// Explorer also hosts click-through overlays in untitled `XamlExplorerHostIslandWindow`s, like
+/// the Snap Layouts bar shown when a window is dragged to the top of the screen. Unlike the native
+/// flyouts replaced by Seelen (volume, brightness, media), these overlays never take input, so they
+/// are created as layered click-through windows (`WS_EX_LAYERED | WS_EX_TRANSPARENT`), styles that
+/// are already set on `EVENT_OBJECT_CREATE`. Hiding them breaks the feature: explorer keeps the bar
+/// working (the snap preview still appears) but it is never drawn again.
+fn is_click_through_overlay(ex_style: WINDOW_EX_STYLE) -> bool {
+    ex_style.contains(WS_EX_LAYERED | WS_EX_TRANSPARENT)
+}
+
+#[cfg(test)]
+mod tests {
+    use windows::Win32::UI::WindowsAndMessaging::WINDOW_EX_STYLE;
+
+    use super::is_click_through_overlay;
+
+    #[test]
+    fn snap_layouts_bar_is_not_hidden() {
+        // ex style observed on the Snap Layouts bar host (layered + transparent + tool window + topmost)
+        assert!(is_click_through_overlay(WINDOW_EX_STYLE(0x002800A8)));
+    }
+
+    #[test]
+    fn volume_flyout_is_still_hidden() {
+        // ex style observed on the volume flyout host (no activate + tool window + topmost)
+        assert!(!is_click_through_overlay(WINDOW_EX_STYLE(0x08200088)));
+    }
+
+    #[test]
+    fn transparent_alone_is_not_enough() {
+        // WS_EX_TRANSPARENT without WS_EX_LAYERED is not the overlay pattern
+        assert!(!is_click_through_overlay(WINDOW_EX_STYLE(0x08200088 | 0x20)));
+        // nor WS_EX_LAYERED alone
+        assert!(!is_click_through_overlay(WINDOW_EX_STYLE(0x08200088 | 0x80000)));
     }
 }
