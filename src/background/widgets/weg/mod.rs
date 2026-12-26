@@ -64,4 +64,19 @@ impl SeelenWeg {
     pub fn native_pinned_apps() -> Result<Vec<WegItemData>> {
         imp::native_pinned_apps()
     }
+
+    /// Resolves what a `.lnk` shortcut launches, used when pinning shortcuts to the dock.
+    pub fn shortcut_relaunch(
+        path: &std::path::Path,
+    ) -> Option<seelen_core::system_state::Relaunch> {
+        #[cfg(windows)]
+        {
+            imp::relaunch_from_shortcut(path).ok().flatten()
+        }
+        #[cfg(not(windows))]
+        {
+            let _ = path;
+            None
+        }
+    }
 }

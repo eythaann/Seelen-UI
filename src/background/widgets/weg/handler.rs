@@ -11,7 +11,10 @@ use crate::{
     },
     state::WEG_ITEMS_MANAGER,
     system_modules::start::StartMenuManager,
-    widgets::permissions::{WidgetPerm, request_widget_permission},
+    widgets::{
+        permissions::{WidgetPerm, request_widget_permission},
+        weg::SeelenWeg,
+    },
 };
 
 impl crate::tauri_handlers::Handlers {
@@ -72,6 +75,15 @@ impl crate::tauri_handlers::Handlers {
             (umid, display_name)
         };
 
+        let relaunch = if path
+            .extension()
+            .is_some_and(|ext| ext.eq_ignore_ascii_case("lnk"))
+        {
+            SeelenWeg::shortcut_relaunch(&path)
+        } else {
+            None
+        };
+
         let item = WegItemData {
             id: uuid::Uuid::new_v4(),
             display_name,
@@ -79,7 +91,7 @@ impl crate::tauri_handlers::Handlers {
             path,
             pinned: true,
             prevent_pinning: false,
-            relaunch: None,
+            relaunch,
         };
 
         emit_to_webviews(SeelenEvent::WegAddItem, &item);

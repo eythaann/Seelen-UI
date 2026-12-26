@@ -13,6 +13,12 @@
   accent color and goes a step darker in dark mode.
 - wallpaper: the previous default wallpapers (Seelen UI 2025 and 2026) are now bundled as selectable resources.
 
+### fix
+
+- dock: windows of an app updated to a new versioned directory (e.g. Scoop's `<app>\<version>`) no longer appear as a
+  duplicate item; pinned paths are matched across junctions (`current`) and version directories, and stale pinned paths
+  are refreshed to the running executable (#2139).
+
 ## [2.8.13]
 
 ### features

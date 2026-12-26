@@ -4,7 +4,7 @@ use std::{
 };
 
 use seelen_core::state::WegItemData;
-use seelen_core::system_state::RelaunchArguments;
+use seelen_core::system_state::{Relaunch, RelaunchArguments};
 use winreg::{RegKey, enums::HKEY_CURRENT_USER};
 
 use crate::{error::Result, windows_api::WindowsApi};
@@ -94,17 +94,10 @@ fn fallback_get_taskbar_items() -> Result<Vec<WegItemData>> {
     Ok(pinned_apps)
 }
 
-/// Creates a `WegItemData` from a `.lnk` shortcut file.
-fn create_weg_item_from_shortcut(lnk_path: &Path) -> Result<WegItemData> {
+/// Resolves what a `.lnk` shortcut launches, used to launch pinned shortcuts and to match their
+/// running windows.
+pub fn relaunch_from_shortcut(lnk_path: &Path) -> Result<Option<Relaunch>> {
     let (target_path, arguments, working_dir) = WindowsApi::resolve_lnk_target(lnk_path)?;
-
-    let display_name = lnk_path
-        .file_stem()
-        .and_then(|s| s.to_str())
-        .unwrap_or("Unknown")
-        .to_string();
-
-    let umid = WindowsApi::get_file_umid(lnk_path).ok();
 
     let args = if arguments.is_empty() {
         None
@@ -126,22 +119,35 @@ fn create_weg_item_from_shortcut(lnk_path: &Path) -> Result<WegItemData> {
         String::new()
     };
 
-    let relaunch = if !command.is_empty() {
-        let working_dir = if !working_dir.as_os_str().is_empty() {
-            Some(working_dir)
-        } else {
-            target_path.parent().map(|p| p.to_path_buf())
-        };
+    if command.is_empty() {
+        return Ok(None);
+    }
 
-        Some(seelen_core::system_state::Relaunch {
-            command,
-            args,
-            working_dir,
-            icon: None,
-        })
+    let working_dir = if !working_dir.as_os_str().is_empty() {
+        Some(working_dir)
     } else {
-        None
+        target_path.parent().map(|p| p.to_path_buf())
     };
+
+    Ok(Some(Relaunch {
+        command,
+        args,
+        working_dir,
+        icon: None,
+    }))
+}
+
+/// Creates a `WegItemData` from a `.lnk` shortcut file.
+fn create_weg_item_from_shortcut(lnk_path: &Path) -> Result<WegItemData> {
+    let relaunch = relaunch_from_shortcut(lnk_path)?;
+
+    let display_name = lnk_path
+        .file_stem()
+        .and_then(|s| s.to_str())
+        .unwrap_or("Unknown")
+        .to_string();
+
+    let umid = WindowsApi::get_file_umid(lnk_path).ok();
 
     Ok(WegItemData {
         id: uuid::Uuid::new_v4(),
