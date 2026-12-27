@@ -109,13 +109,14 @@ use windows::{
             WindowsAndMessaging::{
                 ASFW_ANY, AllowSetForegroundWindow, DispatchMessageW, FindWindowExW, GW_OWNER,
                 GWL_EXSTYLE, GWL_STYLE, GetClassNameW, GetDesktopWindow, GetForegroundWindow,
-                GetParent, GetPropW, GetWindow, GetWindowLongW, GetWindowRect, GetWindowTextW,
-                GetWindowThreadProcessId, HWND_BROADCAST, IsIconic, IsWindow, IsWindowVisible,
-                IsZoomed, MSG, PM_REMOVE, PeekMessageW, PostMessageW, SET_WINDOW_POS_FLAGS,
-                SHOW_WINDOW_CMD, SW_SHOWNORMAL, SWP_ASYNCWINDOWPOS, SWP_NOACTIVATE, SWP_NOMOVE,
-                SWP_NOSIZE, SWP_NOZORDER, SendMessageW, SendNotifyMessageW, SetWindowPos,
-                ShowWindow, ShowWindowAsync, TranslateMessage, WINDOW_EX_STYLE, WINDOW_STYLE,
-                WM_SETTINGCHANGE, WS_SIZEBOX, WS_THICKFRAME,
+                GetParent, GetPropW, GetWindow, GetWindowInfo, GetWindowLongW, GetWindowRect,
+                GetWindowTextW, GetWindowThreadProcessId, HWND_BROADCAST, IsIconic, IsWindow,
+                IsWindowVisible, IsZoomed, MSG, PM_REMOVE, PeekMessageW, PostMessageW,
+                SET_WINDOW_POS_FLAGS, SHOW_WINDOW_CMD, SW_SHOWNORMAL, SWP_ASYNCWINDOWPOS,
+                SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOSIZE, SWP_NOZORDER, SendMessageW,
+                SendNotifyMessageW, SetWindowPos, ShowWindow, ShowWindowAsync, TranslateMessage,
+                WINDOW_EX_STYLE, WINDOW_STYLE, WINDOWINFO, WM_SETTINGCHANGE, WS_SIZEBOX,
+                WS_THICKFRAME,
             },
         },
     },
@@ -150,6 +151,10 @@ macro_rules! hstring {
         windows::core::h!($s)
     };
 }
+
+/// Allowed gap when matching a window against its monitor: Electron/Chromium apps adjust their
+/// rect by 1px on focus loss (borderless-maximized mode).
+const FULLSCREEN_TOLERANCE: i32 = 1;
 
 pub struct WindowsApi {}
 impl WindowsApi {
@@ -286,20 +291,25 @@ impl WindowsApi {
     }
 
     pub fn is_fullscreen(hwnd: HWND) -> Result<bool> {
+        let info = WindowsApi::monitor_info(WindowsApi::monitor_from_window(hwnd))?.monitorInfo;
         let styles = WindowsApi::get_styles(hwnd);
         if styles.contains(WS_THICKFRAME) {
-            return Ok(false);
+            // Framed windows (e.g. Minecraft Java "borderless") push their frame off screen so the
+            // client area covers the monitor.
+            let mut window_info = WINDOWINFO {
+                cbSize: u32::try_from(std::mem::size_of::<WINDOWINFO>())?,
+                ..Default::default()
+            };
+            unsafe { GetWindowInfo(hwnd, &mut window_info)? };
+            return Ok(is_framed_fullscreen(
+                &window_info.rcClient,
+                &info.rcMonitor,
+                &info.rcWork,
+            ));
         }
 
-        let rc_monitor = WindowsApi::monitor_rect(WindowsApi::monitor_from_window(hwnd))?;
         let window_rect = WindowsApi::get_inner_window_rect(hwnd)?;
-        // Allow 1px tolerance: Electron/Chromium apps adjust their rect by 1px on focus loss
-        // (borderless-maximized mode), which would otherwise break fullscreen detection.
-        const TOLERANCE: i32 = 1;
-        Ok(window_rect.left <= rc_monitor.left + TOLERANCE
-            && window_rect.top <= rc_monitor.top + TOLERANCE
-            && window_rect.right >= rc_monitor.right - TOLERANCE
-            && window_rect.bottom >= rc_monitor.bottom - TOLERANCE)
+        Ok(covers_rect(&window_rect, &info.rcMonitor))
     }
 
     /// Whether the window carries a (non-null) prop with this name.
@@ -1386,5 +1396,86 @@ impl WindowsApi {
 
         unsafe { ShellExecuteExW(&mut info)? };
         Ok(())
+    }
+}
+
+/// Whether `rect` covers `target`, with [`FULLSCREEN_TOLERANCE`].
+fn covers_rect(rect: &RECT, target: &RECT) -> bool {
+    rect.left <= target.left + FULLSCREEN_TOLERANCE
+        && rect.top <= target.top + FULLSCREEN_TOLERANCE
+        && rect.right >= target.right - FULLSCREEN_TOLERANCE
+        && rect.bottom >= target.bottom - FULLSCREEN_TOLERANCE
+}
+
+/// A framed window is fullscreen when its client area (screen coords) covers the monitor.
+///
+/// Only when an app bar reserves part of the monitor: a maximized window's client area never
+/// leaves the work area, so covering the monitor then can't be just a maximized window. Without
+/// reserved space, a maximized custom-frame window (Chromium, VS Code) would match.
+// shortcut: framed fullscreen isn't detected on monitors without a reserved area (app bars in
+// auto-hide); compare against the maximized placement if that is ever needed.
+fn is_framed_fullscreen(client: &RECT, monitor: &RECT, work: &RECT) -> bool {
+    // the reserved strip must exceed the tolerance, or a maximized window would still match
+    let reserved = (work.left - monitor.left)
+        .max(work.top - monitor.top)
+        .max(monitor.right - work.right)
+        .max(monitor.bottom - work.bottom);
+    reserved > FULLSCREEN_TOLERANCE && covers_rect(client, monitor)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn rect(left: i32, top: i32, right: i32, bottom: i32) -> RECT {
+        RECT {
+            left,
+            top,
+            right,
+            bottom,
+        }
+    }
+
+    const MONITOR: RECT = RECT {
+        left: 0,
+        top: 0,
+        right: 2560,
+        bottom: 1600,
+    };
+    const WORK: RECT = RECT {
+        left: 0,
+        top: 40,
+        right: 2560,
+        bottom: 1510,
+    };
+
+    #[test]
+    fn framed_window_with_client_over_monitor_is_fullscreen() {
+        // Minecraft Java "borderless": maximized, caption pushed above the monitor
+        assert!(is_framed_fullscreen(
+            &rect(0, 0, 2560, 1600),
+            &MONITOR,
+            &WORK
+        ));
+    }
+
+    #[test]
+    fn maximized_framed_window_is_not_fullscreen() {
+        // classic caption: client starts below the title bar
+        assert!(!is_framed_fullscreen(
+            &rect(0, 70, 2560, 1510),
+            &MONITOR,
+            &WORK
+        ));
+        // custom frame (Chromium): client fills the work area
+        assert!(!is_framed_fullscreen(&WORK, &MONITOR, &WORK));
+    }
+
+    #[test]
+    fn framed_window_ignored_without_reserved_area() {
+        assert!(!is_framed_fullscreen(&MONITOR, &MONITOR, &MONITOR));
+        // a 1px strip is within the tolerance: a maximized window would cover the monitor
+        let thin = rect(0, 0, 2560, 1599);
+        assert!(!is_framed_fullscreen(&thin, &MONITOR, &thin));
     }
 }
