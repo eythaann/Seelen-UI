@@ -240,33 +240,6 @@ impl Drop for OwnedEvent {
     }
 }
 
-fn open_notify_key(path: &str) -> Result<OwnedRegKey> {
-    let mut key = HKEY::default();
-    let subkey = HSTRING::from(path);
-    let status = unsafe { RegOpenKeyExW(WIN32_HKCU, &subkey, Some(0), KEY_NOTIFY, &mut key) };
-    status.ok()?;
-    Ok(OwnedRegKey(key))
-}
-
-fn create_event(manual_reset: bool) -> Result<OwnedEvent> {
-    let handle = unsafe { CreateEventW(None, manual_reset, false, None)? };
-    Ok(OwnedEvent(handle))
-}
-
-fn register_key_notify(key: HKEY, event: HANDLE) -> Result<()> {
-    let status = unsafe {
-        RegNotifyChangeKeyValue(
-            key,
-            true,
-            REG_NOTIFY_CHANGE_NAME | REG_NOTIFY_CHANGE_LAST_SET,
-            Some(event),
-            true,
-        )
-    };
-    status.ok()?;
-    Ok(())
-}
-
 #[allow(dead_code)]
 pub struct RegistryVirtualDesktop {
     id: [u8; 16],
@@ -364,6 +337,33 @@ pub(crate) struct IVirtualDesktopPinnedAppsVtbl {
     pub is_view_pinned: unsafe extern "system" fn(*mut c_void, *mut c_void, *mut BOOL) -> HRESULT,
     pub pin_view: unsafe extern "system" fn(*mut c_void, *mut c_void) -> HRESULT,
     pub unpin_view: unsafe extern "system" fn(*mut c_void, *mut c_void) -> HRESULT,
+}
+
+fn open_notify_key(path: &str) -> Result<OwnedRegKey> {
+    let mut key = HKEY::default();
+    let subkey = HSTRING::from(path);
+    let status = unsafe { RegOpenKeyExW(WIN32_HKCU, &subkey, Some(0), KEY_NOTIFY, &mut key) };
+    status.ok()?;
+    Ok(OwnedRegKey(key))
+}
+
+fn create_event(manual_reset: bool) -> Result<OwnedEvent> {
+    let handle = unsafe { CreateEventW(None, manual_reset, false, None)? };
+    Ok(OwnedEvent(handle))
+}
+
+fn register_key_notify(key: HKEY, event: HANDLE) -> Result<()> {
+    let status = unsafe {
+        RegNotifyChangeKeyValue(
+            key,
+            true,
+            REG_NOTIFY_CHANGE_NAME | REG_NOTIFY_CHANGE_LAST_SET,
+            Some(event),
+            true,
+        )
+    };
+    status.ok()?;
+    Ok(())
 }
 
 pub(crate) fn query_raw_service(
