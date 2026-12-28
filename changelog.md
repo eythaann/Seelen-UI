@@ -13,6 +13,11 @@
   accent color and goes a step darker in dark mode.
 - wallpaper: the previous default wallpapers (Seelen UI 2025 and 2026) are now bundled as selectable resources.
 
+### fix
+
+- apps-menu: searching for "rdp" now resolves to Remote Desktop Connection instead of a false "Default Programs" result
+  (#2151).
+
 ## [2.8.13]
 
 ### features

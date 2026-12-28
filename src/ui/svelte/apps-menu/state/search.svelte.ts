@@ -2,6 +2,7 @@ import type { StartMenuItem, SystemSettingEntry } from "@seelen-ui/lib/types";
 import { Document } from "flexsearch";
 import { globalState } from "./mod.svelte";
 import { foldersAsStartMenuItems } from "./knownFolders.svelte";
+import { getAppSearchKeywords } from "./searchAliases.ts";
 
 const APPS_AND_FILES_LIMIT = 21;
 /** Settings shown together with apps and files, kept low to not bury the apps results. */
@@ -92,8 +93,9 @@ const _searchIndex = $derived.by(() => {
     display_name: string;
     filename?: string;
     initials?: string;
+    keywords?: string;
   }>({
-    document: { id: "id", index: ["display_name", "filename", "initials"] },
+    document: { id: "id", index: ["display_name", "filename", "initials", "keywords"] },
     tokenize: "forward",
   });
 
@@ -110,7 +112,7 @@ const _searchIndex = $derived.by(() => {
     const filename = item.target ? getFileStem(item.target) : getFileStem(path);
     const initials = getInitials(item.display_name);
 
-    index.add({ id, display_name: item.display_name, filename, initials });
+    index.add({ id, display_name: item.display_name, filename, initials, keywords: getAppSearchKeywords(item) });
   }
 
   return { index, itemMap };
