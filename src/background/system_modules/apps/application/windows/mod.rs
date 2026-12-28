@@ -29,12 +29,14 @@ type EventCallback = Arc<dyn Fn(AppsSysEvent) + Send + Sync>;
 pub struct WindowsApps {
     /// Windows considered interactable, to tell apart the events of unknown windows.
     known: Arc<KnownWindows>,
+    on_event: TracedMutex<Option<EventCallback>>,
 }
 
 impl AppsSystem for WindowsApps {
     fn create() -> Self {
         Self {
             known: Arc::new(KnownWindows::default()),
+            on_event: TracedMutex::new(None),
         }
     }
 
@@ -53,6 +55,7 @@ impl AppsSystem for WindowsApps {
         F: Fn(AppsSysEvent) + Send + Sync + 'static,
     {
         let on_event: EventCallback = Arc::new(on_event);
+        *self.on_event.lock() = Some(on_event.clone());
 
         let (known, cb) = (self.known.clone(), on_event.clone());
         HookManager::subscribe(move |(event, window)| known.on_window_event(event, window, &cb));
@@ -94,6 +97,13 @@ impl AppsSystem for WindowsApps {
 
     fn is_focused(&self, hwnd: WindowHandle) -> bool {
         Window::from(hwnd).is_focused()
+    }
+
+    fn revalidate(&self) {
+        let cb = self.on_event.lock().clone();
+        if let Some(cb) = cb {
+            self.known.revalidate(&cb);
+        }
     }
 
     fn badge_value(&self, umid: &str) -> Option<BadgeValue> {

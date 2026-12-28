@@ -2,7 +2,7 @@ use slu_utils::windows::WindowEnumerator;
 mod interactable;
 mod snapshot;
 
-pub(super) use interactable::is_interactable_window;
+pub(super) use interactable::{is_interactable_on_other_native_desktop, is_interactable_window};
 
 use std::{
     fmt::{Debug, Display},
@@ -153,6 +153,21 @@ impl NativeWindow {
 
     pub fn is_cloaked(&self) -> bool {
         WindowsApi::is_cloaked(self.0).unwrap_or(false)
+    }
+
+    pub fn is_cloaked_by_shell_only(&self) -> bool {
+        WindowsApi::is_cloaked_by_shell_only(self.0).unwrap_or(false)
+    }
+
+    pub fn native_virtual_desktop_id(&self) -> Option<String> {
+        let guid = WindowsApi::get_virtual_desktop_id(self.0).ok()?;
+        Some(crate::windows_api::virtual_desktop::format_guid_braced(
+            &guid,
+        ))
+    }
+
+    pub fn move_to_current_native_virtual_desktop(&self) -> Result<bool> {
+        WindowsApi::move_window_to_current_virtual_desktop(self.0)
     }
 
     pub fn is_focused(&self) -> bool {

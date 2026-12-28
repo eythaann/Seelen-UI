@@ -1,8 +1,9 @@
+mod native_sync;
 pub mod native_wallpaper;
 mod storage;
 mod wallpapers;
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::sync::LazyLock;
 use std::sync::atomic::{AtomicU32, Ordering};
 
@@ -12,6 +13,7 @@ use seelen_core::system_state::{MonitorId, WindowHandle, WindowIdentity};
 use crate::error::{Result, ResultLogExt};
 use crate::event_manager;
 use crate::platform::hook::{HookManager, WindowEvent};
+use crate::platform::virtual_desktop::list_native_virtual_desktops;
 use crate::platform::window::{Window, WindowState};
 use crate::system_modules::apps::{UserAppWinEvent, UserAppsManager};
 use crate::system_modules::monitors::{MonitorManager, MonitorManagerEvent};
@@ -78,23 +80,44 @@ impl VdManager {
         manager
     }
 
-    /// TODO: try to move windows on others native virtual desktops to only one,
-    /// or add a warning message to users.
     fn initialize(&mut self) -> Result<()> {
+        // Ensure connected monitors exist before reconciling native virtual desktops.
+        for id in MonitorManager::instance().get_cached_ids() {
+            if self.monitors.contains_key(&id) {
+                continue;
+            }
+            self.monitors.upsert(id, VirtualDesktopMonitor::create());
+        }
+
+        // Import native virtual desktops created offline and consolidate any foreign windows
+        // trapped on them before validating stored identities (which rejects cloaked windows).
+        let sync_outcome = self.sync_native_desktops_and_windows();
+        let moved_any_native = !sync_outcome.moved_handles.is_empty();
+
         // ensure saved windows are still the same ones (handles can be reused by the OS).
         // todo: check if they are on correct monitor
         self.for_each_workspace(|workspace| {
             workspace.windows = workspace
                 .windows
                 .iter()
-                .filter_map(refresh_stored_identity)
+                .filter_map(|stored| {
+                    if sync_outcome.moved_handles.contains(&stored.handle) {
+                        return Window::from(stored.handle).is_window().then_some(*stored);
+                    }
+                    refresh_stored_identity(stored)
+                })
                 .collect();
         });
         self.pinned.replace(
             self.pinned
                 .to_vec()
                 .iter()
-                .filter_map(refresh_stored_identity)
+                .filter_map(|stored| {
+                    if sync_outcome.moved_handles.contains(&stored.handle) {
+                        return Window::from(stored.handle).is_window().then_some(*stored);
+                    }
+                    refresh_stored_identity(stored)
+                })
                 .collect(),
         );
         self.rebuild_indexes();
@@ -106,9 +129,12 @@ impl VdManager {
                     if &workspace.id == monitor.active_workspace_id() {
                         workspace.restore();
                     } else {
-                        // allow resume workspaces correctly on change
+                        // allow resume workspaces correctly on change, but leave windows that
+                        // were already minimized prior to consolidation untouched
                         for id in &workspace.windows {
-                            let _ = MINIMIZED_BY_WORKSPACES.insert_sync(id.handle);
+                            if !sync_outcome.pre_minimized_handles.contains(&id.handle) {
+                                let _ = MINIMIZED_BY_WORKSPACES.insert_sync(id.handle);
+                            }
                         }
                         workspace.hide(true);
                     }
@@ -116,12 +142,10 @@ impl VdManager {
             }
         });
 
-        // create monitors
-        for id in MonitorManager::instance().get_cached_ids() {
-            if self.monitors.contains_key(&id) {
-                continue;
-            }
-            self.monitors.upsert(id, VirtualDesktopMonitor::create());
+        // Re-scan interactable windows immediately if we moved off-desktop windows onto the
+        // current native desktop (before subscribing to UserAppsManager to avoid LazyLock reentry).
+        if moved_any_native {
+            UserAppsManager::instance().revalidate();
         }
 
         // scan no added windows, but only add the non minimized ones to the current active workspace.
@@ -172,6 +196,108 @@ impl VdManager {
             storage::request_save();
         });
         Ok(())
+    }
+
+    /// Reconciles native OS virtual desktops with Seelen's per-monitor grids, then moves any
+    /// `DWM_CLOAKED_SHELL` interactable windows onto the current native desktop and assigns them
+    /// to their mapped Seelen workspace (or `pinned` if natively pinned across all desktops).
+    ///
+    /// Returns the handles moved/consolidated during this pass and those that were already
+    /// minimized prior to consolidation.
+    fn sync_native_desktops_and_windows(&mut self) -> NativeSyncOutcome {
+        let native_desktops = match list_native_virtual_desktops() {
+            Ok(list) if !list.is_empty() => list,
+            Ok(_) => return NativeSyncOutcome::default(),
+            Err(err) => {
+                log::warn!("Failed to list native virtual desktops: {err}");
+                return NativeSyncOutcome::default();
+            }
+        };
+
+        let mut native_map = storage::load_native_map();
+        let outcome = self.monitors.with_lock(|monitors| {
+            native_sync::reconcile_native_desktops(monitors, &mut native_map, &native_desktops)
+        });
+        if outcome.changed {
+            storage::save_native_map(&native_map).log_error();
+            storage::request_save();
+        }
+        self.rebuild_indexes();
+
+        let off_desktop: Vec<Window> = Window::enumerate()
+            .unwrap_or_default()
+            .into_iter()
+            .filter(Window::is_interactable_on_other_native_desktop)
+            .collect();
+
+        if off_desktop.is_empty() {
+            return NativeSyncOutcome::default();
+        }
+
+        let mut result = NativeSyncOutcome::default();
+        for window in off_desktop {
+            let was_minimized = window.is_minimized();
+            let native_id = window.native_virtual_desktop_id();
+            let was_pinned = match window.move_to_current_native_virtual_desktop() {
+                Ok(was_pinned) => was_pinned,
+                Err(err) => {
+                    log::warn!(
+                        "Failed to move off-desktop window {:?} to current native desktop: {err}",
+                        window.handle()
+                    );
+                    continue;
+                }
+            };
+
+            let identity = window.id();
+            result.moved_handles.insert(identity.handle);
+            if was_pinned {
+                if !self.is_pinned(&identity.handle) {
+                    self.pinned.push(identity);
+                }
+                continue;
+            }
+
+            if was_minimized {
+                result.pre_minimized_handles.insert(identity.handle);
+            }
+
+            let monitor_id = window.monitor_id();
+            let mapped_ws = native_id
+                .as_deref()
+                .and_then(|id| native_sync::resolve_mapped_workspace(&native_map, id, &monitor_id));
+
+            let should_minimize = self.monitors.with_lock(|monitors| {
+                if self.is_pinned(&identity.handle)
+                    || self.window_index.contains_key(&identity.handle)
+                {
+                    return false;
+                }
+                let Some(monitor) = monitors.get_mut(&monitor_id) else {
+                    return false;
+                };
+                let target_id = mapped_ws
+                    .filter(|ws_id| monitor.workspaces.contains(ws_id))
+                    .unwrap_or_else(|| monitor.active_workspace_id().clone());
+                let is_inactive = &target_id != monitor.active_workspace_id();
+                if let Some(workspace) = monitor.workspaces.get_by_id_mut(&target_id) {
+                    workspace.windows.push(identity);
+                    self.window_index.upsert(identity.handle, target_id);
+                }
+                is_inactive
+            });
+
+            if should_minimize && !was_minimized {
+                let _ = MINIMIZED_BY_WORKSPACES.insert_sync(identity.handle);
+                window.set_state(WindowState::ForceMinimized).log_error();
+            }
+        }
+
+        if !result.moved_handles.is_empty() {
+            self.rebuild_indexes();
+            storage::request_save();
+        }
+        result
     }
 
     pub fn for_each_workspace<F: Fn(&mut DesktopWorkspace)>(&mut self, f: F) {
@@ -732,6 +858,12 @@ impl VdManager {
         }
         Ok(())
     }
+}
+
+#[derive(Default)]
+struct NativeSyncOutcome {
+    moved_handles: HashSet<WindowHandle>,
+    pre_minimized_handles: HashSet<WindowHandle>,
 }
 
 /// Returns the current identity of a stored window, or `None` if it no longer points to the same

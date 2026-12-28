@@ -17,7 +17,7 @@ use crate::{
 use seelen_core::state::VirtualDesktops;
 use slu_utils::{Debounce, debounce};
 
-use super::VdManager;
+use super::{VdManager, native_sync::NativeWorkspacesMap};
 
 impl From<VirtualDesktops> for VdManager {
     fn from(value: VirtualDesktops) -> Self {
@@ -47,6 +47,24 @@ pub fn load_stored() -> Result<VirtualDesktops> {
     let file = std::fs::File::open(path)?;
     file.lock()?;
     Ok(serde_json::from_reader(file)?)
+}
+
+pub fn load_native_map() -> NativeWorkspacesMap {
+    let path = SEELEN_COMMON.app_cache_dir().join("native_workspaces.json");
+    let Ok(file) = std::fs::File::open(path) else {
+        return NativeWorkspacesMap::default();
+    };
+    let _ = file.lock();
+    serde_json::from_reader(file).unwrap_or_default()
+}
+
+pub fn save_native_map(map: &NativeWorkspacesMap) -> Result<()> {
+    let path = SEELEN_COMMON.app_cache_dir().join("native_workspaces.json");
+    let mut file = std::fs::File::create(path)?;
+    serde_json::to_writer(&mut file, map)?;
+    file.flush()?;
+    log::trace!("native workspaces map successfully saved");
+    Ok(())
 }
 
 fn save_state() -> Result<()> {

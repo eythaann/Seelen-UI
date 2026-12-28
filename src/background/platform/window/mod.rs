@@ -166,6 +166,23 @@ impl Window {
         self.0.is_cloaked()
     }
 
+    /// Hidden solely because the window belongs to another native virtual desktop (`DWM_CLOAKED_SHELL`).
+    pub fn is_cloaked_by_shell_only(&self) -> bool {
+        self.0.is_cloaked_by_shell_only()
+    }
+
+    /// Returns the native virtual desktop GUID string (`{...}` uppercase) owning this window.
+    pub fn native_virtual_desktop_id(&self) -> Option<String> {
+        self.0.native_virtual_desktop_id()
+    }
+
+    /// Moves a foreign top-level window onto the current native virtual desktop.
+    /// Returns `Ok(true)` if the window was already pinned across all native desktops (left
+    /// pinned), or `Ok(false)` if it was unpinned and moved to the current native desktop.
+    pub fn move_to_current_native_virtual_desktop(&self) -> Result<bool> {
+        self.0.move_to_current_native_virtual_desktop()
+    }
+
     pub fn is_focused(&self) -> bool {
         self.0.is_focused()
     }
@@ -183,6 +200,12 @@ impl Window {
     /// read inner called doc for more info
     pub fn is_interactable_and_not_hidden(&self) -> bool {
         imp::is_interactable_window(self)
+    }
+
+    /// Same as [`Self::is_interactable_and_not_hidden`], for windows cloaked solely because they
+    /// live on another native virtual desktop.
+    pub fn is_interactable_on_other_native_desktop(&self) -> bool {
+        imp::is_interactable_on_other_native_desktop(self)
     }
 
     pub fn set_state(&self, state: WindowState) -> Result<()> {

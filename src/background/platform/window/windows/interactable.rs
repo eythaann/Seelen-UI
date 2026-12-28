@@ -17,13 +17,27 @@ use crate::{
 ///
 /// As window properties can change, this should be reevaluated on every change.
 pub(in crate::platform::window) fn is_interactable_window(window: &Window) -> bool {
+    is_interactable_window_inner(window, false)
+}
+
+/// Same criteria as [`is_interactable_window`], except windows cloaked solely with
+/// `DWM_CLOAKED_SHELL` (inactive native virtual desktop) are allowed through.
+pub(in crate::platform::window) fn is_interactable_on_other_native_desktop(
+    window: &Window,
+) -> bool {
+    window.is_cloaked_by_shell_only() && is_interactable_window_inner(window, true)
+}
+
+fn is_interactable_window_inner(window: &Window, allow_shell_cloaked: bool) -> bool {
     // It must be a visible window and not cloaked. Cloaks done by our own buffered animations
     // are transient and must not hide the window (e.g. UWP apps like Settings stay cloaked
     // while suspended, but ours only last for the animation).
-    if !window.is_window()
-        || !window.is_visible()
-        || (window.is_cloaked() && !window.is_cloaked_by_seelen())
-    {
+    let blocked_by_cloak = if allow_shell_cloaked {
+        window.is_cloaked() && !window.is_cloaked_by_shell_only() && !window.is_cloaked_by_seelen()
+    } else {
+        window.is_cloaked() && !window.is_cloaked_by_seelen()
+    };
+    if !window.is_window() || !window.is_visible() || blocked_by_cloak {
         return false;
     }
 
