@@ -1,6 +1,11 @@
-use crate::{error::Result, windows_api::virtual_desktop::RegistryVirtualDesktopManager};
+use crate::{
+    error::Result,
+    windows_api::virtual_desktop::{RegistryVirtualDesktopManager, RegistryVirtualDesktopWatcher},
+};
 
 use super::NativeVirtualDesktop;
+
+pub type NativeVirtualDesktopWatcher = RegistryVirtualDesktopWatcher;
 
 pub fn list_native_virtual_desktops() -> Result<Vec<NativeVirtualDesktop>> {
     let desktops = RegistryVirtualDesktopManager::enum_virtual_desktops()?;
@@ -20,4 +25,11 @@ pub fn list_native_virtual_desktops() -> Result<Vec<NativeVirtualDesktop>> {
             }
         })
         .collect())
+}
+
+pub fn watch_native_virtual_desktops<F>(on_change: F) -> Result<NativeVirtualDesktopWatcher>
+where
+    F: Fn() + Send + Sync + 'static,
+{
+    RegistryVirtualDesktopManager::watch_changes(on_change)
 }

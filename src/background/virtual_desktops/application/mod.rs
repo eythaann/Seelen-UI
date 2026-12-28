@@ -4,8 +4,10 @@ mod storage;
 mod wallpapers;
 
 use std::collections::{HashMap, HashSet};
-use std::sync::LazyLock;
-use std::sync::atomic::{AtomicU32, Ordering};
+use std::sync::{
+    LazyLock, OnceLock,
+    atomic::{AtomicU32, Ordering},
+};
 
 use seelen_core::state::{DesktopWorkspace, VirtualDesktopMonitor, VirtualDesktops, WorkspaceId};
 use seelen_core::system_state::{MonitorId, WindowHandle, WindowIdentity};
@@ -13,7 +15,9 @@ use seelen_core::system_state::{MonitorId, WindowHandle, WindowIdentity};
 use crate::error::{Result, ResultLogExt};
 use crate::event_manager;
 use crate::platform::hook::{HookManager, WindowEvent};
-use crate::platform::virtual_desktop::list_native_virtual_desktops;
+use crate::platform::virtual_desktop::{
+    NativeVirtualDesktopWatcher, list_native_virtual_desktops, watch_native_virtual_desktops,
+};
 use crate::platform::window::{Window, WindowState};
 use crate::system_modules::apps::{UserAppWinEvent, UserAppsManager};
 use crate::system_modules::monitors::{MonitorManager, MonitorManagerEvent};
@@ -195,7 +199,84 @@ impl VdManager {
         Self::subscribe(|_e| {
             storage::request_save();
         });
+
+        static NATIVE_VD_WATCHER: OnceLock<NativeVirtualDesktopWatcher> = OnceLock::new();
+        if NATIVE_VD_WATCHER.get().is_none() {
+            match watch_native_virtual_desktops(|| {
+                Self::instance().sync_native_runtime();
+            }) {
+                Ok(watcher) => {
+                    let _ = NATIVE_VD_WATCHER.set(watcher);
+                }
+                Err(err) => {
+                    log::warn!("Failed to watch native virtual desktop changes: {err}");
+                }
+            }
+        }
         Ok(())
+    }
+
+    /// Runtime sync triggered when the OS virtual desktop registry changes.
+    /// Reconciles native desktops, preserves existing window/pinned assignments while moving
+    /// `DWM_CLOAKED_SHELL` windows to the current native desktop, updates workspace visibility
+    /// if the active workspace changed, revalidates `UserAppsManager`, and emits UI events —
+    /// without holding the `monitors` lock across Win32 or event calls.
+    fn sync_native_runtime(&self) {
+        let sync_outcome = self.sync_native_desktops_and_windows();
+        let moved_any = !sync_outcome.moved_handles.is_empty();
+
+        if !sync_outcome.reconcile_changed && !sync_outcome.active_switched && !moved_any {
+            return;
+        }
+
+        if !sync_outcome.changed_actives.is_empty() {
+            let (to_hide, to_restore) = self.monitors.with_lock(|monitors| {
+                let mut to_hide = Vec::new();
+                let mut to_restore = Vec::new();
+                for (monitor_id, _) in &sync_outcome.changed_actives {
+                    let Some(monitor) = monitors.get(monitor_id) else {
+                        continue;
+                    };
+                    for row in monitor.workspaces.rows() {
+                        for workspace in row {
+                            if &workspace.id == monitor.active_workspace_id() {
+                                to_restore.push(workspace.clone());
+                            } else {
+                                to_hide.push(workspace.clone());
+                            }
+                        }
+                    }
+                }
+                (to_hide, to_restore)
+            });
+
+            for workspace in to_hide {
+                for id in &workspace.windows {
+                    if !sync_outcome.pre_minimized_handles.contains(&id.handle)
+                        && Window::from(id.handle).is_window()
+                        && !Window::from(id.handle).is_minimized()
+                    {
+                        let _ = MINIMIZED_BY_WORKSPACES.insert_sync(id.handle);
+                    }
+                }
+                workspace.hide(false);
+            }
+            for workspace in to_restore {
+                workspace.restore();
+            }
+        }
+
+        if moved_any {
+            UserAppsManager::instance().revalidate();
+        }
+
+        for (monitor, workspace) in sync_outcome.changed_actives {
+            Self::send(VirtualDesktopEvent::DesktopChanged { monitor, workspace });
+        }
+
+        if sync_outcome.reconcile_changed || moved_any {
+            Self::send(VirtualDesktopEvent::StateChanged);
+        }
     }
 
     /// Reconciles native OS virtual desktops with Seelen's per-monitor grids, then moves any
@@ -204,7 +285,7 @@ impl VdManager {
     ///
     /// Returns the handles moved/consolidated during this pass and those that were already
     /// minimized prior to consolidation.
-    fn sync_native_desktops_and_windows(&mut self) -> NativeSyncOutcome {
+    fn sync_native_desktops_and_windows(&self) -> NativeSyncOutcome {
         let native_desktops = match list_native_virtual_desktops() {
             Ok(list) if !list.is_empty() => list,
             Ok(_) => return NativeSyncOutcome::default(),
@@ -215,14 +296,34 @@ impl VdManager {
         };
 
         let mut native_map = storage::load_native_map();
-        let outcome = self.monitors.with_lock(|monitors| {
-            native_sync::reconcile_native_desktops(monitors, &mut native_map, &native_desktops)
+        let (outcome, changed_actives) = self.monitors.with_lock(|monitors| {
+            let before_active: HashMap<MonitorId, WorkspaceId> = monitors
+                .iter()
+                .map(|(id, m)| (id.clone(), m.active_workspace_id().clone()))
+                .collect();
+            let outcome =
+                native_sync::reconcile_native_desktops(monitors, &mut native_map, &native_desktops);
+            let changed_actives: Vec<(MonitorId, WorkspaceId)> = monitors
+                .iter()
+                .filter_map(|(id, m)| {
+                    let active = m.active_workspace_id();
+                    (before_active.get(id) != Some(active)).then(|| (id.clone(), active.clone()))
+                })
+                .collect();
+            self.replace_indexes(monitors);
+            (outcome, changed_actives)
         });
         if outcome.changed {
             storage::save_native_map(&native_map).log_error();
             storage::request_save();
         }
-        self.rebuild_indexes();
+
+        let mut result = NativeSyncOutcome {
+            reconcile_changed: outcome.changed,
+            active_switched: outcome.active_switched,
+            changed_actives,
+            ..Default::default()
+        };
 
         let off_desktop: Vec<Window> = Window::enumerate()
             .unwrap_or_default()
@@ -231,10 +332,9 @@ impl VdManager {
             .collect();
 
         if off_desktop.is_empty() {
-            return NativeSyncOutcome::default();
+            return result;
         }
 
-        let mut result = NativeSyncOutcome::default();
         for window in off_desktop {
             let was_minimized = window.is_minimized();
             let native_id = window.native_virtual_desktop_id();
@@ -252,7 +352,9 @@ impl VdManager {
             let identity = window.id();
             result.moved_handles.insert(identity.handle);
             if was_pinned {
-                if !self.is_pinned(&identity.handle) {
+                if !self.is_pinned(&identity.handle)
+                    && !self.window_index.contains_key(&identity.handle)
+                {
                     self.pinned.push(identity);
                 }
                 continue;
@@ -268,10 +370,19 @@ impl VdManager {
                 .and_then(|id| native_sync::resolve_mapped_workspace(&native_map, id, &monitor_id));
 
             let should_minimize = self.monitors.with_lock(|monitors| {
-                if self.is_pinned(&identity.handle)
-                    || self.window_index.contains_key(&identity.handle)
-                {
+                if self.is_pinned(&identity.handle) {
                     return false;
+                }
+                if let Some(existing_ws_id) = self.window_index.get(&identity.handle, |x| x.clone())
+                {
+                    let Some(owner_monitor_id) =
+                        self.workspace_index.get(&existing_ws_id, |x| x.clone())
+                    else {
+                        return false;
+                    };
+                    return monitors
+                        .get(&owner_monitor_id)
+                        .is_some_and(|m| m.active_workspace_id() != &existing_ws_id);
                 }
                 let Some(monitor) = monitors.get_mut(&monitor_id) else {
                     return false;
@@ -862,6 +973,9 @@ impl VdManager {
 
 #[derive(Default)]
 struct NativeSyncOutcome {
+    reconcile_changed: bool,
+    active_switched: bool,
+    changed_actives: Vec<(MonitorId, WorkspaceId)>,
     moved_handles: HashSet<WindowHandle>,
     pre_minimized_handles: HashSet<WindowHandle>,
 }

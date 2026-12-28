@@ -184,7 +184,9 @@ impl KnownWindows {
         let known: Vec<WindowHandle> = self.hwnds.lock().iter().copied().collect();
         for hwnd in known {
             let window = Window::from(hwnd);
-            if !window.is_interactable_and_not_hidden() {
+            if !window.is_interactable_and_not_hidden()
+                && !(window.is_window() && window.is_cloaked_by_shell_only())
+            {
                 self.drop_window(&window, on_event);
             }
         }

@@ -7,6 +7,7 @@ mod windows;
 use self::windows as imp;
 
 #[cfg(windows)]
+#[allow(unused_imports)]
 pub use self::windows::{get_fixed_runtime_path, is_windows_10};
 
 use seelen_core::system_state::{BundleType, DistributionChannel, InstallInfo};

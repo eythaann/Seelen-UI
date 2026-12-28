@@ -12,6 +12,8 @@ use crate::platform::virtual_desktop::NativeVirtualDesktop;
 pub struct NativeWorkspacesMap {
     #[serde(default)]
     pub mapped_desktops: HashMap<String, HashMap<MonitorId, WorkspaceId>>,
+    #[serde(default)]
+    pub last_native_names: HashMap<String, Option<String>>,
     pub last_active_native_id: Option<String>,
 }
 
@@ -25,12 +27,13 @@ pub struct NativeReconcileOutcome {
 /// `WorkspaceGrid`s.
 ///
 /// - On first run (`mapped_desktops` is empty), maps `VD[0]` to column 0 and extra native
-///   desktops to existing or newly appended columns.
+///   desktops to unclaimed pre-existing empty/unnamed columns or newly appended columns.
 /// - On subsequent runs, prunes removed native GUIDs and imports newly created native desktops
 ///   as new columns.
-/// - Copies native desktop names only onto unnamed Seelen workspaces so custom names survive.
+/// - Syncs native desktop names (including renames and clears) onto workspaces whose names were
+///   not customized in Seelen UI.
 /// - Switches `active_workspace` to the `is_current` native desktop when it is newly imported
-///   or when the user switched native desktops while Seelen was closed.
+///   or when the user switched native desktops outside Seelen.
 pub fn reconcile_native_desktops(
     monitors: &mut HashMap<MonitorId, VirtualDesktopMonitor>,
     map: &mut NativeWorkspacesMap,
@@ -49,6 +52,13 @@ pub fn reconcile_native_desktops(
         outcome.changed = true;
     }
 
+    let before_names_len = map.last_native_names.len();
+    map.last_native_names
+        .retain(|id, _| live_ids.contains(id.as_str()));
+    if map.last_native_names.len() != before_names_len {
+        outcome.changed = true;
+    }
+
     let is_first_run = map.mapped_desktops.is_empty();
     let current_native_id = native_desktops
         .iter()
@@ -57,7 +67,22 @@ pub fn reconcile_native_desktops(
     let active_changed_offline =
         current_native_id.is_some() && map.last_active_native_id.as_deref() != current_native_id;
 
+    let initial_cols: HashMap<MonitorId, usize> = monitors
+        .iter()
+        .map(|(monitor_id, monitor)| (monitor_id.clone(), monitor.workspaces.column_count()))
+        .collect();
+    let mut claimed_ws: HashMap<MonitorId, HashSet<WorkspaceId>> = HashMap::new();
+    for per_monitor in map.mapped_desktops.values() {
+        for (monitor_id, ws_id) in per_monitor {
+            claimed_ws
+                .entry(monitor_id.clone())
+                .or_default()
+                .insert(ws_id.clone());
+        }
+    }
+
     for (idx, vd) in native_desktops.iter().enumerate() {
+        let prev_native_name = map.last_native_names.get(&vd.id).cloned();
         for (monitor_id, monitor) in monitors.iter_mut() {
             let existing_ws = map
                 .mapped_desktops
@@ -69,11 +94,13 @@ pub fn reconcile_native_desktops(
             let (ws_id, newly_mapped) = if let Some(ws_id) = existing_ws {
                 (ws_id, false)
             } else {
-                let ws_id = if is_first_run {
-                    if let Some(cell) = monitor.workspaces.rows()[0]
-                        .get(idx)
-                        .filter(|cell| idx == 0 || (cell.windows.is_empty() && cell.name.is_none()))
-                    {
+                let mon_initial_cols = initial_cols.get(monitor_id).copied().unwrap_or(0);
+                let mon_claimed = claimed_ws.entry(monitor_id.clone()).or_default();
+                let ws_id = if is_first_run && idx < mon_initial_cols {
+                    if let Some(cell) = monitor.workspaces.rows()[0].get(idx).filter(|cell| {
+                        !mon_claimed.contains(&cell.id)
+                            && (idx == 0 || (cell.windows.is_empty() && cell.name.is_none()))
+                    }) {
                         cell.id.clone()
                     } else {
                         monitor.add_workspace_column();
@@ -84,6 +111,7 @@ pub fn reconcile_native_desktops(
                     monitor.workspaces.rows()[0].last().unwrap().id.clone()
                 };
 
+                mon_claimed.insert(ws_id.clone());
                 map.mapped_desktops
                     .entry(vd.id.clone())
                     .or_default()
@@ -92,12 +120,16 @@ pub fn reconcile_native_desktops(
                 (ws_id, true)
             };
 
-            if let Some(name) = vd.name.as_deref()
-                && let Some(ws) = monitor.workspaces.get_by_id_mut(&ws_id)
-                && ws.name.is_none()
-            {
-                ws.name = Some(name.to_owned());
-                outcome.changed = true;
+            if let Some(ws) = monitor.workspaces.get_by_id_mut(&ws_id) {
+                if let Some(prev) = &prev_native_name {
+                    if &ws.name == prev && ws.name != vd.name {
+                        ws.name = vd.name.clone();
+                        outcome.changed = true;
+                    }
+                } else if ws.name.is_none() && vd.name.is_some() {
+                    ws.name = vd.name.clone();
+                    outcome.changed = true;
+                }
             }
 
             if vd.is_current
@@ -107,6 +139,11 @@ pub fn reconcile_native_desktops(
             {
                 outcome.active_switched = true;
             }
+        }
+
+        if map.last_native_names.get(&vd.id) != Some(&vd.name) {
+            map.last_native_names.insert(vd.id.clone(), vd.name.clone());
+            outcome.changed = true;
         }
     }
 
@@ -356,6 +393,120 @@ mod tests {
             monitors[&m1].workspaces.rows()[0][0].name.as_deref(),
             Some("Custom")
         );
+    }
+
+    #[test]
+    fn first_run_does_not_collide_when_occupied_column_forces_append() {
+        let m1 = mid("M1");
+        let mut mon = VirtualDesktopMonitor::create();
+        mon.add_workspace_column();
+        let occupied_col1_id = mon.workspaces.rows()[0][1].id.clone();
+        let wid = seelen_core::system_state::WindowIdentity::from_handle(4242);
+        mon.workspaces.rows_mut()[0][1].windows.push(wid);
+        let mut monitors = HashMap::from([(m1.clone(), mon)]);
+        let mut map = NativeWorkspacesMap::default();
+        let native = vec![
+            vd("{VD-1}", None, true),
+            vd("{VD-2}", None, false),
+            vd("{VD-3}", None, false),
+        ];
+
+        reconcile_native_desktops(&mut monitors, &mut map, &native);
+        let mon = &monitors[&m1];
+        assert_eq!(mon.workspaces.column_count(), 4);
+
+        let ws1 = resolve_mapped_workspace(&map, "{VD-1}", &m1).unwrap();
+        let ws2 = resolve_mapped_workspace(&map, "{VD-2}", &m1).unwrap();
+        let ws3 = resolve_mapped_workspace(&map, "{VD-3}", &m1).unwrap();
+        assert_eq!(ws1, mon.workspaces.rows()[0][0].id);
+        assert_ne!(ws2, occupied_col1_id);
+        assert_ne!(ws3, occupied_col1_id);
+        assert_ne!(ws2, ws3);
+        assert_eq!(ws2, mon.workspaces.rows()[0][2].id);
+        assert_eq!(ws3, mon.workspaces.rows()[0][3].id);
+        assert_eq!(mon.workspaces.rows()[0][1].windows, vec![wid]);
+    }
+
+    #[test]
+    fn subsequent_run_syncs_native_rename() {
+        let m1 = mid("M1");
+        let mut monitors = HashMap::from([(m1.clone(), VirtualDesktopMonitor::create())]);
+        let mut map = NativeWorkspacesMap::default();
+
+        reconcile_native_desktops(&mut monitors, &mut map, &[vd("{VD-1}", Some("Work"), true)]);
+        assert_eq!(
+            monitors[&m1].workspaces.rows()[0][0].name.as_deref(),
+            Some("Work")
+        );
+
+        let outcome = reconcile_native_desktops(
+            &mut monitors,
+            &mut map,
+            &[vd("{VD-1}", Some("Projects"), true)],
+        );
+        assert!(outcome.changed);
+        assert_eq!(
+            monitors[&m1].workspaces.rows()[0][0].name.as_deref(),
+            Some("Projects")
+        );
+        assert_eq!(
+            map.last_native_names.get("{VD-1}"),
+            Some(&Some("Projects".to_owned()))
+        );
+    }
+
+    #[test]
+    fn subsequent_run_clears_name_when_native_name_removed() {
+        let m1 = mid("M1");
+        let mut monitors = HashMap::from([(m1.clone(), VirtualDesktopMonitor::create())]);
+        let mut map = NativeWorkspacesMap::default();
+
+        reconcile_native_desktops(&mut monitors, &mut map, &[vd("{VD-1}", Some("Work"), true)]);
+        assert_eq!(
+            monitors[&m1].workspaces.rows()[0][0].name.as_deref(),
+            Some("Work")
+        );
+
+        let outcome =
+            reconcile_native_desktops(&mut monitors, &mut map, &[vd("{VD-1}", None, true)]);
+        assert!(outcome.changed);
+        assert_eq!(monitors[&m1].workspaces.rows()[0][0].name, None);
+        assert_eq!(map.last_native_names.get("{VD-1}"), Some(&None));
+    }
+
+    #[test]
+    fn subsequent_run_preserves_custom_seelen_name_on_native_rename_or_clear() {
+        let m1 = mid("M1");
+        let mut monitors = HashMap::from([(m1.clone(), VirtualDesktopMonitor::create())]);
+        let mut map = NativeWorkspacesMap::default();
+
+        reconcile_native_desktops(&mut monitors, &mut map, &[vd("{VD-1}", Some("Work"), true)]);
+        monitors.get_mut(&m1).unwrap().workspaces.rows_mut()[0][0].name =
+            Some("MyCustom".to_owned());
+
+        let outcome = reconcile_native_desktops(
+            &mut monitors,
+            &mut map,
+            &[vd("{VD-1}", Some("Projects"), true)],
+        );
+        assert!(outcome.changed);
+        assert_eq!(
+            monitors[&m1].workspaces.rows()[0][0].name.as_deref(),
+            Some("MyCustom")
+        );
+        assert_eq!(
+            map.last_native_names.get("{VD-1}"),
+            Some(&Some("Projects".to_owned()))
+        );
+
+        let outcome =
+            reconcile_native_desktops(&mut monitors, &mut map, &[vd("{VD-1}", None, true)]);
+        assert!(outcome.changed);
+        assert_eq!(
+            monitors[&m1].workspaces.rows()[0][0].name.as_deref(),
+            Some("MyCustom")
+        );
+        assert_eq!(map.last_native_names.get("{VD-1}"), Some(&None));
     }
 
     #[test]
