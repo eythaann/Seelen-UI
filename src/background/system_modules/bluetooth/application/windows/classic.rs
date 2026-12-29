@@ -46,7 +46,9 @@ impl BluetoothDeviceWrapper {
                 Ok(())
             }))?;
 
-        let mut battery = BatteryReader::new(&device.DeviceInformation()?);
+        let info = device.DeviceInformation()?;
+        let is_paired = info.Pairing().and_then(|p| p.IsPaired()).unwrap_or(false);
+        let mut battery = BatteryReader::new(&info, is_paired);
         let state = Self::to_serializable(device_id, &device, &mut battery)?;
 
         let mut wrapper = Self {
@@ -98,6 +100,9 @@ impl BluetoothDeviceWrapper {
             SerializableBluetoothDevice::get_parts_of_class(class_value);
 
         let is_paired = pairing_state.IsPaired()?;
+        if is_paired {
+            battery.resolve_container_if_needed();
+        }
         let is_connected = device.ConnectionStatus()? == BluetoothConnectionStatus::Connected;
         let is_audio = major_service_classes.contains(&BluetoothMajorServiceClass::Audio)
             || major_service_classes.contains(&BluetoothMajorServiceClass::LEaudio)
@@ -118,7 +123,7 @@ impl BluetoothDeviceWrapper {
             is_low_energy: false,
             class_raw: Some(class_value),
             appearance_raw: None,
-            battery_level: battery.read(is_connected),
+            battery_level: battery.read(is_paired && is_connected),
         })
     }
 }
@@ -204,5 +209,6 @@ impl Drop for BluetoothDeviceWrapper {
         self.raw
             .RemoveConnectionStatusChanged(self.connection_status_changed_token)
             .log_error();
+        self.raw.Close().log_error();
     }
 }

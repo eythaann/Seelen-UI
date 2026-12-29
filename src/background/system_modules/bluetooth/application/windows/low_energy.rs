@@ -47,7 +47,9 @@ impl BluetoothLEDeviceWrapper {
                 Ok(())
             }))?;
 
-        let mut battery = BatteryReader::new(&device.DeviceInformation()?);
+        let info = device.DeviceInformation()?;
+        let is_paired = info.Pairing().and_then(|p| p.IsPaired()).unwrap_or(false);
+        let mut battery = BatteryReader::new(&info, is_paired);
         let state = Self::to_serializable(device_id, &device, &mut battery)?;
 
         let mut wrapper = Self {
@@ -113,6 +115,9 @@ impl BluetoothLEDeviceWrapper {
         let pairing_state = device.DeviceInformation()?.Pairing()?;
 
         let is_paired = pairing_state.IsPaired()?;
+        if is_paired {
+            battery.resolve_container_if_needed();
+        }
         let is_connected = device.ConnectionStatus()? == BluetoothConnectionStatus::Connected;
         let appearance_raw = device.Appearance()?.RawValue()?;
 
@@ -131,7 +136,7 @@ impl BluetoothLEDeviceWrapper {
             is_low_energy: true,
             class_raw: None,
             appearance_raw: Some(appearance_raw),
-            battery_level: battery.read(is_connected),
+            battery_level: battery.read(is_paired && is_connected),
         })
     }
 }
@@ -152,5 +157,6 @@ impl Drop for BluetoothLEDeviceWrapper {
                 .RemoveConnectionStatusChanged(self.connection_status_changed_token)
                 .log_error();
         }
+        self.raw.Close().log_error();
     }
 }
