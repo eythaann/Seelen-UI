@@ -6,6 +6,7 @@ use crate::{
     app::emit_to_webviews,
     error::Result,
     platform::{
+        process::Process,
         shell,
         window::{Window, WindowState},
     },
@@ -22,8 +23,10 @@ impl crate::tauri_handlers::Handlers {
 
     pub fn weg_kill_app(webview: tauri::WebviewWindow, id: WindowIdentity) -> Result<()> {
         request_widget_permission(&webview, WidgetPerm::KillProcesses)?;
-        // validated so a reused handle can't make it kill another process
-        Window::try_from(&id)?.process().kill()
+        let window = Window::try_from(&id)?;
+        // Older widgets send just the window handle. Resolve it once before opening the process.
+        let target = if id.is_handle_only() { window.id() } else { id };
+        Process::from_id(target.pid).kill(target.process_created_at)
     }
 
     pub fn weg_toggle_window_state(

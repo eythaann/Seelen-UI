@@ -66,9 +66,9 @@ impl Process {
         Ok(parent)
     }
 
-    /// Forcefully terminates the process, without waiting for it.
-    pub fn kill(&self) -> Result<()> {
-        self.0.kill()
+    /// Request termination only if the PID still belongs to the expected process.
+    pub fn kill(&self, expected_created_at: u64) -> Result<()> {
+        self.0.kill(expected_created_at)
     }
 
     pub fn is_seelen(&self) -> bool {

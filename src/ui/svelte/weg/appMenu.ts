@@ -53,7 +53,7 @@ Widget.self.webview.listen(onAppMenuClick, ({ payload }) => {
   } else if (key === "close") {
     windows.forEach((w) => invoke(SeelenCommand.WegCloseApp, { id: w.id }));
   } else if (key === "kill") {
-    windows.forEach((w) => invoke(SeelenCommand.WegKillApp, { id: w.id }));
+    windows.forEach((w) => invoke(SeelenCommand.WegKillApp, { id: w.id }).catch(console.error));
   } else if (key === "edit_app_icon") {
     const entry = iconPackManager.value.getIconEntry({ path: item.path, umid: item.umid });
     invoke(SeelenCommand.TriggerWidget, {
