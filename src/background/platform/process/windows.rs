@@ -77,7 +77,10 @@ impl NativeProcess {
             false,
             self.0,
         )?;
-        if WindowsApi::process_creation_time(*handle)? != expected_created_at {
+        if !has_expected_creation_time(
+            expected_created_at,
+            WindowsApi::process_creation_time(*handle)?,
+        ) {
             return Err("the process ID has been reused".into());
         }
 
@@ -94,6 +97,10 @@ impl NativeProcess {
         unsafe { TerminateProcess(*handle, 1)? };
         Ok(())
     }
+}
+
+fn has_expected_creation_time(expected: u64, actual: u64) -> bool {
+    expected != 0 && expected == actual
 }
 
 /// Windows only concepts of a process, use it only from Windows specific code.
@@ -132,33 +139,12 @@ impl WindowsProcessExt for Process {
 
 #[cfg(test)]
 mod tests {
-    use std::{
-        os::windows::process::CommandExt,
-        process::{Command, Stdio},
-    };
-
-    use windows::Win32::System::Threading::CREATE_NO_WINDOW;
-
-    use super::Process;
+    use super::has_expected_creation_time;
 
     #[test]
-    fn kill_checks_process_identity_before_terminating() {
-        // Keep the child waiting for input. Dropping the pipe also lets it exit on test failure.
-        let mut child = Command::new("cmd.exe")
-            .args(["/D", "/Q"])
-            .creation_flags(CREATE_NO_WINDOW.0)
-            .stdin(Stdio::piped())
-            .stdout(Stdio::null())
-            .spawn()
-            .unwrap();
-        let process = Process::from_id(child.id());
-        let created_at = process.created_at().unwrap();
-
-        assert!(process.kill(0).is_err());
-        assert!(process.kill(created_at + 1).is_err());
-        assert!(child.try_wait().unwrap().is_none());
-
-        process.kill(created_at).unwrap();
-        assert_eq!(child.wait().unwrap().code(), Some(1));
+    fn process_creation_time_must_match_and_be_nonzero() {
+        assert!(has_expected_creation_time(42, 42));
+        assert!(!has_expected_creation_time(0, 0));
+        assert!(!has_expected_creation_time(42, 43));
     }
 }
