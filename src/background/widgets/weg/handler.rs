@@ -38,8 +38,7 @@ impl crate::tauri_handlers::Handlers {
         if was_focused {
             window.set_state_async(WindowState::Minimized)?;
         } else {
-            window.unminimize()?;
-            window.focus()?;
+            window.activate()?;
         }
         Ok(())
     }

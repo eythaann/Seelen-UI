@@ -22,9 +22,10 @@ use windows::{
         UI::{
             Shell::FOLDERID_System,
             WindowsAndMessaging::{
-                HWND_BOTTOM, HWND_NOTOPMOST, HWND_TOP, HWND_TOPMOST, SET_WINDOW_POS_FLAGS,
-                SHOW_WINDOW_CMD, SW_FORCEMINIMIZE, SW_HIDE, SW_MAXIMIZE, SW_MINIMIZE, SW_NORMAL,
-                SW_RESTORE, SW_SHOW, SW_SHOWNOACTIVATE, WM_CLOSE, WS_EX_TOPMOST, WS_SIZEBOX,
+                GetWindowPlacement, HWND_BOTTOM, HWND_NOTOPMOST, HWND_TOP, HWND_TOPMOST,
+                SET_WINDOW_POS_FLAGS, SHOW_WINDOW_CMD, SW_FORCEMINIMIZE, SW_HIDE, SW_MAXIMIZE,
+                SW_MINIMIZE, SW_NORMAL, SW_RESTORE, SW_SHOW, SW_SHOWNOACTIVATE, WINDOWPLACEMENT,
+                WINDOWPLACEMENT_FLAGS, WM_CLOSE, WPF_RESTORETOMAXIMIZED, WS_EX_TOPMOST, WS_SIZEBOX,
             },
         },
     },
@@ -219,6 +220,18 @@ impl NativeWindow {
                 state,
             })
         }
+    }
+
+    /// Queues the restore of a minimized window. Safe to queue again while the window is busy.
+    pub fn restore_async(&self) -> Result<()> {
+        let mut placement = WINDOWPLACEMENT {
+            length: std::mem::size_of::<WINDOWPLACEMENT>() as u32,
+            ..Default::default()
+        };
+        // The documentation says the flags are always zero, in practice `WPF_RESTORETOMAXIMIZED` is
+        // set. Without it, or if the call fails, this is a plain restore.
+        let _ = unsafe { GetWindowPlacement(self.0, &mut placement) };
+        self.set_state_async(restored_state(placement.flags))
     }
 
     pub fn set_rect(&self, rect: &Rect) -> Result<()> {
@@ -483,6 +496,15 @@ fn to_show_command(state: WindowState) -> SHOW_WINDOW_CMD {
     }
 }
 
+/// A second `SW_RESTORE` unmaximizes a window that the first one maximized, `SW_MAXIMIZE` doesn't.
+fn restored_state(flags: WINDOWPLACEMENT_FLAGS) -> WindowState {
+    if flags.contains(WPF_RESTORETOMAXIMIZED) {
+        WindowState::Maximized
+    } else {
+        WindowState::Restored
+    }
+}
+
 fn to_win32_rect(rect: &Rect) -> RECT {
     RECT {
         left: rect.left,
@@ -498,5 +520,26 @@ fn from_win32_rect(rect: RECT) -> Rect {
         top: rect.top,
         right: rect.right,
         bottom: rect.bottom,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use windows::Win32::UI::WindowsAndMessaging::WPF_SETMINPOSITION;
+
+    use super::*;
+
+    #[test]
+    fn only_windows_minimized_from_maximized_are_maximized() {
+        let none = WINDOWPLACEMENT_FLAGS::default();
+        assert_eq!(restored_state(none), WindowState::Restored);
+        assert_eq!(restored_state(WPF_SETMINPOSITION), WindowState::Restored);
+
+        for flags in [
+            WPF_RESTORETOMAXIMIZED,
+            WPF_RESTORETOMAXIMIZED | WPF_SETMINPOSITION,
+        ] {
+            assert_eq!(restored_state(flags), WindowState::Maximized);
+        }
     }
 }

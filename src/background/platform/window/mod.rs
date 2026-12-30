@@ -12,6 +12,7 @@ use std::{
         LazyLock,
         atomic::{AtomicIsize, Ordering},
     },
+    time::Duration,
 };
 
 use seelen_core::{
@@ -19,7 +20,7 @@ use seelen_core::{
     system_state::{FocusedApp, MonitorId, UserAppWindow, WindowHandle, WindowIdentity, ZOrder},
 };
 
-use crate::{error::Result, utils::lock_free::TracedMutex};
+use crate::{error::Result, get_tokio_handle, utils::lock_free::TracedMutex};
 
 use super::{monitor::Monitor, process::Process};
 
@@ -241,6 +242,31 @@ impl Window {
             return Ok(());
         }
         self.0.focus()
+    }
+
+    /// Brings the window picked by the user to the front, restoring it if minimized.
+    ///
+    /// The restore is queued instead of awaited, so a hung window can't block the caller. The focus
+    /// is requested without waiting for it, while Seelen still has the foreground rights of the click.
+    pub fn activate(&self) -> Result<()> {
+        if !self.is_minimized() {
+            return self.0.focus();
+        }
+        if self.is_uac_prompt() {
+            return self.0.unminimize();
+        }
+
+        self.0.restore_async()?;
+        get_tokio_handle().spawn(self.warn_if_still_minimized());
+        self.0.focus()
+    }
+
+    /// Only reports it: restoring again could undo a minimize requested meanwhile.
+    async fn warn_if_still_minimized(self) {
+        tokio::time::sleep(Duration::from_secs(1)).await;
+        if self.is_minimized() {
+            log::warn!("Window still minimized after requesting its restore: {self:?}");
+        }
     }
 
     pub fn is_dragging(&self) -> bool {
