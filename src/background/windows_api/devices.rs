@@ -13,7 +13,10 @@ use windows::{
 };
 use windows_core::Interface;
 
-use crate::{error::Result, utils::lock_free::TracedMutex};
+use crate::{
+    error::{Result, ResultLogExt},
+    utils::lock_free::TracedMutex,
+};
 
 pub type DeviceId = String;
 
@@ -41,6 +44,10 @@ pub struct DeviceEnumerator {
     enumeration_rx: Receiver<()>,
     enumeration_completed: Arc<AtomicBool>,
     callback: DeviceChangeCallback,
+    added_token: i64,
+    updated_token: i64,
+    removed_token: i64,
+    enumeration_completed_token: i64,
 }
 
 impl DeviceEnumerator {
@@ -114,7 +121,7 @@ impl DeviceEnumerator {
         let callback: DeviceChangeCallback = Arc::new(callback) as DeviceChangeCallback;
 
         // Setup Added event handler
-        {
+        let added_token = {
             let devices = Arc::clone(&devices);
             let callback = callback.clone();
             let enumeration_completed = Arc::clone(&enumeration_completed);
@@ -136,11 +143,11 @@ impl DeviceEnumerator {
                     Ok(())
                 },
             );
-            watcher.Added(&handler)?;
-        }
+            watcher.Added(&handler)?
+        };
 
         // Setup Updated event handler
-        {
+        let updated_token = {
             let callback = callback.clone();
             let handler = TypedEventHandler::new(
                 move |_: windows_core::Ref<DeviceWatcher>,
@@ -153,11 +160,11 @@ impl DeviceEnumerator {
                     Ok(())
                 },
             );
-            watcher.Updated(&handler)?;
-        }
+            watcher.Updated(&handler)?
+        };
 
         // Setup Removed event handler
-        {
+        let removed_token = {
             let devices = Arc::clone(&devices);
             let callback = callback.clone();
             let handler = TypedEventHandler::new(
@@ -179,11 +186,11 @@ impl DeviceEnumerator {
                     Ok(())
                 },
             );
-            watcher.Removed(&handler)?;
-        }
+            watcher.Removed(&handler)?
+        };
 
         // Setup EnumerationCompleted event handler
-        {
+        let enumeration_completed_token = {
             let tx = enumeration_tx.clone();
             let enumeration_completed = Arc::clone(&enumeration_completed);
             let handler = TypedEventHandler::new(
@@ -198,8 +205,8 @@ impl DeviceEnumerator {
                     Ok(())
                 },
             );
-            watcher.EnumerationCompleted(&handler)?;
-        }
+            watcher.EnumerationCompleted(&handler)?
+        };
 
         Ok(Self {
             watcher,
@@ -208,6 +215,10 @@ impl DeviceEnumerator {
             enumeration_rx,
             enumeration_completed,
             callback,
+            added_token,
+            updated_token,
+            removed_token,
+            enumeration_completed_token,
         })
     }
 
@@ -238,6 +249,12 @@ impl DeviceEnumerator {
 
 impl Drop for DeviceEnumerator {
     fn drop(&mut self) {
+        self.watcher.RemoveAdded(self.added_token).log_error();
+        self.watcher.RemoveUpdated(self.updated_token).log_error();
+        self.watcher.RemoveRemoved(self.removed_token).log_error();
+        self.watcher
+            .RemoveEnumerationCompleted(self.enumeration_completed_token)
+            .log_error();
         let _ = self.watcher.Stop();
     }
 }

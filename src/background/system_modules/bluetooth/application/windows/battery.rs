@@ -27,6 +27,8 @@ pub struct BatteryReader {
     info_kind: DeviceInformationKind,
     /// Groups all the PnP nodes of the device
     container_id: Option<GUID>,
+    /// Tracks whether `get_container_id` has already been attempted for this device
+    container_resolved: bool,
     /// Watches the PnP nodes of the container, `Updated` fires on battery changes
     watcher: Option<DeviceEnumerator>,
     /// Last level read from each PnP node of the container (by node id). Several nodes can
@@ -40,20 +42,31 @@ pub struct BatteryReader {
 }
 
 impl BatteryReader {
-    pub fn new(info: &DeviceInformation) -> Self {
+    pub fn new(info: &DeviceInformation, resolve_container: bool) -> Self {
         let info_id = info.Id().unwrap_or_default();
         let info_kind = info
             .Kind()
             .unwrap_or(DeviceInformationKind::AssociationEndpoint);
-        let container_id = get_container_id(&info_id, info_kind);
+        let container_id = resolve_container
+            .then(|| get_container_id(&info_id, info_kind))
+            .flatten();
         Self {
             info_id,
             info_kind,
             container_id,
+            container_resolved: resolve_container,
             watcher: None,
             node_levels: HashMap::new(),
             freshest_node: None,
             diagnosed: false,
+        }
+    }
+
+    /// Resolves the container id at most once when transitioning from unpaired to paired.
+    pub fn resolve_container_if_needed(&mut self) {
+        if !self.container_resolved {
+            self.container_resolved = true;
+            self.container_id = get_container_id(&self.info_id, self.info_kind);
         }
     }
 
@@ -65,6 +78,7 @@ impl BatteryReader {
         if self.watcher.is_some() {
             return;
         }
+        self.resolve_container_if_needed();
         let Some(container_id) = &self.container_id else {
             return;
         };

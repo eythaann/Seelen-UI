@@ -82,10 +82,10 @@ impl BluetoothSystem for WindowsBluetooth {
 
     async fn forget(&self, id: String) -> Result<()> {
         let state = BluetoothState::instance();
-        let device = if let Some(classic) = state.devices.get(&id, |d| d.raw.clone()) {
-            classic.DeviceInformation()?
-        } else if let Some(le) = state.le_devices.get(&id, |d| d.raw.clone()) {
-            le.DeviceInformation()?
+        let device = if let Some(info) = state.devices.get(&id, |d| d.raw.DeviceInformation()) {
+            info?
+        } else if let Some(info) = state.le_devices.get(&id, |d| d.raw.DeviceInformation()) {
+            info?
         } else {
             return Ok(());
         };
@@ -118,7 +118,8 @@ enum BluetoothDeviceType {
 #[derive(Debug, Clone, PartialEq, Eq)]
 #[allow(clippy::enum_variant_names)]
 enum RawBluetoothEvent {
-    DeviceAdded(String, BluetoothDeviceType),
+    DeviceAdded(String, BluetoothDeviceType, Option<u64>),
     DeviceUpdated(String, BluetoothDeviceType),
     DeviceRemoved(String, BluetoothDeviceType),
+    DevicesChanged,
 }

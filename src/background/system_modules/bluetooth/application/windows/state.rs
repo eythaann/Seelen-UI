@@ -1,4 +1,7 @@
-use std::sync::{Arc, LazyLock};
+use std::sync::{
+    Arc, LazyLock,
+    atomic::{AtomicU64, Ordering},
+};
 
 use arc_swap::ArcSwapOption;
 use seelen_core::system_state::{
@@ -52,6 +55,7 @@ pub struct BluetoothState {
     // Discovery/scanning enumerators (unpaired devices)
     discovery_classic_enumerator: ArcSwapOption<DeviceEnumerator>,
     discovery_le_enumerator: ArcSwapOption<DeviceEnumerator>,
+    scan_generation: AtomicU64,
 
     // Pairing state
     pending_pair_requests: SyncHashMap<DeviceId, PendingPairRequest>,
@@ -63,9 +67,15 @@ unsafe impl Sync for BluetoothState {}
 event_manager!(BluetoothState, RawBluetoothEvent);
 
 /// Helper function to map DeviceEvent to RawBluetoothEvent and handle it
-fn handle_device_event(event: DeviceEvent, device_type: BluetoothDeviceType) {
+fn handle_device_event(
+    event: DeviceEvent,
+    device_type: BluetoothDeviceType,
+    discovery_generation: Option<u64>,
+) {
     let bt_event = match event {
-        DeviceEvent::Added(id) => RawBluetoothEvent::DeviceAdded(id, device_type),
+        DeviceEvent::Added(id) => {
+            RawBluetoothEvent::DeviceAdded(id, device_type, discovery_generation)
+        }
         DeviceEvent::Updated(id) => RawBluetoothEvent::DeviceUpdated(id, device_type),
         DeviceEvent::Removed(id) => RawBluetoothEvent::DeviceRemoved(id, device_type),
     };
@@ -82,6 +92,7 @@ impl BluetoothState {
             le_enumerator: None,
             discovery_classic_enumerator: ArcSwapOption::from(None),
             discovery_le_enumerator: ArcSwapOption::from(None),
+            scan_generation: AtomicU64::new(0),
             pending_pair_requests: SyncHashMap::new(),
         }
     }
@@ -94,7 +105,7 @@ impl BluetoothState {
         // Initialize Bluetooth classic devices enumerator
         let classic_enumerator =
             DeviceEnumerator::new(BluetoothDevice::GetDeviceSelector()?.to_string(), |event| {
-                handle_device_event(event, BluetoothDeviceType::Classic)
+                handle_device_event(event, BluetoothDeviceType::Classic, None)
             })?;
 
         // Start enumeration and get initial Bluetooth classic devices
@@ -117,7 +128,7 @@ impl BluetoothState {
         // Initialize Bluetooth LE devices enumerator
         let le_enumerator = DeviceEnumerator::new(
             BluetoothLEDevice::GetDeviceSelector()?.to_string(),
-            |event| handle_device_event(event, BluetoothDeviceType::LowEnergy),
+            |event| handle_device_event(event, BluetoothDeviceType::LowEnergy, None),
         )?;
 
         // Start enumeration and get initial Bluetooth LE devices
@@ -147,16 +158,54 @@ impl BluetoothState {
 
     fn on_event(&self, event: &RawBluetoothEvent) -> Result<()> {
         match event {
-            RawBluetoothEvent::DeviceAdded(id, device_type) => match device_type {
-                BluetoothDeviceType::Classic => {
-                    let wrapper = BluetoothDeviceWrapper::create(id)?;
-                    self.devices.upsert(id.clone(), wrapper);
+            RawBluetoothEvent::DeviceAdded(id, device_type, discovery_generation) => {
+                // Ignore stale discovery events queued before scanning stopped or restarted (#2146).
+                if let Some(event_gen) = *discovery_generation
+                    && !should_accept_discovery_event(
+                        self.is_scanning(),
+                        self.scan_generation.load(Ordering::Acquire),
+                        event_gen,
+                    )
+                {
+                    return Ok(());
                 }
-                BluetoothDeviceType::LowEnergy => {
-                    let wrapper = BluetoothLEDeviceWrapper::create(id)?;
-                    self.le_devices.upsert(id.clone(), wrapper);
+                match device_type {
+                    BluetoothDeviceType::Classic => {
+                        let wrapper = BluetoothDeviceWrapper::create(id)?;
+                        // Re-check under the map lock so stop_scanning() cannot race between
+                        // wrapper creation and insertion. Drop rejected/replaced wrappers outside.
+                        let dropped = self.devices.with_lock(|map| {
+                            if let Some(event_gen) = *discovery_generation
+                                && !should_accept_discovery_event(
+                                    self.is_scanning(),
+                                    self.scan_generation.load(Ordering::Acquire),
+                                    event_gen,
+                                )
+                            {
+                                return Some(wrapper);
+                            }
+                            map.insert(id.clone(), wrapper)
+                        });
+                        drop(dropped);
+                    }
+                    BluetoothDeviceType::LowEnergy => {
+                        let wrapper = BluetoothLEDeviceWrapper::create(id)?;
+                        let dropped = self.le_devices.with_lock(|map| {
+                            if let Some(event_gen) = *discovery_generation
+                                && !should_accept_discovery_event(
+                                    self.is_scanning(),
+                                    self.scan_generation.load(Ordering::Acquire),
+                                    event_gen,
+                                )
+                            {
+                                return Some(wrapper);
+                            }
+                            map.insert(id.clone(), wrapper)
+                        });
+                        drop(dropped);
+                    }
                 }
-            },
+            }
             RawBluetoothEvent::DeviceUpdated(id, device_type) => match device_type {
                 BluetoothDeviceType::Classic => {
                     self.devices.get(id, |device| {
@@ -180,8 +229,14 @@ impl BluetoothState {
                     }
                 }
             }
+            RawBluetoothEvent::DevicesChanged => {}
         }
         Ok(())
+    }
+
+    fn is_scanning(&self) -> bool {
+        self.discovery_classic_enumerator.load().is_some()
+            || self.discovery_le_enumerator.load().is_some()
     }
 
     pub fn get_classic_devices(&self) -> Vec<SerializableBluetoothDevice> {
@@ -210,41 +265,100 @@ impl BluetoothState {
     /// Uses GetDeviceSelectorFromPairingState(false) which automatically turns on system scanning
     pub fn start_scanning(&self) -> Result<()> {
         // If already scanning, do nothing
-        if self.discovery_classic_enumerator.load().is_some()
-            || self.discovery_le_enumerator.load().is_some()
-        {
+        if self.is_scanning() {
             return Ok(());
         }
 
-        // Start scanning for unpaired classic Bluetooth devices
-        let classic_selector = BluetoothDevice::GetDeviceSelectorFromPairingState(false)?;
-        let discovery_classic_enumerator =
-            DeviceEnumerator::new(classic_selector.to_string(), |event| {
-                handle_device_event(event, BluetoothDeviceType::Classic)
-            })?;
+        let scan_gen = self
+            .scan_generation
+            .fetch_add(1, Ordering::AcqRel)
+            .wrapping_add(1);
 
-        discovery_classic_enumerator.start()?;
+        // Store each watcher before start() so Added callbacks fired right as WinRT Start()
+        // runs already observe is_scanning() == true (#2146).
+        let classic_selector = BluetoothDevice::GetDeviceSelectorFromPairingState(false)?;
+        let discovery_classic_enumerator = Arc::new(DeviceEnumerator::new(
+            classic_selector.to_string(),
+            move |event| handle_device_event(event, BluetoothDeviceType::Classic, Some(scan_gen)),
+        )?);
+        if self.scan_generation.load(Ordering::Acquire) != scan_gen {
+            return Ok(());
+        }
         self.discovery_classic_enumerator
-            .store(Some(Arc::new(discovery_classic_enumerator)));
+            .store(Some(Arc::clone(&discovery_classic_enumerator)));
+        if let Err(err) = discovery_classic_enumerator.start() {
+            if self.scan_generation.load(Ordering::Acquire) == scan_gen {
+                self.discovery_classic_enumerator.store(None);
+            }
+            return Err(err);
+        }
+        if self.scan_generation.load(Ordering::Acquire) != scan_gen {
+            return Ok(());
+        }
 
         // Start scanning for unpaired Bluetooth LE devices
         let le_selector = BluetoothLEDevice::GetDeviceSelectorFromPairingState(false)?;
-        let discovery_le_enumerator = DeviceEnumerator::new(le_selector.to_string(), |event| {
-            handle_device_event(event, BluetoothDeviceType::LowEnergy)
-        })?;
-
-        discovery_le_enumerator.start()?;
+        let discovery_le_enumerator = Arc::new(DeviceEnumerator::new(
+            le_selector.to_string(),
+            move |event| handle_device_event(event, BluetoothDeviceType::LowEnergy, Some(scan_gen)),
+        )?);
+        if self.scan_generation.load(Ordering::Acquire) != scan_gen {
+            return Ok(());
+        }
         self.discovery_le_enumerator
-            .store(Some(Arc::new(discovery_le_enumerator)));
+            .store(Some(Arc::clone(&discovery_le_enumerator)));
+        if let Err(err) = discovery_le_enumerator.start() {
+            if self.scan_generation.load(Ordering::Acquire) == scan_gen {
+                self.discovery_classic_enumerator.store(None);
+                self.discovery_le_enumerator.store(None);
+            }
+            return Err(err);
+        }
+        if self.scan_generation.load(Ordering::Acquire) != scan_gen {
+            return Ok(());
+        }
 
         Ok(())
     }
 
-    /// Stop scanning for unpaired Bluetooth devices
+    /// Stop scanning for unpaired Bluetooth devices and drop cached unpaired device wrappers.
     pub fn stop_scanning(&self) -> Result<()> {
-        // Discovery enumerators are automatically stopped via Drop trait
+        // Advance generation and clear enumerators first so racing discovery events are rejected.
+        self.scan_generation.fetch_add(1, Ordering::AcqRel);
         self.discovery_classic_enumerator.store(None);
         self.discovery_le_enumerator.store(None);
+
+        let mut classic_entries = Vec::new();
+        self.devices.for_each(|(id, wrapper)| {
+            classic_entries.push((id.clone(), wrapper.state.paired));
+        });
+        let evict_classic = unpaired_ids_to_evict(&classic_entries, |id| {
+            self.pending_pair_requests.contains_key(id)
+        });
+
+        let mut le_entries = Vec::new();
+        self.le_devices.for_each(|(id, wrapper)| {
+            le_entries.push((id.clone(), wrapper.state.paired));
+        });
+        let evict_le = unpaired_ids_to_evict(&le_entries, |id| {
+            self.pending_pair_requests.contains_key(id)
+        });
+
+        let mut evicted = false;
+        for id in evict_classic {
+            if self.devices.remove(&id).is_some() {
+                evicted = true;
+            }
+        }
+        for id in evict_le {
+            if self.le_devices.remove(&id).is_some() {
+                evicted = true;
+            }
+        }
+        if evicted {
+            Self::send(RawBluetoothEvent::DevicesChanged);
+        }
+
         Ok(())
     }
 
@@ -596,5 +710,52 @@ impl Drop for PendingPairRequest {
             let _ = deferral.Complete();
         }
         let _ = self.handler.RemovePairingRequested(self.event_token);
+    }
+}
+
+/// Returns whether a discovery `DeviceAdded` event still belongs to the active scan session.
+fn should_accept_discovery_event(is_scanning: bool, current_gen: u64, event_gen: u64) -> bool {
+    is_scanning && current_gen == event_gen
+}
+
+/// Returns the ids of unpaired devices that can be evicted once scanning stops, keeping any
+/// device with an in-flight pairing request.
+fn unpaired_ids_to_evict(
+    devices: &[(DeviceId, bool)],
+    has_pending_pair: impl Fn(&str) -> bool,
+) -> Vec<DeviceId> {
+    devices
+        .iter()
+        .filter(|(id, paired)| !*paired && !has_pending_pair(id))
+        .map(|(id, _)| id.clone())
+        .collect()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{should_accept_discovery_event, unpaired_ids_to_evict};
+
+    #[test]
+    fn evicts_only_unpaired_devices_without_pending_pair_request() {
+        let devices = vec![
+            ("paired".to_string(), true),
+            ("unpaired-idle".to_string(), false),
+            ("unpaired-pairing".to_string(), false),
+        ];
+        let evicted = unpaired_ids_to_evict(&devices, |id| id == "unpaired-pairing");
+        assert_eq!(evicted, vec!["unpaired-idle".to_string()]);
+    }
+
+    #[test]
+    fn returns_empty_when_all_devices_are_paired() {
+        let devices = vec![("a".to_string(), true), ("b".to_string(), true)];
+        assert!(unpaired_ids_to_evict(&devices, |_| false).is_empty());
+    }
+
+    #[test]
+    fn accepts_only_active_matching_scan_generation() {
+        assert!(should_accept_discovery_event(true, 3, 3));
+        assert!(!should_accept_discovery_event(false, 3, 3));
+        assert!(!should_accept_discovery_event(true, 4, 3));
     }
 }

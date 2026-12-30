@@ -13,6 +13,11 @@
   accent color and goes a step darker in dark mode.
 - wallpaper: the previous default wallpapers (Seelen UI 2025 and 2026) are now bundled as selectable resources.
 
+### fix
+
+- bluetooth: evict unpaired devices, skip unpaired battery container queries, and close WinRT handles and watcher
+  subscriptions when scanning stops (#2146).
+
 ## [2.8.13]
 
 ### features
