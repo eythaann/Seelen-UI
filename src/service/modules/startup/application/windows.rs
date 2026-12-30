@@ -76,6 +76,7 @@ impl StartupSystem for WindowsStartup {
 
             let settings = task.Settings()?;
             settings.SetPriority(2)?;
+            settings.SetExecutionTimeLimit(&"PT0S".into())?;
             settings.SetHidden(VARIANT_TRUE)?;
             settings.SetAllowDemandStart(VARIANT_TRUE)?;
             settings.SetDisallowStartIfOnBatteries(VARIANT_FALSE)?;
