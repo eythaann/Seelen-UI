@@ -35,12 +35,6 @@ static LAST_DRAGGED_WINDOW: AtomicIsize = AtomicIsize::new(0);
 static RECT_BEFORE_DRAG: LazyLock<TracedMutex<Option<Rect>>> =
     LazyLock::new(|| TracedMutex::new(None));
 
-/// Windows with a restore queued by [`Window::activate`] that they didn't process yet.
-/// By identity, so a new window that reuses the handle of a closed one is not taken as restoring.
-static RESTORING_WINDOWS: LazyLock<scc::HashSet<WindowIdentity>> = LazyLock::new(scc::HashSet::new);
-const RESTORE_CHECK_INTERVAL: Duration = Duration::from_millis(20);
-const RESTORE_CHECKS: u32 = 50;
-
 /// A native top-level or child window of any application.
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub struct Window(imp::NativeWindow);
@@ -198,10 +192,6 @@ impl Window {
 
     /// Like [`Window::set_state`] but without waiting for the window to process it.
     pub fn set_state_async(&self, state: WindowState) -> Result<()> {
-        if state == WindowState::Minimized {
-            // minimized again before being restored, so the next activation has to restore it
-            RESTORING_WINDOWS.remove_sync(&self.id());
-        }
         self.0.set_state_async(state)
     }
 
@@ -266,34 +256,17 @@ impl Window {
             return self.0.unminimize();
         }
 
-        // Not queued twice while pending: a restore on an already restored window unmaximizes it.
-        let id = self.id();
-        if RESTORING_WINDOWS.insert_sync(id).is_ok() {
-            if let Err(err) = self.0.set_state_async(WindowState::Restored) {
-                RESTORING_WINDOWS.remove_sync(&id);
-                return Err(err);
-            }
-            get_tokio_handle().spawn(self.watch_restore(id));
-        }
+        self.0.restore_async()?;
+        get_tokio_handle().spawn(self.warn_if_still_minimized());
         self.0.focus()
     }
 
-    /// Only reports a window that ignores the restore. It is not sent again, as a late window would
-    /// process both, and it could undo a minimize requested meanwhile.
-    async fn watch_restore(self, id: WindowIdentity) {
-        for _ in 0..RESTORE_CHECKS {
-            tokio::time::sleep(RESTORE_CHECK_INTERVAL).await;
-            if !RESTORING_WINDOWS.contains_sync(&id) {
-                return;
-            }
-            // closed (its handle may belong to another window by now) or already restored
-            if self.id() != id || !self.is_minimized() {
-                RESTORING_WINDOWS.remove_sync(&id);
-                return;
-            }
+    /// Only reports it: restoring again could undo a minimize requested meanwhile.
+    async fn warn_if_still_minimized(self) {
+        tokio::time::sleep(Duration::from_secs(1)).await;
+        if self.is_minimized() {
+            log::warn!("Window still minimized after requesting its restore: {self:?}");
         }
-        RESTORING_WINDOWS.remove_sync(&id);
-        log::warn!("Window still minimized after requesting its restore: {self:?}");
     }
 
     pub fn is_dragging(&self) -> bool {
