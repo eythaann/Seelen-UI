@@ -274,34 +274,49 @@ impl BluetoothState {
             .fetch_add(1, Ordering::AcqRel)
             .wrapping_add(1);
 
-        // Start scanning for unpaired classic Bluetooth devices
+        // Store each watcher before start() so Added callbacks fired right as WinRT Start()
+        // runs already observe is_scanning() == true (#2146).
         let classic_selector = BluetoothDevice::GetDeviceSelectorFromPairingState(false)?;
-        let discovery_classic_enumerator =
-            DeviceEnumerator::new(classic_selector.to_string(), move |event| {
-                handle_device_event(event, BluetoothDeviceType::Classic, Some(scan_gen))
-            })?;
-
-        discovery_classic_enumerator.start()?;
+        let discovery_classic_enumerator = Arc::new(DeviceEnumerator::new(
+            classic_selector.to_string(),
+            move |event| handle_device_event(event, BluetoothDeviceType::Classic, Some(scan_gen)),
+        )?);
         if self.scan_generation.load(Ordering::Acquire) != scan_gen {
             return Ok(());
         }
         self.discovery_classic_enumerator
-            .store(Some(Arc::new(discovery_classic_enumerator)));
+            .store(Some(Arc::clone(&discovery_classic_enumerator)));
+        if let Err(err) = discovery_classic_enumerator.start() {
+            if self.scan_generation.load(Ordering::Acquire) == scan_gen {
+                self.discovery_classic_enumerator.store(None);
+            }
+            return Err(err);
+        }
+        if self.scan_generation.load(Ordering::Acquire) != scan_gen {
+            return Ok(());
+        }
 
         // Start scanning for unpaired Bluetooth LE devices
         let le_selector = BluetoothLEDevice::GetDeviceSelectorFromPairingState(false)?;
-        let discovery_le_enumerator =
-            DeviceEnumerator::new(le_selector.to_string(), move |event| {
-                handle_device_event(event, BluetoothDeviceType::LowEnergy, Some(scan_gen))
-            })?;
-
-        discovery_le_enumerator.start()?;
+        let discovery_le_enumerator = Arc::new(DeviceEnumerator::new(
+            le_selector.to_string(),
+            move |event| handle_device_event(event, BluetoothDeviceType::LowEnergy, Some(scan_gen)),
+        )?);
         if self.scan_generation.load(Ordering::Acquire) != scan_gen {
-            self.discovery_classic_enumerator.store(None);
             return Ok(());
         }
         self.discovery_le_enumerator
-            .store(Some(Arc::new(discovery_le_enumerator)));
+            .store(Some(Arc::clone(&discovery_le_enumerator)));
+        if let Err(err) = discovery_le_enumerator.start() {
+            if self.scan_generation.load(Ordering::Acquire) == scan_gen {
+                self.discovery_classic_enumerator.store(None);
+                self.discovery_le_enumerator.store(None);
+            }
+            return Err(err);
+        }
+        if self.scan_generation.load(Ordering::Acquire) != scan_gen {
+            return Ok(());
+        }
 
         Ok(())
     }
