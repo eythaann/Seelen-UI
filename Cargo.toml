@@ -71,7 +71,7 @@ slu-ipc = { path = "libs/slu-ipc" }
 slu-macros = { path = "libs/slu-macros" }
 slu-utils = { path = "libs/utils" }
 positioning = { path = "libs/positioning" }
-sysinfo = "0.39.6"
+sysinfo = "0.40.5"
 # Tauri is pinned exactly ("=") on purpose: it must only ever change through
 # `just tauri-update` (scripts/UpdateTauri.ts), never float via `cargo update` or
 # dependabot. Keep the `=` prefix; the update script passes `--pinned` to bump these.
