@@ -21,15 +21,19 @@ use crate::{
 /// Grouping rules:
 ///   1. Window has a umid  → matched only by exact umid equality. Path is not used.
 ///      If no item has that umid, a new item will be created for it.
-///   2. Window has no umid → matched by exact path (item.relaunch.command or item.path).
+///   2. Window has no umid → matched by exact path (item.relaunch.command, or item.path when
+///      the item has no umid).
 ///
-/// note: on update of this function check src\ui\react\weg\modules\shared\state\windows.ts both should work the same
+/// note: on update of this function check src\ui\svelte\weg\state\dockWindows.ts both should work the same
 fn get_windows_for_item<'a>(
     item: &WegItemData,
     interactables: &'a [UserAppWindow],
 ) -> Vec<&'a UserAppWindow> {
     let item_command = item.relaunch.as_ref().map(|r| r.command.to_lowercase());
-    let item_path = item.path.to_string_lossy().to_lowercase();
+    let item_path = match item.umid {
+        Some(_) => None,
+        None => Some(item.path.to_string_lossy().to_lowercase()),
+    };
 
     interactables
         .iter()
@@ -49,7 +53,8 @@ fn get_windows_for_item<'a>(
                 return false;
             }
 
-            item_command.as_deref() == Some(win_path.as_str()) || item_path == win_path
+            item_command.as_deref() == Some(win_path.as_str())
+                || item_path.as_deref() == Some(win_path.as_str())
         })
         .collect()
 }
