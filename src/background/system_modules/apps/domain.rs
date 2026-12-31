@@ -39,6 +39,9 @@ pub trait AppsSystem: Sized + Send + Sync {
 
     /// Minimizes (or restores) every window.
     fn toggle_desktop(&self) -> Result<()>;
+
+    /// Re-checks known and top-level windows immediately instead of waiting for the next poll.
+    fn revalidate(&self);
 }
 
 #[derive(Debug, Clone)]

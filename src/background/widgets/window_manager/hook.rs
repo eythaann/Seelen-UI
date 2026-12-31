@@ -193,7 +193,14 @@ impl WindowManagerV2 {
             }
             VirtualDesktopEvent::WindowAdded { window, desktop } => {
                 let window = &Window::from(window);
-                if !state.is_managed(window) && Self::should_be_managed(window) {
+                // Windows imported onto an inactive workspace are minimized by `VdManager`
+                // to hide them; manage them like startup does so they tile when restored.
+                let should_manage = if MINIMIZED_BY_WORKSPACES.contains_sync(&window.handle()) {
+                    Self::should_be_managed_ignoring_minimized(window)
+                } else {
+                    Self::should_be_managed(window)
+                };
+                if !state.is_managed(window) && should_manage {
                     state.add_to_layout(window, &desktop);
                     TwmState::send(TwmStateEvent::Changed);
                 }

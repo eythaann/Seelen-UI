@@ -14,6 +14,12 @@ pub mod wpn_service;
 
 pub use devices::*;
 
+use self::virtual_desktop::{
+    CLSID_IMMERSIVE_SHELL, IApplicationViewCollectionVtbl, IID_APPLICATION_VIEW_COLLECTION,
+    IID_APPLICATION_VIEW_COLLECTION_ALT, IID_VIRTUAL_DESKTOP_PINNED_APPS,
+    IVirtualDesktopPinnedAppsVtbl, RawComPtr, SID_VIRTUAL_DESKTOP_PINNED_APPS, query_raw_service,
+};
+
 use itertools::Itertools;
 use slu_utils::windows::{Com, MonitorEnumerator, WindowsString};
 use types::ProcessInformationFlag;
@@ -77,7 +83,10 @@ use windows::{
             FileSystem::WIN32_FIND_DATAW,
         },
         System::{
-            Com::{IDispatch, IPersistFile, IServiceProvider, STGM_READ},
+            Com::{
+                CLSCTX_LOCAL_SERVER, CoCreateInstance, IDispatch, IPersistFile, IServiceProvider,
+                STGM_READ,
+            },
             Environment::ExpandEnvironmentStringsW,
             LibraryLoader::GetModuleHandleW,
             Power::{GetSystemPowerStatus, SYSTEM_POWER_STATUS, SetSuspendState},
@@ -315,6 +324,12 @@ impl WindowsApi {
             cloaked,
             DWM_CLOAKED_APP | DWM_CLOAKED_SHELL | DWM_CLOAKED_INHERITED
         ))
+    }
+
+    pub fn is_cloaked_by_shell_only(hwnd: HWND) -> Result<bool> {
+        let mut cloaked: u32 = 0;
+        Self::dwm_get_window_attribute(hwnd, DWMWA_CLOAKED, &mut cloaked)?;
+        Ok(cloaked == DWM_CLOAKED_SHELL)
     }
 
     /// Sets the visibility state of a window created by the calling thread (could cause a deadlock)
@@ -965,25 +980,89 @@ impl WindowsApi {
         })
     }
 
-    pub fn _get_virtual_desktop_manager() -> Result<IVirtualDesktopManager> {
+    pub fn get_virtual_desktop_manager() -> Result<IVirtualDesktopManager> {
         Ok(Com::create_instance(&VirtualDesktopManager)?)
     }
 
-    pub fn _get_virtual_desktop_id(hwnd: HWND) -> Result<GUID> {
-        let manager = Self::_get_virtual_desktop_manager()?;
-        let mut desktop_id = GUID::zeroed();
-        let mut attempt = 0;
-        while desktop_id.to_u128() == 0 && attempt < 10 {
-            attempt += 1;
-            sleep(Duration::from_millis(30));
-            if let Ok(desktop) = unsafe { manager.GetWindowDesktopId(hwnd) } {
-                desktop_id = desktop
+    pub fn get_virtual_desktop_id(hwnd: HWND) -> Result<GUID> {
+        Com::run_with_context(|| {
+            let manager = Self::get_virtual_desktop_manager()?;
+            let mut desktop_id = GUID::zeroed();
+            let mut attempt = 0;
+            while desktop_id.to_u128() == 0 && attempt < 10 {
+                attempt += 1;
+                if let Ok(desktop) = unsafe { manager.GetWindowDesktopId(hwnd) } {
+                    desktop_id = desktop;
+                }
+                if desktop_id.to_u128() == 0 {
+                    sleep(Duration::from_millis(30));
+                }
             }
-        }
-        if desktop_id.to_u128() == 0 {
-            return Err(format!("Failed to get desktop id for: {hwnd:?}").into());
-        }
-        Ok(desktop_id)
+            if desktop_id.to_u128() == 0 {
+                return Err(format!("Failed to get desktop id for: {hwnd:?}").into());
+            }
+            Ok(desktop_id)
+        })
+    }
+
+    /// Moves a foreign top-level window onto the current native virtual desktop using
+    /// `ImmersiveShell` -> `IApplicationViewCollection::GetViewForHwnd` +
+    /// `IVirtualDesktopPinnedApps` (`PinView` + `UnpinView`).
+    ///
+    /// Returns `Ok(true)` if the window was already pinned across all native desktops (left
+    /// pinned), or `Ok(false)` if it was unpinned and moved onto the current native desktop.
+    pub fn move_window_to_current_virtual_desktop(hwnd: HWND) -> Result<bool> {
+        Com::run_with_context(|| {
+            let service_provider: IServiceProvider =
+                unsafe { CoCreateInstance(&CLSID_IMMERSIVE_SHELL, None, CLSCTX_LOCAL_SERVER)? };
+
+            let view_collection = query_raw_service(
+                &service_provider,
+                &IID_APPLICATION_VIEW_COLLECTION,
+                &IID_APPLICATION_VIEW_COLLECTION,
+            )
+            .or_else(|_| {
+                query_raw_service(
+                    &service_provider,
+                    &IID_APPLICATION_VIEW_COLLECTION_ALT,
+                    &IID_APPLICATION_VIEW_COLLECTION_ALT,
+                )
+            })?;
+
+            let mut raw_view: *mut std::ffi::c_void = std::ptr::null_mut();
+            let hr = unsafe {
+                let vtbl =
+                    &*(*(view_collection.as_raw() as *const *const IApplicationViewCollectionVtbl));
+                (vtbl.get_view_for_hwnd)(view_collection.as_raw(), hwnd, &mut raw_view)
+            };
+            hr.ok()?;
+            let view = RawComPtr::from_raw(raw_view).ok_or("GetViewForHwnd returned null view")?;
+
+            let pinned_apps = query_raw_service(
+                &service_provider,
+                &SID_VIRTUAL_DESKTOP_PINNED_APPS,
+                &IID_VIRTUAL_DESKTOP_PINNED_APPS,
+            )?;
+
+            let mut is_pinned = windows_core::BOOL::default();
+            let hr = unsafe {
+                let vtbl =
+                    &*(*(pinned_apps.as_raw() as *const *const IVirtualDesktopPinnedAppsVtbl));
+                (vtbl.is_view_pinned)(pinned_apps.as_raw(), view.as_raw(), &mut is_pinned)
+            };
+            hr.ok()?;
+            if is_pinned.as_bool() {
+                return Ok(true);
+            }
+
+            unsafe {
+                let vtbl =
+                    &*(*(pinned_apps.as_raw() as *const *const IVirtualDesktopPinnedAppsVtbl));
+                (vtbl.pin_view)(pinned_apps.as_raw(), view.as_raw()).ok()?;
+                (vtbl.unpin_view)(pinned_apps.as_raw(), view.as_raw()).ok()?;
+            }
+            Ok(false)
+        })
     }
 
     /// https://learn.microsoft.com/en-us/windows/win32/api/winuser/nf-winuser-exitwindowsex

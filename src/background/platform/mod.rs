@@ -20,6 +20,7 @@ pub mod process;
 pub mod session;
 pub mod shell;
 pub mod startup;
+pub mod virtual_desktop;
 pub mod window;
 
 #[cfg(windows)]

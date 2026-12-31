@@ -73,6 +73,12 @@ impl UserAppsManager {
         self.interactable_windows.any(|w| w.id.handle == hwnd)
     }
 
+    /// Re-evaluates known and top-level windows immediately (e.g. after moving off-desktop
+    /// windows onto the current native virtual desktop during startup).
+    pub fn revalidate(&self) {
+        self.platform.revalidate();
+    }
+
     /// Single locked check-and-insert, so a window reported twice is not duplicated.
     fn add_window(&self, mut window: UserAppWindow) {
         let hwnd = window.id.handle;
