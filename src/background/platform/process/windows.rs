@@ -99,10 +99,6 @@ impl NativeProcess {
     }
 }
 
-fn has_expected_creation_time(expected: u64, actual: u64) -> bool {
-    expected != 0 && expected == actual
-}
-
 /// Windows only concepts of a process, use it only from Windows specific code.
 pub trait WindowsProcessExt {
     fn open_handle(&self) -> Result<Owned<HANDLE>>;
@@ -135,6 +131,10 @@ impl WindowsProcessExt for Process {
         let app_info = AppInfo::GetFromAppUserModelId(&self.package_app_user_model_id()?.into())?;
         Ok(app_info)
     }
+}
+
+fn has_expected_creation_time(expected: u64, actual: u64) -> bool {
+    expected != 0 && expected == actual
 }
 
 #[cfg(test)]
