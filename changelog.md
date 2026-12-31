@@ -13,6 +13,11 @@
   accent color and goes a step darker in dark mode.
 - wallpaper: the previous default wallpapers (Seelen UI 2025 and 2026) are now bundled as selectable resources.
 
+### fix
+
+- dock: the Win+X Quick Link menu no longer stops working when the dock is enabled. Shell XAML island hosts (shared by
+  the volume flyout and the menu) are no longer hidden together (#2109).
+
 ## [2.8.13]
 
 ### features

@@ -1,13 +1,12 @@
 use windows::Win32::{
     Foundation::HWND,
     UI::WindowsAndMessaging::{
-        EVENT_OBJECT_CREATE, EVENT_OBJECT_SHOW, EVENT_OBJECT_UNCLOAKED, FindWindowExA, SW_HIDE,
+        EVENT_OBJECT_CREATE, EVENT_OBJECT_SHOW, EVENT_OBJECT_UNCLOAKED, SW_HIDE,
     },
 };
 
 use crate::{
-    error::Result, pcstr, platform::window::Window, widgets::weg::SeelenWeg,
-    windows_api::WindowsApi,
+    error::Result, platform::window::Window, widgets::weg::SeelenWeg, windows_api::WindowsApi,
 };
 
 static TASKBAR_CLASS: [&str; 2] = ["Shell_TrayWnd", "Shell_SecondaryTrayWnd"];
@@ -42,36 +41,11 @@ impl SeelenWeg {
                     return Ok(());
                 }
 
-                if class.eq("XamlExplorerHostIslandWindow") && origin.title().is_empty() {
-                    let content_hwnd = unsafe {
-                        FindWindowExA(
-                            Some(origin_hwnd),
-                            None,
-                            pcstr!("Windows.UI.Composition.DesktopWindowContentBridge"),
-                            None,
-                        )
-                        .unwrap_or_default()
-                    };
-
-                    if !content_hwnd.is_invalid() {
-                        let input_hwnd = unsafe {
-                            FindWindowExA(
-                                Some(content_hwnd),
-                                None,
-                                pcstr!("Windows.UI.Input.InputSite.WindowClass"),
-                                None,
-                            )
-                            .unwrap_or_default()
-                        };
-                        if !input_hwnd.is_invalid() {
-                            // can fail on volume window island
-                            let _ = WindowsApi::show_window_async(input_hwnd, SW_HIDE);
-                        }
-                        // can fail on volume window island
-                        let _ = WindowsApi::show_window_async(content_hwnd, SW_HIDE);
-                        WindowsApi::show_window_async(origin_hwnd, SW_HIDE)?;
-                    }
-                }
+                // Shell XAML island hosts (e.g. the Win+X Quick Link menu) share the same
+                // `XamlExplorerHostIslandWindow` structure as the volume/brightness flyout and
+                // cannot be reliably distinguished at the window level. Hiding them here also
+                // hid the Win+X menu, breaking the shortcut (see #2109), so this branch was
+                // removed; the Dock provides its own volume flyout instead.
             }
             _ => {}
         }
