@@ -6,10 +6,14 @@ use windows::{
     Win32::{
         Foundation::HANDLE,
         Storage::Packaging::Appx::GetApplicationUserModelId,
-        System::Threading::{PROCESS_QUERY_INFORMATION, PROCESS_QUERY_LIMITED_INFORMATION},
+        System::Threading::{
+            IsProcessCritical, PROCESS_QUERY_INFORMATION, PROCESS_QUERY_LIMITED_INFORMATION,
+            PROCESS_TERMINATE, TerminateProcess,
+        },
+        UI::WindowsAndMessaging::GetShellWindow,
     },
 };
-use windows_core::Owned;
+use windows_core::{BOOL, Owned};
 
 use crate::{
     error::Result,
@@ -54,21 +58,43 @@ impl NativeProcess {
     }
 
     pub fn created_at(&self) -> Result<u64> {
-        WindowsApi::process_creation_time(self.0)
+        let handle = WindowsApi::open_process(PROCESS_QUERY_LIMITED_INFORMATION, false, self.0)?;
+        WindowsApi::process_creation_time(*handle)
     }
 
     pub fn parent_id(&self) -> Result<u32> {
         WindowsApi::parent_process_id(self.0)
     }
 
-    pub fn kill(&self) -> Result<()> {
-        use std::os::windows::process::CommandExt;
-        use windows::Win32::System::Threading::CREATE_NO_WINDOW;
+    pub fn kill(&self, expected_created_at: u64) -> Result<()> {
+        if expected_created_at == 0 {
+            return Err("cannot verify the target process".into());
+        }
 
-        std::process::Command::new("taskkill.exe")
-            .args(["/F", "/PID", &self.0.to_string()])
-            .creation_flags(CREATE_NO_WINDOW.0)
-            .spawn()?;
+        // Check and terminate through the same handle so PID reuse cannot retarget the request.
+        let handle = WindowsApi::open_process(
+            PROCESS_QUERY_LIMITED_INFORMATION | PROCESS_TERMINATE,
+            false,
+            self.0,
+        )?;
+        if !has_expected_creation_time(
+            expected_created_at,
+            WindowsApi::process_creation_time(*handle)?,
+        ) {
+            return Err("the process ID has been reused".into());
+        }
+
+        let shell = unsafe { GetShellWindow() };
+        if !shell.is_invalid() && WindowsApi::window_thread_process_id(shell).0 == self.0 {
+            return Err("cannot terminate the desktop shell".into());
+        }
+        let mut critical = BOOL::default();
+        unsafe { IsProcessCritical(*handle, &mut critical)? };
+        if critical.as_bool() {
+            return Err("cannot terminate a critical process".into());
+        }
+
+        unsafe { TerminateProcess(*handle, 1)? };
         Ok(())
     }
 }
@@ -104,5 +130,21 @@ impl WindowsProcessExt for Process {
     fn package_app_info(&self) -> Result<AppInfo> {
         let app_info = AppInfo::GetFromAppUserModelId(&self.package_app_user_model_id()?.into())?;
         Ok(app_info)
+    }
+}
+
+fn has_expected_creation_time(expected: u64, actual: u64) -> bool {
+    expected != 0 && expected == actual
+}
+
+#[cfg(test)]
+mod tests {
+    use super::has_expected_creation_time;
+
+    #[test]
+    fn process_creation_time_must_match_and_be_nonzero() {
+        assert!(has_expected_creation_time(42, 42));
+        assert!(!has_expected_creation_time(0, 0));
+        assert!(!has_expected_creation_time(42, 43));
     }
 }

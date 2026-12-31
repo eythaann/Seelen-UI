@@ -574,13 +574,12 @@ impl WindowsApi {
     }
 
     /// Creation time of the process as a FILETIME (100ns intervals since 1601-01-01 UTC).
-    pub fn process_creation_time(process_id: u32) -> Result<u64> {
-        let handle = Self::open_process(PROCESS_QUERY_LIMITED_INFORMATION, false, process_id)?;
+    pub fn process_creation_time(handle: HANDLE) -> Result<u64> {
         let mut creation = FILETIME::default();
         let mut exit = FILETIME::default();
         let mut kernel = FILETIME::default();
         let mut user = FILETIME::default();
-        unsafe { GetProcessTimes(*handle, &mut creation, &mut exit, &mut kernel, &mut user)? };
+        unsafe { GetProcessTimes(handle, &mut creation, &mut exit, &mut kernel, &mut user)? };
         Ok(((creation.dwHighDateTime as u64) << 32) | creation.dwLowDateTime as u64)
     }
 
