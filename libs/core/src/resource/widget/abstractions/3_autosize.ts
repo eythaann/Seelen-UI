@@ -35,6 +35,23 @@ export class OptimisiticFrame {
 
 export const OPTIMISTIC_FRAME = new Mutex(new OptimisiticFrame());
 
+/**
+ * `ResizeObserver` measures CSS pixels, so it isn't notified when only the scale of the monitor
+ * changes, and the window would keep the physical size computed for the previous scale.
+ */
+function onPixelRatioChange(cb: () => void): void {
+  const query = globalThis.matchMedia(`(resolution: ${globalThis.devicePixelRatio}dppx)`);
+  query.addEventListener(
+    "change",
+    () => {
+      cb();
+      // the query only matches one scale, so it has to be replaced after each change
+      onPixelRatioChange(cb);
+    },
+    { once: true },
+  );
+}
+
 interface AutoSizerState {
   enabled: boolean;
   /** From which side the widget will grow */
@@ -74,6 +91,8 @@ export class Widget_3 extends Widget_2 {
     observer.observe(element, {
       box: "border-box",
     });
+
+    onPixelRatioChange(this.executeAutoSize);
   }
 
   protected async executeAutoSize(): Promise<void> {
