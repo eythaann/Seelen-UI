@@ -62,10 +62,13 @@ impl WidgetWebview {
             }
         };
 
+        let touch = crate::platform::cursor::is_touch_primary();
+        let init_script = format!("window.__SLU_TOUCH_PRIMARY__ = {touch};");
         let mut builder = tauri::WebviewWindowBuilder::new(get_app_handle(), &label.raw, url)
             .title(title)
             .transparent(true)
-            .visible(false);
+            .visible(false)
+            .initialization_script(init_script);
 
         if matches!(
             widget.preset,
