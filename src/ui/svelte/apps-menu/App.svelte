@@ -7,6 +7,7 @@
   import { searchState } from "./state/search.svelte";
   import { StartDisplayMode, StartView } from "./constants";
   import { createInputKeyDownHandler } from "./keyboard-navigation";
+  import { contextMenuDismiss } from "./components/context-menu.svelte";
 
   let inputElement: HTMLInputElement;
 
@@ -34,8 +35,17 @@
   function handleDocKeyDown(event: KeyboardEvent) {
     if (event.key === "Escape") {
       event.preventDefault();
+      if (contextMenuDismiss.handleEscape()) {
+        return;
+      }
       Widget.self.hide();
     }
+  }
+
+  function handleDocPointerDown(event: PointerEvent) {
+    const target = event.target instanceof Element ? event.target : null;
+    const targetsMenuTrigger = target !== null && target.closest(".app, .folder") !== null;
+    contextMenuDismiss.handlePointerDown(event.button, targetsMenuTrigger);
   }
 
   const handleInputKeyDown = createInputKeyDownHandler({
@@ -78,7 +88,7 @@
   });
 </script>
 
-<svelte:window onkeydown={handleDocKeyDown} />
+<svelte:window onkeydown={handleDocKeyDown} onpointerdown={handleDocPointerDown} />
 <div class="apps-menu" data-fullscreen={globalState.displayMode === StartDisplayMode.Fullscreen}>
   <div class="apps-menu-header">
     <input

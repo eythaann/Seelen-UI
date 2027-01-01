@@ -2,18 +2,52 @@ import { invoke, SeelenCommand, Widget } from "@seelen-ui/lib";
 import type { ContextMenu, ContextMenuCallbackPayload, StartMenuItem, WidgetId } from "@seelen-ui/lib/types";
 import { type FavFolderItem, globalState } from "../state/mod.svelte";
 import { iconPackManager } from "libs/ui/svelte/components/Icon/common.svelte";
+import { createContextMenuDismissController } from "../contextMenuDismiss.ts";
 
 export const CONTEXT_MENU_ID = crypto.randomUUID();
 export const CONTEXT_MENU_CALLBACK_EVENT = "apps_menu::context_menu_action";
 
 export const FOLDER_CONTEXT_MENU_ID = crypto.randomUUID();
 const FOLDER_CONTEXT_MENU_CALLBACK_EVENT = "apps_menu::folder_context_menu_action";
+const CONTEXT_MENU_CLOSED_EVENT = "context-menu-closed";
+
+export const contextMenuDismiss = createContextMenuDismissController((instanceId) => {
+  invoke(SeelenCommand.DismissWidget, {
+    id: "@seelen/context-menu" as WidgetId,
+    monitorId: null,
+    instanceId,
+  }).catch(console.error);
+});
+
+export function openContextMenu(menu: ContextMenu): void {
+  const token = contextMenuDismiss.markOpened(menu.identifier);
+  invoke(SeelenCommand.TriggerContextMenu, {
+    menu,
+    forwardTo: null,
+  }).catch((error) => {
+    contextMenuDismiss.markClosed(menu.identifier, token);
+    console.error(error);
+  });
+}
+
+Widget.self.webview.listen<string>(CONTEXT_MENU_CLOSED_EVENT, ({ payload }) => {
+  contextMenuDismiss.markClosed(payload);
+});
+
+Widget.self.onVisibilityChange((visible) => {
+  if (!visible) {
+    contextMenuDismiss.dismiss();
+  }
+});
 
 Widget.self.webview.listen<ContextMenuCallbackPayload>(
   CONTEXT_MENU_CALLBACK_EVENT,
   ({ payload }) => {
-    const { key, meta } = payload;
+    const { key, meta, checked } = payload;
     const item = (meta as any).item as StartMenuItem;
+    if (checked === null) {
+      contextMenuDismiss.markClosed(CONTEXT_MENU_ID);
+    }
 
     if (key === "pin") {
       globalState.togglePin(item);
@@ -51,8 +85,11 @@ Widget.self.webview.listen<ContextMenuCallbackPayload>(
 Widget.self.webview.listen<ContextMenuCallbackPayload>(
   FOLDER_CONTEXT_MENU_CALLBACK_EVENT,
   ({ payload }) => {
-    const { key, meta } = payload;
+    const { key, meta, checked } = payload;
     const folderId = (meta as any).folderId as string;
+    if (checked === null) {
+      contextMenuDismiss.markClosed(FOLDER_CONTEXT_MENU_ID);
+    }
 
     if (key === "disband") {
       globalState.disbandFolder(folderId);

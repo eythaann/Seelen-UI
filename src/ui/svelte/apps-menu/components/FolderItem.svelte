@@ -3,10 +3,9 @@
   import { FileIcon } from "libs/ui/svelte/components/Icon";
   import { globalState } from "../state/mod.svelte";
   import { t } from "../i18n";
-  import { invoke, SeelenCommand } from "@seelen-ui/lib";
   import { createSortable } from "@dnd-kit/svelte/sortable";
   import FolderModal from "./FolderModal.svelte";
-  import { getFolderContextMenu } from "./context-menu.svelte";
+  import { getFolderContextMenu, openContextMenu } from "./context-menu.svelte";
   import type { SelectionScope } from "../keyboard-navigation";
 
   interface Props {
@@ -60,10 +59,7 @@
   });
 
   function handleFolderContextMenu() {
-    invoke(SeelenCommand.TriggerContextMenu, {
-      menu,
-      forwardTo: null,
-    });
+    openContextMenu(menu);
   }
 
   function openModal(fromKeyboard: boolean) {
