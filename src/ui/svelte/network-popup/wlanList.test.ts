@@ -105,3 +105,12 @@ test("mergeWlanEntries clears stale connected flag when another BSSID connects",
   assert.equal(switched.cache.get("aa:aa")?.entry.connected, false);
   assert.equal(switched.cache.get("bb:bb")?.entry.connected, true);
 });
+
+test("groupAndSortWlanEntries keeps connected AP first even if a cached peer is stronger", () => {
+  const weakerConnected = bss({ bssid: "bb:bb", ssid: "Corp", signal: 40, connected: true, known: true });
+  const strongerUnconnected = bss({ bssid: "aa:aa", ssid: "Corp", signal: 90, connected: false, known: true });
+
+  const grouped = groupAndSortWlanEntries([strongerUnconnected, weakerConnected]);
+  assert.equal(grouped.connected?.[0].bssid, "bb:bb");
+  assert.equal(grouped.connected?.[0].connected, true);
+});

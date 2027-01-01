@@ -67,6 +67,9 @@ export function mergeWlanEntries(
 }
 
 function compareBssEntries(a: WlanBssEntry, b: WlanBssEntry): number {
+  if (a.connected !== b.connected) {
+    return Number(b.connected) - Number(a.connected);
+  }
   const barDiff = signalBars(b.signal) - signalBars(a.signal);
   if (barDiff !== 0) return barDiff;
   return a.bssid.localeCompare(b.bssid);
