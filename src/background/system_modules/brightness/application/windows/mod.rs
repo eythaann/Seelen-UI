@@ -408,26 +408,6 @@ impl DdcciScan {
     }
 }
 
-/// Every connected monitor, `None` if they can't be enumerated.
-fn scan_targets() -> Option<Vec<ScanTarget>> {
-    let monitors = match Monitor::enumerate() {
-        Ok(monitors) => monitors,
-        Err(err) => {
-            log::warn!("Failed to enumerate monitors for brightness: {err}");
-            return None;
-        }
-    };
-    Some(
-        monitors
-            .into_iter()
-            .filter_map(|monitor| {
-                let (id, name) = monitor.get_stable_info().ok()?;
-                Some(ScanTarget { monitor, id, name })
-            })
-            .collect(),
-    )
-}
-
 /// One panel reachable through WMI, which already works with percentages.
 #[derive(Debug, Clone, PartialEq, Eq)]
 struct WmiPanel {
@@ -459,6 +439,39 @@ impl DdcciPanel {
         let span = max.saturating_sub(min) as u64;
         min + ((percent.min(100) as u64 * span + 50) / 100) as u32
     }
+}
+
+#[derive(Debug)]
+enum DdcciReadError {
+    Windows(windows_core::Error),
+    /// Only read to be logged.
+    InvalidRange(#[allow(dead_code)] DdcciBrightnessValues),
+}
+
+impl DdcciReadError {
+    fn is_transient(&self) -> bool {
+        matches!(self, Self::Windows(err) if ddcci::is_transient_error(err))
+    }
+}
+
+/// Every connected monitor, `None` if they can't be enumerated.
+fn scan_targets() -> Option<Vec<ScanTarget>> {
+    let monitors = match Monitor::enumerate() {
+        Ok(monitors) => monitors,
+        Err(err) => {
+            log::warn!("Failed to enumerate monitors for brightness: {err}");
+            return None;
+        }
+    };
+    Some(
+        monitors
+            .into_iter()
+            .filter_map(|monitor| {
+                let (id, name) = monitor.get_stable_info().ok()?;
+                Some(ScanTarget { monitor, id, name })
+            })
+            .collect(),
+    )
 }
 
 /// Returns `None` when no monitor exposes brightness through WMI (the usual case for
@@ -547,19 +560,6 @@ fn ddcci_read(
         return Err(DdcciReadError::InvalidRange(values));
     }
     Ok(values)
-}
-
-#[derive(Debug)]
-enum DdcciReadError {
-    Windows(windows_core::Error),
-    /// Only read to be logged.
-    InvalidRange(#[allow(dead_code)] DdcciBrightnessValues),
-}
-
-impl DdcciReadError {
-    fn is_transient(&self) -> bool {
-        matches!(self, Self::Windows(err) if ddcci::is_transient_error(err))
-    }
 }
 
 /// PnP device instance id out of a device interface path:
