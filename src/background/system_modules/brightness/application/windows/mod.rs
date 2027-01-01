@@ -1,8 +1,9 @@
 mod ddcci;
 mod wmi_types;
 
-use std::sync::Arc;
+use std::{sync::Arc, time::Duration};
 
+use crossbeam_channel::RecvTimeoutError;
 use seelen_core::system_state::MonitorId;
 use wmi::WMIConnection;
 
@@ -23,6 +24,19 @@ use self::{
 
 /// `WBEM_E_NOT_SUPPORTED`: the provider has no instances to offer on this hardware.
 const WBEM_E_NOT_SUPPORTED: i32 = 0x8004100C_u32 as i32;
+
+/// Time given to the monitors to apply a display change before reading them. Meanwhile they can
+/// fail the DDC/CI requests, or answer with the brightness of the previous mode (HDR and SDR
+/// usually have a different one).
+const DDCCI_SETTLE_DELAY: Duration = Duration::from_secs(5);
+
+/// Waits before reading again the panels that failed with a transient DDC/CI error. The number
+/// of retries is bounded on purpose, see `Panels::worker`.
+const DDCCI_RETRY_DELAYS: [Duration; 3] = [
+    Duration::from_secs(5),
+    Duration::from_secs(10),
+    Duration::from_secs(20),
+];
 
 /// Serializes every DDC/CI transaction (reads and writes) *together with* the publication
 /// of its result into `Panels::ddcci`. Holding the lock across both steps means a
@@ -62,7 +76,6 @@ impl BrightnessSystem for WindowsBrightness {
         let (worker_tx, worker_rx) = crossbeam_channel::unbounded();
         let worker_panels = panels.clone();
         std::thread::spawn(move || worker_panels.worker(worker_rx));
-        let _ = worker_tx.send(WorkerMessage::Rescan);
         self.worker_tx = Some(worker_tx.clone());
 
         panels.listen_wmi(worker_tx)
@@ -186,9 +199,19 @@ impl Panels {
     /// a few seconds under periodic DDC/CI traffic. Panels are only read on (re)scans and
     /// written on user request, so changes made from the monitor's own OSD are picked up on
     /// the next rescan.
+    ///
+    /// A display change is followed by a single DDC/CI scan once the monitors settle, and only
+    /// the monitors that fail with a transient error are read again, a few times.
     fn worker(&self, rx: crossbeam_channel::Receiver<WorkerMessage>) {
+        self.scan_wmi();
+        let mut retries = DDCCI_RETRY_DELAYS.iter();
+        let mut next = DdcciScan::retry(self.scan_ddcci(None), &mut retries);
         loop {
-            match rx.recv() {
+            let message = match &next {
+                Some(scan) => rx.recv_timeout(scan.delay),
+                None => rx.recv().map_err(|_| RecvTimeoutError::Disconnected),
+            };
+            match message {
                 Ok(WorkerMessage::Rescan) => {
                     // collapse bursts of display events into a single scan
                     let mut stop = false;
@@ -198,35 +221,40 @@ impl Panels {
                     if stop {
                         return;
                     }
-                    self.scan();
+                    self.scan_wmi();
+                    retries = DDCCI_RETRY_DELAYS.iter();
+                    next = Some(DdcciScan {
+                        delay: DDCCI_SETTLE_DELAY,
+                        only: None,
+                    });
                 }
-                Ok(WorkerMessage::Stop) | Err(_) => return,
+                Err(RecvTimeoutError::Timeout) => {
+                    let only = next.take().and_then(|scan| scan.only);
+                    next = DdcciScan::retry(self.scan_ddcci(only.as_deref()), &mut retries);
+                }
+                Ok(WorkerMessage::Stop) | Err(RecvTimeoutError::Disconnected) => return,
             }
         }
     }
 
-    /// Enumerates the connected monitors and looks for the panels behind each of them.
-    fn scan(&self) {
-        let monitors = match Monitor::enumerate() {
-            Ok(monitors) => monitors,
-            Err(err) => {
-                log::warn!("Failed to enumerate monitors for brightness: {err}");
-                return;
-            }
-        };
-        let targets: Vec<ScanTarget> = monitors
-            .into_iter()
-            .filter_map(|monitor| {
-                let (id, name) = monitor.get_stable_info().ok()?;
-                Some(ScanTarget { monitor, id, name })
-            })
-            .collect();
-
-        let wmi_changed = self.wmi_scan(&targets);
-        let ddcci_changed = self.ddcci_scan(&targets);
-        if wmi_changed || ddcci_changed {
+    /// Looks for the WMI panels behind the connected monitors.
+    fn scan_wmi(&self) {
+        if scan_targets().is_some_and(|targets| self.wmi_scan(&targets)) {
             self.emit_changed();
         }
+    }
+
+    /// Looks for the DDC/CI panels behind the connected monitors, or only behind the ones in
+    /// `only`. Returns the monitors whose read failed with a transient error.
+    fn scan_ddcci(&self, only: Option<&[MonitorId]>) -> Vec<MonitorId> {
+        let Some(targets) = scan_targets() else {
+            return Vec::new();
+        };
+        let (changed, failed) = self.ddcci_scan(&targets, only);
+        if changed {
+            self.emit_changed();
+        }
+        failed
     }
 
     /// Returns whether the known WMI panels changed.
@@ -243,8 +271,14 @@ impl Panels {
         changed
     }
 
-    /// Returns whether the known DDC/CI panels changed.
-    fn ddcci_scan(&self, targets: &[ScanTarget]) -> bool {
+    /// Reads the panels of every target, or only of the monitors in `only` keeping the rest as
+    /// they are. Returns whether the known DDC/CI panels changed, and the monitors with a panel
+    /// that failed with a transient error.
+    fn ddcci_scan(
+        &self,
+        targets: &[ScanTarget],
+        only: Option<&[MonitorId]>,
+    ) -> (bool, Vec<MonitorId>) {
         // Panels controlled through WMI (laptop internal panels) are never probed through
         // DDC/CI: it is useless for them, and on some machines the kernel crashes inside
         // `win32kfull!CPhysicalMonitorHandle::DdcciGetVCPFeature` (#2052).
@@ -256,9 +290,21 @@ impl Panels {
             .collect();
 
         let _guard = DDCCI_LOCK.lock();
-        let mut found = Vec::new();
+        let previous = self.ddcci.to_vec();
+        let mut found: Vec<DdcciPanel> = match only {
+            Some(only) => previous
+                .iter()
+                .filter(|panel| !only.contains(&panel.monitor_id))
+                .cloned()
+                .collect(),
+            None => Vec::new(),
+        };
+        let mut failed = Vec::new();
         for target in targets {
             let ScanTarget { monitor, id, name } = target;
+            if only.is_some_and(|only| !only.contains(id)) {
+                continue;
+            }
             if wmi_ids.contains(id) {
                 log::debug!("Skipping DDC/CI on {name} ({id}): controlled through WMI");
                 continue;
@@ -281,8 +327,11 @@ impl Panels {
                     }
                     Err(err) => {
                         log::debug!(
-                            "DDC/CI brightness unavailable on {name} / {description} ({id}): {err}"
+                            "DDC/CI brightness unavailable on {name} / {description} ({id}): {err:?}"
                         );
+                        if err.is_transient() && !failed.contains(id) {
+                            failed.push(id.clone());
+                        }
                     }
                 }
             }
@@ -290,14 +339,13 @@ impl Panels {
         // stable sort: the panels of a cloned group keep their order
         found.sort_by(|a, b| a.monitor_id.0.cmp(&b.monitor_id.0));
 
-        let previous = self.ddcci.to_vec();
         let changed = previous.len() != found.len()
             || previous
                 .iter()
                 .zip(&found)
                 .any(|(a, b)| a.monitor_id != b.monitor_id || a.values != b.values);
         self.ddcci.replace(found);
-        changed
+        (changed, failed)
     }
 
     /// Returns whether the monitor has any DDC/CI panel.
@@ -334,6 +382,50 @@ struct ScanTarget {
     monitor: Monitor,
     id: MonitorId,
     name: String,
+}
+
+/// A DDC/CI scan waiting for its time.
+#[derive(Debug, PartialEq, Eq)]
+struct DdcciScan {
+    delay: Duration,
+    /// Monitors to read, `None` for all of them.
+    only: Option<Vec<MonitorId>>,
+}
+
+impl DdcciScan {
+    /// Schedules a new read of the failed monitors, `None` if there is nothing left to do.
+    fn retry(
+        failed: Vec<MonitorId>,
+        delays: &mut std::slice::Iter<'static, Duration>,
+    ) -> Option<Self> {
+        if failed.is_empty() {
+            return None;
+        }
+        Some(Self {
+            delay: *delays.next()?,
+            only: Some(failed),
+        })
+    }
+}
+
+/// Every connected monitor, `None` if they can't be enumerated.
+fn scan_targets() -> Option<Vec<ScanTarget>> {
+    let monitors = match Monitor::enumerate() {
+        Ok(monitors) => monitors,
+        Err(err) => {
+            log::warn!("Failed to enumerate monitors for brightness: {err}");
+            return None;
+        }
+    };
+    Some(
+        monitors
+            .into_iter()
+            .filter_map(|monitor| {
+                let (id, name) = monitor.get_stable_info().ok()?;
+                Some(ScanTarget { monitor, id, name })
+            })
+            .collect(),
+    )
 }
 
 /// One panel reachable through WMI, which already works with percentages.
@@ -445,12 +537,29 @@ fn wmi_set(instance_name: &str, percent: u8) -> Result<()> {
 /// Reads the brightness of a panel and validates the answer. Panels that don't speak
 /// DDC/CI fail the read; panels that answer nonsense are treated the same way, since
 /// writing to them could leave the panel in a bad state. Caller must hold `DDCCI_LOCK`.
-fn ddcci_read(handle: &PhysicalMonitorHandle) -> Result<DdcciBrightnessValues> {
-    let values = handle.ddcci_get_brightness()?;
+fn ddcci_read(
+    handle: &PhysicalMonitorHandle,
+) -> std::result::Result<DdcciBrightnessValues, DdcciReadError> {
+    let values = handle
+        .ddcci_get_brightness()
+        .map_err(DdcciReadError::Windows)?;
     if values.max <= values.min || values.current < values.min || values.current > values.max {
-        return Err(format!("panel reported an invalid brightness range: {values:?}").into());
+        return Err(DdcciReadError::InvalidRange(values));
     }
     Ok(values)
+}
+
+#[derive(Debug)]
+enum DdcciReadError {
+    Windows(windows_core::Error),
+    /// Only read to be logged.
+    InvalidRange(#[allow(dead_code)] DdcciBrightnessValues),
+}
+
+impl DdcciReadError {
+    fn is_transient(&self) -> bool {
+        matches!(self, Self::Windows(err) if ddcci::is_transient_error(err))
+    }
 }
 
 /// PnP device instance id out of a device interface path:
@@ -489,6 +598,26 @@ mod tests {
         assert_eq!(
             pnp_id_from_wmi_instance(instance),
             pnp_id_from_device_path(path)
+        );
+    }
+
+    #[test]
+    fn ddcci_retries_are_bounded() {
+        let failed = vec![MonitorId("A".to_string())];
+        let mut delays = DDCCI_RETRY_DELAYS.iter();
+        for delay in DDCCI_RETRY_DELAYS {
+            let scan = DdcciScan::retry(failed.clone(), &mut delays).unwrap();
+            assert_eq!(scan.delay, delay);
+            assert_eq!(scan.only.as_ref(), Some(&failed));
+        }
+        assert_eq!(DdcciScan::retry(failed, &mut delays), None);
+    }
+
+    #[test]
+    fn ddcci_is_not_read_again_without_failures() {
+        assert_eq!(
+            DdcciScan::retry(Vec::new(), &mut DDCCI_RETRY_DELAYS.iter()),
+            None
         );
     }
 

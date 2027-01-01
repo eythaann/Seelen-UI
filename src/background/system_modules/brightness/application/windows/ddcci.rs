@@ -1,7 +1,14 @@
 use slu_utils::windows::WindowsString;
-use windows::Win32::Devices::Display::{
-    DestroyPhysicalMonitor, GetMonitorBrightness, GetMonitorCapabilities, PHYSICAL_MONITOR,
-    SetMonitorBrightness,
+use windows::Win32::{
+    Devices::Display::{
+        DestroyPhysicalMonitor, GetMonitorBrightness, GetMonitorCapabilities, PHYSICAL_MONITOR,
+        SetMonitorBrightness,
+    },
+    Foundation::{
+        ERROR_GRAPHICS_DDCCI_INVALID_DATA, ERROR_GRAPHICS_DDCCI_INVALID_MESSAGE_CHECKSUM,
+        ERROR_GRAPHICS_DDCCI_INVALID_MESSAGE_COMMAND, ERROR_GRAPHICS_DDCCI_INVALID_MESSAGE_LENGTH,
+        ERROR_GRAPHICS_I2C_ERROR_RECEIVING_DATA, ERROR_GRAPHICS_I2C_ERROR_TRANSMITTING_DATA,
+    },
 };
 
 use windows_core::BOOL;
@@ -77,7 +84,7 @@ impl PhysicalMonitorHandle {
         }
     }
 
-    pub fn ddcci_get_brightness(&self) -> Result<DdcciBrightnessValues> {
+    pub fn ddcci_get_brightness(&self) -> windows_core::Result<DdcciBrightnessValues> {
         let mut values = DdcciBrightnessValues::default();
         unsafe {
             BOOL(GetMonitorBrightness(
@@ -99,6 +106,21 @@ impl PhysicalMonitorHandle {
     }
 }
 
+/// Whether a failed transaction is worth repeating: the message got lost or corrupted on the
+/// bus, which is common while a monitor is still waking up or switching its input. Any other
+/// error means the panel (or its connection) has no DDC/CI support.
+pub fn is_transient_error(error: &windows_core::Error) -> bool {
+    [
+        ERROR_GRAPHICS_I2C_ERROR_TRANSMITTING_DATA,
+        ERROR_GRAPHICS_I2C_ERROR_RECEIVING_DATA,
+        ERROR_GRAPHICS_DDCCI_INVALID_DATA,
+        ERROR_GRAPHICS_DDCCI_INVALID_MESSAGE_COMMAND,
+        ERROR_GRAPHICS_DDCCI_INVALID_MESSAGE_LENGTH,
+        ERROR_GRAPHICS_DDCCI_INVALID_MESSAGE_CHECKSUM,
+    ]
+    .contains(&error.code())
+}
+
 /// The physical panels behind this logical monitor. Usually one, but a cloned/mirrored
 /// display group shares a single `HMONITOR` and yields one handle per panel.
 pub fn physical_monitors(monitor: &Monitor) -> Result<Vec<PhysicalMonitorHandle>> {
@@ -106,4 +128,35 @@ pub fn physical_monitors(monitor: &Monitor) -> Result<Vec<PhysicalMonitorHandle>
         .into_iter()
         .map(PhysicalMonitorHandle)
         .collect())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use windows::Win32::Foundation::{
+        ERROR_GRAPHICS_DDCCI_VCP_NOT_SUPPORTED, ERROR_GRAPHICS_I2C_DEVICE_DOES_NOT_EXIST,
+        ERROR_GRAPHICS_I2C_NOT_SUPPORTED, ERROR_NOT_SUPPORTED,
+    };
+
+    #[test]
+    fn corrupted_messages_are_transient() {
+        for code in [
+            ERROR_GRAPHICS_I2C_ERROR_TRANSMITTING_DATA,
+            ERROR_GRAPHICS_DDCCI_INVALID_MESSAGE_COMMAND,
+        ] {
+            assert!(is_transient_error(&code.into()));
+        }
+    }
+
+    #[test]
+    fn unsupported_panels_are_not_transient() {
+        for code in [
+            ERROR_NOT_SUPPORTED.to_hresult(),
+            ERROR_GRAPHICS_I2C_NOT_SUPPORTED,
+            ERROR_GRAPHICS_I2C_DEVICE_DOES_NOT_EXIST,
+            ERROR_GRAPHICS_DDCCI_VCP_NOT_SUPPORTED,
+        ] {
+            assert!(!is_transient_error(&code.into()));
+        }
+    }
 }
