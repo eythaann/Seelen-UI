@@ -1,4 +1,5 @@
 import { SeelenEvent, subscribe, Widget } from "@seelen-ui/lib";
+import { watchTouchPrimary } from "../../utils/touchPrimary.ts";
 
 let _isThisWebviewFocused = $state(false);
 subscribe(SeelenEvent.GlobalFocusChanged, ({ payload: { id, ownerId } }) => {
@@ -11,11 +12,11 @@ export const isThisWebviewFocused = {
   },
 };
 
-const _pointerQuery = window.matchMedia("(hover: hover) and (pointer: fine)");
-let _isTouchPrimary = $state(!_pointerQuery.matches);
-_pointerQuery.addEventListener("change", (e) => {
-  _isTouchPrimary = !e.matches;
-});
+let _isTouchPrimary = $state(
+  watchTouchPrimary((next) => {
+    _isTouchPrimary = next;
+  }),
+);
 
 export const isTouchPrimary = {
   get value() {

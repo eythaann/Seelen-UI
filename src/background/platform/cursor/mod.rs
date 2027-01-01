@@ -1,4 +1,4 @@
-//! Global cursor position.
+//! Global cursor position and primary input modality.
 
 #[cfg(windows)]
 mod windows;
@@ -15,7 +15,18 @@ pub fn position() -> Result<Point> {
     imp::position()
 }
 
-/// Starts tracking the cursor, notifying the webviews about its movement.
+/// Whether touch is currently the primary input.
+pub fn is_touch_primary() -> bool {
+    imp::is_touch_primary()
+}
+
+/// Starts tracking the cursor and primary input modality, notifying webviews on changes.
 pub fn start_tracking() {
     imp::start_tracking();
+}
+
+impl crate::tauri_handlers::Handlers {
+    pub fn is_touch_primary() -> bool {
+        is_touch_primary()
+    }
 }
