@@ -123,6 +123,9 @@ impl MonitorManager {
     }
 
     pub fn set_hdr(&self, id: &MonitorId, enabled: bool) -> Result<()> {
-        self.platform.set_hdr(id, enabled)
+        self.platform.set_hdr(id, enabled)?;
+        // the state is part of the monitor data, and not every change of it notifies a new mode
+        Self::request_refresh();
+        Ok(())
     }
 }

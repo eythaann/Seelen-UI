@@ -1,18 +1,10 @@
 use slu_utils::windows::{MonitorEnumerator, WindowsString};
 mod display_config;
 mod display_view;
+mod hdr;
 
 use seelen_core::{Point, rect::Rect, system_state::MonitorId};
-use windows::Win32::{
-    Devices::Display::{
-        DISPLAYCONFIG_DEVICE_INFO_GET_ADVANCED_COLOR_INFO, DISPLAYCONFIG_DEVICE_INFO_HEADER,
-        DISPLAYCONFIG_DEVICE_INFO_SET_ADVANCED_COLOR_STATE, DISPLAYCONFIG_GET_ADVANCED_COLOR_INFO,
-        DISPLAYCONFIG_SET_ADVANCED_COLOR_STATE, DisplayConfigGetDeviceInfo,
-        DisplayConfigSetDeviceInfo,
-    },
-    Foundation::RECT,
-    Graphics::Gdi::HMONITOR,
-};
+use windows::Win32::{Foundation::RECT, Graphics::Gdi::HMONITOR};
 
 use crate::{
     error::Result, system_modules::system_settings::SystemSettings, windows_api::WindowsApi,
@@ -123,57 +115,27 @@ impl NativeMonitor {
             .collect())
     }
 
-    /// Returns the HDR / advanced-color state of this monitor.
-    /// `None` means the monitor/output does not support advanced color at all.
+    /// Returns the HDR state of this monitor.
+    /// `None` means the monitor/output does not support HDR at all.
     pub fn hdr_state(&self) -> Result<Option<bool>> {
         let (display_config, indices) = matching_paths(self.0)?;
-        for idx in indices {
-            let path = &display_config.paths[idx];
-            unsafe {
-                let mut color_info = DISPLAYCONFIG_GET_ADVANCED_COLOR_INFO {
-                    header: DISPLAYCONFIG_DEVICE_INFO_HEADER {
-                        r#type: DISPLAYCONFIG_DEVICE_INFO_GET_ADVANCED_COLOR_INFO,
-                        size: std::mem::size_of::<DISPLAYCONFIG_GET_ADVANCED_COLOR_INFO>() as u32,
-                        adapterId: path.targetInfo.adapterId,
-                        id: path.targetInfo.id,
-                    },
-                    ..Default::default()
-                };
-                if DisplayConfigGetDeviceInfo(&mut color_info.header) != 0 {
-                    continue;
-                }
-                let flags = color_info.Anonymous.value;
-                let supported = flags & 0x1 != 0;
-                let enabled = flags & 0x2 != 0;
-                return Ok(supported.then_some(enabled));
-            }
-        }
-        Ok(None)
+        Ok(indices
+            .into_iter()
+            .find_map(|idx| hdr::read(&display_config.paths[idx]))
+            .flatten())
     }
 
-    /// Enables/disables HDR / advanced-color on this monitor.
+    /// Enables/disables HDR on this monitor.
     pub fn set_hdr_state(&self, enabled: bool) -> Result<()> {
         let (display_config, indices) = matching_paths(self.0)?;
+        let mut result = Err("Failed to set HDR state: no matching display path found".into());
         for idx in indices {
-            let path = &display_config.paths[idx];
-            unsafe {
-                let mut state = DISPLAYCONFIG_SET_ADVANCED_COLOR_STATE {
-                    header: DISPLAYCONFIG_DEVICE_INFO_HEADER {
-                        r#type: DISPLAYCONFIG_DEVICE_INFO_SET_ADVANCED_COLOR_STATE,
-                        size: std::mem::size_of::<DISPLAYCONFIG_SET_ADVANCED_COLOR_STATE>() as u32,
-                        adapterId: path.targetInfo.adapterId,
-                        id: path.targetInfo.id,
-                    },
-                    ..Default::default()
-                };
-                state.Anonymous.value = enabled as u32;
-                let result = DisplayConfigSetDeviceInfo(&state.header);
-                if result == 0 {
-                    return Ok(());
-                }
+            result = hdr::write(&display_config.paths[idx], enabled);
+            if result.is_ok() {
+                break;
             }
         }
-        Err("Failed to set HDR state: no matching display path found".into())
+        result
     }
 }
 

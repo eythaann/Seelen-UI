@@ -13,7 +13,7 @@ pub struct PhysicalMonitor {
     pub rect: Rect,
     pub scale_factor: f64,
     pub is_primary: bool,
-    /// `None` when the monitor does not support HDR / advanced color.
+    /// `None` when the monitor does not support HDR.
     pub hdr: Option<bool>,
     /// Brightness as a percentage (0-100), `None` when the monitor does not support
     /// brightness control.
