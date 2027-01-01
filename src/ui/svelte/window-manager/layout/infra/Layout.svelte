@@ -1,5 +1,6 @@
 <script lang="ts">
   import { setContext } from "svelte";
+  import { innerHeight, innerWidth } from "svelte/reactivity/window";
   import { requestPositioningOfLeaves } from "../application.ts";
   import { state as wmState } from "../../state.svelte.ts";
   import Container from "./Container.svelte";
@@ -37,6 +38,10 @@
 
   $effect(() => {
     wmState.forceRepositioning; // subscription
+    // The leaves are measured from the DOM, and the webview can still have its initial size on
+    // the first run: measure again once it takes its final size.
+    innerWidth.current;
+    innerHeight.current;
     if (layout) {
       requestPositioningOfLeaves(wmState);
     }
