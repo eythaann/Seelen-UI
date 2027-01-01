@@ -1,7 +1,7 @@
 use std::{
     collections::HashSet,
     hash::{DefaultHasher, Hash, Hasher},
-    path::PathBuf,
+    path::{Path, PathBuf},
 };
 
 use seelen_core::system_state::{SysTrayIcon, SystrayIconAction, WindowHandle, WindowIdentity};
@@ -29,6 +29,9 @@ use crate::{
     windows_api::{WindowsApi, icon::convert_hicon_to_rgba_image},
 };
 use slu_ipc::messages::{IconEventData, TrayIconPatch, Win32TrayEvent};
+
+/// Superseded icon images kept cached per owner (see `release_unused_images`).
+const MAX_UNUSED_IMAGES_PER_OWNER: usize = 8;
 
 /// Events that can be emitted by `Systray`.
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -121,21 +124,51 @@ impl TrayState {
         Some(image)
     }
 
-    /// Drops (and deletes from disk) the cached images of owners that no longer have icons.
+    /// Drops (and deletes from disk) the cached images that are no longer in use: every image
+    /// of an owner that no longer has icons, and the superseded ones of a live owner beyond
+    /// [`MAX_UNUSED_IMAGES_PER_OWNER`] (icons recreated with a new `HICON` on every update,
+    /// e.g. animated icons, would otherwise grow the cache without bound).
     fn release_unused_images(&self) {
-        let owners: HashSet<String> = self
-            .icons
-            .map(|(id, icon)| image_owner_key(icon.window_handle, id))
-            .into_iter()
-            .collect();
-        let mut released = Vec::new();
-        self.images.retain(|(owner, images)| {
-            let keep = owners.contains(owner);
-            if !keep {
-                released.extend(images.drain().map(|(_, image)| image.path));
+        let mut owners: HashSet<String> = HashSet::new();
+        let mut used_paths: HashSet<PathBuf> = HashSet::new();
+        self.icons.for_each(|(id, icon)| {
+            owners.insert(image_owner_key(icon.window_handle, id));
+            if let Some(path) = &icon.icon_path {
+                used_paths.insert(path.clone());
             }
-            keep
         });
+
+        let mut released: Vec<PathBuf> = Vec::new();
+        self.images.retain(|(owner, images)| {
+            if !owners.contains(owner) {
+                // An icon whose window handle changed can still point to an image cached under
+                // its previous owner key: release those only once no live icon uses them.
+                images.retain(|_, image| {
+                    let used = used_paths.contains(&image.path);
+                    if !used {
+                        released.push(image.path.clone());
+                    }
+                    used
+                });
+                return !images.is_empty();
+            }
+            let mut unused: Vec<isize> = images
+                .iter()
+                .filter(|(_, image)| !used_paths.contains(&image.path))
+                .map(|(handle, _)| *handle)
+                .collect();
+            if unused.len() > MAX_UNUSED_IMAGES_PER_OWNER {
+                unused.sort_unstable();
+                let excess = unused.len() - MAX_UNUSED_IMAGES_PER_OWNER;
+                for handle in unused.into_iter().take(excess) {
+                    if let Some(image) = images.remove(&handle) {
+                        released.push(image.path);
+                    }
+                }
+            }
+            true
+        });
+
         for path in released {
             let _ = std::fs::remove_file(path);
         }
@@ -310,6 +343,7 @@ impl TrayState {
         }
 
         self.icons.upsert(icon.session_id.clone(), icon.clone());
+        self.release_unused_images();
         Some(SystrayEvent::IconUpdate(icon))
     }
 
@@ -362,6 +396,7 @@ impl TrayState {
             self.track_owner(&icon.session_id, window_handle.handle);
         }
         self.icons.upsert(icon.session_id.clone(), icon.clone());
+        self.release_unused_images();
         Some(SystrayEvent::IconAdd(icon))
     }
 
@@ -535,6 +570,35 @@ fn save_icon_image(owner_key: &str, icon_handle: isize) -> Option<SavedIconImage
         path,
         is_glyph: is_glyph_image(&img),
     })
+}
+
+/// Deletes the tray icon images left in the temp dir by a previous run.
+///
+/// Owner keys include the process identity, so images of a previous run are never reused;
+/// called once at startup, before any icon is processed.
+pub(super) fn remove_stale_icon_images(dir: &Path) {
+    let Ok(entries) = std::fs::read_dir(dir) else {
+        return;
+    };
+    for entry in entries.flatten() {
+        let path = entry.path();
+        if path.is_file() && is_icon_image_file(&entry.file_name().to_string_lossy()) {
+            let _ = std::fs::remove_file(path);
+        }
+    }
+}
+
+/// Whether the file name has the shape of an icon image written by `save_icon_image`,
+/// `{owner_key}__{icon_handle:x}.png`, so other files in the temp dir (badges, DLLs,
+/// window manager storage or directories) are not touched.
+fn is_icon_image_file(name: &str) -> bool {
+    let Some(stem) = name.strip_suffix(".png") else {
+        return false;
+    };
+    let Some((owner, handle)) = stem.rsplit_once("__") else {
+        return false;
+    };
+    !owner.is_empty() && !handle.is_empty() && handle.bytes().all(|b| b.is_ascii_hexdigit())
 }
 
 /// Computes a hash of the icon image.
@@ -801,5 +865,151 @@ mod tests {
             Some(4)
         );
         assert_eq!(*reported.lock(), [(guid.to_string(), 4)]);
+    }
+
+    struct TestDir(PathBuf);
+
+    impl TestDir {
+        fn new() -> Self {
+            let dir = std::env::temp_dir().join(format!(
+                "slu-tray-icon-images-test-{}",
+                uuid::Uuid::new_v4()
+            ));
+            std::fs::create_dir_all(&dir).unwrap();
+            Self(dir)
+        }
+    }
+
+    impl Drop for TestDir {
+        fn drop(&mut self) {
+            let _ = std::fs::remove_dir_all(&self.0);
+        }
+    }
+
+    fn cached_image(dir: &Path, name: &str) -> SavedIconImage {
+        let path = dir.join(name);
+        std::fs::write(&path, b"png").unwrap();
+        SavedIconImage {
+            hash: name.to_string(),
+            path,
+            is_glyph: false,
+        }
+    }
+
+    #[test]
+    fn previous_run_images_are_removed_keeping_other_temp_files() {
+        let dir = TestDir::new();
+        let image = cached_image(&dir.0, "1204e6_2d1c_1dd909ed5b61ad__1a2b3c.png");
+        let guid_image = cached_image(&dir.0, "0f8fad5b-d9cb-469f-a165-70867728950e__1f.png");
+        let badge = cached_image(&dir.0, "1204e6_badge.png");
+        let not_hex = cached_image(&dir.0, "owner__glyph.png");
+        let dll = dir.0.join("sluhk-abc123.dll");
+        std::fs::write(&dll, b"dll").unwrap();
+        let wm = dir.0.join("twm_1a2b.json");
+        std::fs::write(&wm, b"{}").unwrap();
+        let sub = dir.0.join("taskbar-guard").join("sluhk-abc123.dll");
+        std::fs::create_dir_all(sub.parent().unwrap()).unwrap();
+        std::fs::write(&sub, b"dll").unwrap();
+
+        remove_stale_icon_images(&dir.0);
+
+        assert!(!image.path.exists());
+        assert!(!guid_image.path.exists());
+        for kept in [&badge.path, &not_hex.path, &dll, &wm, &sub] {
+            assert!(kept.exists(), "{kept:?} should be kept");
+        }
+    }
+
+    #[test]
+    fn superseded_images_of_live_owners_are_capped() {
+        let dir = TestDir::new();
+        let guid = uuid::Uuid::from_u128(1);
+        let (state, _) = tray_state(&[]);
+        state.process_event(add(guid));
+
+        let used = cached_image(&dir.0, "used.png");
+        let used_path = used.path.clone();
+        state.icons.with_lock(|icons| {
+            let icon = icons.get_mut(&guid.to_string()).unwrap();
+            icon.icon_handle = Some(100);
+            icon.icon_path = Some(used_path.clone());
+        });
+
+        let mut paths = vec![used_path.clone()];
+        let mut cache = std::collections::HashMap::new();
+        cache.insert(100isize, used);
+        for handle in 1..=(MAX_UNUSED_IMAGES_PER_OWNER as isize + 2) {
+            let image = cached_image(&dir.0, &format!("{handle}.png"));
+            paths.push(image.path.clone());
+            cache.insert(handle, image);
+        }
+        state.images.with_lock(|images| {
+            images.insert(guid.to_string(), cache);
+        });
+
+        state.release_unused_images();
+
+        let cached = state
+            .images
+            .get(&guid.to_string(), |images| images.len())
+            .unwrap();
+        assert_eq!(cached, MAX_UNUSED_IMAGES_PER_OWNER + 1);
+        // the image in use by the icon is never released
+        assert!(used_path.exists());
+        let missing = paths.iter().filter(|path| !path.exists()).count();
+        assert_eq!(missing, 2);
+        let on_disk = std::fs::read_dir(&dir.0)
+            .unwrap()
+            .flatten()
+            .filter(|entry| entry.path().is_file())
+            .count();
+        assert_eq!(on_disk, cached);
+    }
+
+    #[test]
+    fn images_of_owners_without_icons_are_removed() {
+        let dir = TestDir::new();
+        let (state, _) = tray_state(&[]);
+        let image = cached_image(&dir.0, "dead.png");
+        let dead_path = image.path.clone();
+        state.images.with_lock(|images| {
+            images.insert("dead-owner".to_string(), [(1isize, image)].into());
+        });
+
+        state.release_unused_images();
+
+        assert!(state.images.is_empty());
+        assert!(!dead_path.exists());
+    }
+
+    #[test]
+    fn images_referenced_by_an_icon_are_kept_after_its_owner_key_changes() {
+        let dir = TestDir::new();
+        let guid = uuid::Uuid::from_u128(1);
+        let (state, _) = tray_state(&[]);
+        state.process_event(add(guid));
+
+        // cached under its guid (no window handle), then the icon got a window handle
+        let image = cached_image(&dir.0, "guid__1.png");
+        let image_path = image.path.clone();
+        state.icons.with_lock(|icons| {
+            let icon = icons.get_mut(&guid.to_string()).unwrap();
+            icon.window_handle = Some(WindowIdentity::from_handle(0x1234));
+            icon.icon_handle = Some(1);
+            icon.icon_path = Some(image_path.clone());
+        });
+        state.images.with_lock(|images| {
+            images.insert(guid.to_string(), [(1isize, image)].into());
+        });
+
+        state.release_unused_images();
+
+        assert!(image_path.exists());
+        assert_eq!(
+            state
+                .images
+                .get(&guid.to_string(), |images| images.contains_key(&1)),
+            Some(true)
+        );
     }
 }
