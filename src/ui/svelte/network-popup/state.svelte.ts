@@ -8,6 +8,7 @@ import {
 } from "@seelen-ui/lib/types";
 import { locale } from "./i18n/index.ts";
 import { lazyRune } from "libs/ui/svelte/utils/LazyRune.svelte.ts";
+import { type CachedWlanEntry, mergeWlanEntries } from "./wlanList.ts";
 
 let widget = Widget.getCurrent();
 
@@ -23,9 +24,12 @@ $effect.root(() => {
   });
 });
 
+let wlanCache = new Map<string, CachedWlanEntry>();
 let wlanBssEntries = $state<WlanBssEntry[]>([]);
 subscribe(SeelenEvent.NetworkWlanScanned, ({ payload }) => {
-  wlanBssEntries = payload;
+  const merged = mergeWlanEntries(wlanCache, payload, Date.now());
+  wlanCache = merged.cache;
+  wlanBssEntries = merged.entries;
 });
 
 let radios = lazyRune(() => invoke(SeelenCommand.GetRadios));
@@ -91,7 +95,12 @@ $effect.root(() => {
     const wifiEnabled = radios.value.some(
       (radio) => radio.kind === RadioDeviceKind.WiFi && radio.isEnabled,
     );
-    if (!isScanning || !wifiEnabled) {
+    if (!wifiEnabled) {
+      wlanCache = new Map();
+      wlanBssEntries = [];
+      return;
+    }
+    if (!isScanning) {
       return;
     }
 
