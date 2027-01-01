@@ -47,23 +47,45 @@ test("prefers native injected false over broken WebView2 coarse-pointer media qu
   assert.deepEqual(updates, [true, false]);
 });
 
-test("prefers native injected true on touch-only devices and updates reactively", () => {
+test("syncs live native value after subscribing without overwriting a newer event", async () => {
   const nativeListeners: Array<(value: boolean) => void> = [];
   const updates: boolean[] = [];
+  let resolveFetch: (value: boolean) => void = () => {};
+  const fetchPromise = new Promise<boolean>((resolve) => {
+    resolveFetch = resolve;
+  });
 
   const initial = watchTouchPrimary((next) => updates.push(next), {
     injected: true,
     listenNative: (cb) => {
       nativeListeners.push(cb);
     },
+    fetchNative: () => fetchPromise,
   });
 
   assert.equal(initial, true);
-  assert.equal(nativeListeners.length, 1);
 
   for (const cb of nativeListeners) {
     cb(false);
   }
+  resolveFetch(true);
+  await Promise.resolve();
+  await Promise.resolve();
+  assert.deepEqual(updates, [false]);
+});
+
+test("applies fetched native value when no event arrived during mount or reload", async () => {
+  const updates: boolean[] = [];
+
+  const initial = watchTouchPrimary((next) => updates.push(next), {
+    injected: true,
+    listenNative: () => {},
+    fetchNative: () => Promise.resolve(false),
+  });
+
+  assert.equal(initial, true);
+  await Promise.resolve();
+  await Promise.resolve();
   assert.deepEqual(updates, [false]);
 });
 

@@ -67,6 +67,7 @@ slu_events_declaration! {
 
     GlobalFocusChanged(FocusedApp) as "global-focus-changed",
     GlobalMouseMove([i32; 2]) as "global-mouse-move",
+    TouchPrimaryChanged(bool) as "system::touch-primary-changed",
 
     SystemMonitorsChanged(Vec<PhysicalMonitor>) as "system::monitors-changed",
     SystemLanguagesChanged(Vec<SystemLanguage>) as "system::languages-changed",

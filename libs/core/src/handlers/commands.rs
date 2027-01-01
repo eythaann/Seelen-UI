@@ -249,6 +249,7 @@ slu_commands_declaration! {
 
     GetFocusedApp = get_focused_app() -> FocusedApp,
     GetMousePosition = get_mouse_position() -> [i32; 2],
+    IsTouchPrimary = is_touch_primary() -> bool,
     GetKeyState =
         @fallible()
         get_key_state(key: String) -> bool,
