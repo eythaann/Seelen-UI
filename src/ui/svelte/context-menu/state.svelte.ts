@@ -3,6 +3,7 @@ import type { ContextMenu } from "@seelen-ui/lib/types";
 import { emitTo } from "@tauri-apps/api/event";
 
 const CLOSE_CONTEXT_MENU_CHAIN_EVENT = "close-context-menu-chain";
+const CONTEXT_MENU_CLOSED_EVENT = "context-menu-closed";
 
 let data = $state<ContextMenu | null>(null);
 let owner = $state<string | null>(null);
@@ -19,6 +20,9 @@ export function closeContextMenuChain(): void {
   Widget.self.hide();
   if (owner) {
     emitTo(owner, CLOSE_CONTEXT_MENU_CHAIN_EVENT);
+    if (data?.identifier) {
+      emitTo(owner, CONTEXT_MENU_CLOSED_EVENT, data.identifier);
+    }
   }
 }
 Widget.self.webview.listen(CLOSE_CONTEXT_MENU_CHAIN_EVENT, closeContextMenuChain);

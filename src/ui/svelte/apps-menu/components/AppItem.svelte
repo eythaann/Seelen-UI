@@ -4,7 +4,7 @@
   import { FileIcon } from "libs/ui/svelte/components/Icon";
   import { t } from "../i18n";
   import type { createSortable } from "@dnd-kit/svelte/sortable";
-  import { getItemContextMenu } from "./context-menu.svelte";
+  import { getItemContextMenu, openContextMenu } from "./context-menu.svelte";
   import type { SelectionScope } from "../keyboard-navigation";
 
   interface Props {
@@ -47,10 +47,7 @@
   }
 
   function handleContextMenu() {
-    invoke(SeelenCommand.TriggerContextMenu, {
-      menu,
-      forwardTo: null,
-    });
+    openContextMenu(menu);
   }
 
   function handleKeyDown(e: KeyboardEvent) {

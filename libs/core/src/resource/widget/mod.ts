@@ -190,18 +190,20 @@ export class Widget extends WidgetBasics {
       this.hide();
     }, 100);
 
-    subscribe(SeelenEvent.GlobalFocusChanged, ({ payload: focused }) => {
-      if (focused.id !== this.windowId && focused.ownerId !== this.windowId) {
-        if (wasFocused) {
-          hideDelayed();
+    this.preReadyTasks.push(
+      subscribe(SeelenEvent.GlobalFocusChanged, ({ payload: focused }) => {
+        if (focused.id !== this.windowId && focused.ownerId !== this.windowId) {
+          if (wasFocused) {
+            hideDelayed();
+          }
+          wasFocused = false;
+          return;
         }
-        wasFocused = false;
-        return;
-      }
 
-      wasFocused = true;
-      hideDelayed.cancel();
-    });
+        wasFocused = true;
+        hideDelayed.cancel();
+      }).then(() => {}),
+    );
   }
 
   /**
