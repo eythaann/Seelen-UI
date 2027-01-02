@@ -1,5 +1,6 @@
 mod activation;
 mod content;
+mod images;
 
 use std::{
     collections::{HashMap, HashSet},
@@ -69,6 +70,8 @@ impl NotificationsSystem for WindowsNotifications {
     where
         F: Fn(NotificationsSysEvent) + Send + Sync + 'static,
     {
+        images::remove_expired();
+
         let on_event: EventCallback = Arc::new(on_event);
         let manager = ToastNotificationManager::GetDefault()?;
         let listener = UserNotificationListener::Current()?;
