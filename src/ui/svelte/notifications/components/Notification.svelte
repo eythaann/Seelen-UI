@@ -63,6 +63,11 @@
     (e.currentTarget as HTMLImageElement).style.display = "none";
   }
 
+  /** The element can be reused for another notification after its image failed. */
+  function showLoadedImage(e: Event) {
+    (e.currentTarget as HTMLImageElement).style.display = "";
+  }
+
   function splitToastContent(notification: AppNotification) {
     const toast = notification.content;
     const template = toast.visual.binding["@template"];
@@ -124,6 +129,7 @@
       <img
         src={logoImage["@src"]}
         alt={logoImage["@alt"] || ""}
+        onload={showLoadedImage}
         onerror={hideBrokenImage}
         class="notification-body-logo-image"
         class:notification-body-logo-image-circle={logoImage["@hint-crop"] === "Circle"}
@@ -136,7 +142,12 @@
           <p>{entry.text.$value}</p>
         {:else if "image" in entry && entry.image["@src"]}
           {#if entry.image["@placement"] !== "AppLogoOverride" && entry.image["@placement"] !== "Hero"}
-            <img src={entry.image["@src"]} alt={entry.image["@alt"] || ""} onerror={hideBrokenImage} />
+            <img
+              src={entry.image["@src"]}
+              alt={entry.image["@alt"] || ""}
+              onload={showLoadedImage}
+              onerror={hideBrokenImage}
+            />
           {/if}
         {:else if "group" in entry}
           <div class="notification-group">
@@ -149,6 +160,7 @@
                     <img
                       src={subEntry.image["@src"]}
                       alt={subEntry.image["@alt"] || ""}
+                      onload={showLoadedImage}
                       onerror={hideBrokenImage}
                     />
                   {/if}
@@ -164,6 +176,7 @@
       <img
         src={heroImage["@src"]}
         alt={heroImage["@alt"] || ""}
+        onload={showLoadedImage}
         onerror={hideBrokenImage}
         class="notification-body-hero-image"
       />
