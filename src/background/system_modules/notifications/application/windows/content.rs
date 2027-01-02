@@ -16,6 +16,8 @@ use crate::{
     windows_api::msix::get_hightest_quality_posible_for_uwp_image,
 };
 
+use super::images;
+
 /// The toast of the app history matching the notification text, or one generated from the
 /// plain text if none matches.
 pub fn toast_content(
@@ -136,8 +138,8 @@ fn clean_toast(toast: &mut Toast, umid: &str) -> Result<()> {
                 image.src = convert_file_to_src(&path);
             }
             "file" => {
-                image.src = if uri_path.exists() {
-                    convert_file_to_src(&uri_path)
+                image.src = if let Some(path) = images::resolve(&uri_path) {
+                    convert_file_to_src(&path)
                 } else {
                     // telegram desktop from ms store uses file intead of ms-appdata
                     // so this causes the image to be missing, windows doesn't show image as well
