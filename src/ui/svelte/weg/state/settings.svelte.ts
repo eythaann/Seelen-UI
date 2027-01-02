@@ -1,6 +1,7 @@
 import { invoke, RuntimeStyleSheet, SeelenCommand, Widget } from "@seelen-ui/lib";
 import { Alignment, FancyToolbarSide, HideMode, SeelenWegSide, type WidgetId } from "@seelen-ui/lib/types";
 import { isTouchPrimary } from "libs/ui/svelte/utils";
+import { desktopCornerEdgePoint } from "libs/ui/svelte/utils/desktopCorner.ts";
 import { locale } from "../i18n/index.ts";
 import { declareDocumentAsLayeredHitbox } from "libs/ui/react/utils/layered.ts";
 import { systemState } from "./system.svelte.ts";
@@ -234,6 +235,12 @@ $effect.root(() => {
       getPhysicalRect: () => {
         const r = widgetRect.webviewRect;
         return { x: r.left, y: r.top, width: r.right - r.left, height: r.bottom - r.top };
+      },
+      resolveEdgeHit: (x, y) => {
+        const point = desktopCornerEdgePoint(x, y, globalThis.innerWidth, globalThis.innerHeight);
+        if (!point) return null;
+        const target = document.elementFromPoint(...point);
+        return target?.closest(".weg-desktop-corner") ?? null;
       },
     }).then((unlistenFn) => {
       unlisten = unlistenFn;
